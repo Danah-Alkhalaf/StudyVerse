@@ -24,9 +24,11 @@ struct DirectMessageView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) {
+            // Avatar + name sit on the left, next to the back button (like the design)
+            ToolbarItem(placement: .topBarLeading) {
                 header
             }
+            .sharedBackgroundVisibility(.hidden)   // no glass bubble behind the name
             if !viewModel.chat.isGroup, let otherId = viewModel.otherUserId {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
@@ -59,6 +61,7 @@ struct DirectMessageView: View {
             }
         }
         .foregroundStyle(Color.svPurple)
+        .fixedSize()   // let the name take its full width in the toolbar
         .accessibilityElement(children: .combine)
     }
 
