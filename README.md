@@ -32,8 +32,8 @@
 - [ ] Create QuestionModel
 
 ## Malak Ali
-- [ ] Create ChatModel
-- [ ] Set up Messages collection in Firestore
+- [x] Create ChatModel
+- [x] Set up Messages collection in Firestore
 
 ## Amnah Zuhair
 - [ ] Create AdminModel
@@ -58,7 +58,7 @@
 - [ ] Build QuizDetailsView UI
 
 ## Malak Ali
-- [ ] Build ChatsListView UI
+- [x] Build ChatsListView UI
 
 ## Amnah Zuhair
 - [ ] Build AdminHomeView UI
@@ -82,7 +82,7 @@
 - [ ] Build QuizQuestionView
 
 ## Malak Ali
-- [ ] Build DirectMessageView
+- [x] Build DirectMessageView
 
 ## Amnah Zuhair
 - [ ] Create UserManagementView
@@ -105,7 +105,7 @@
 - [ ] Implement quiz timer functionality
 
 ## Malak Ali
-- [ ] Implement real-time chat messaging
+- [x] Implement real-time chat messaging
 
 ## Amnah Zuhair
 - [ ] Add user search functionality
@@ -129,7 +129,7 @@
 - [ ] Implement scoring logic
 
 ## Malak Ali
-- [ ] Message unread count functionality
+- [x] Message unread count functionality
 
 ## Amnah Zuhair
 - [ ] Build TutorApprovalView

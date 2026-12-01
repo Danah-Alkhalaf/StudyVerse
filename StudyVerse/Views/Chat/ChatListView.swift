@@ -142,7 +142,7 @@ struct ChatsListView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Color.svSecondary)
             NavigationLink {
-                ChatComingSoonView(title: "New Message")   // TODO: NewMessageView
+                NewMessageView()
             } label: {
                 Text("Start a Chat")
                     .font(.headline)

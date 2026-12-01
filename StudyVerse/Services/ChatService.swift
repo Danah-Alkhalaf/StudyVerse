@@ -127,18 +127,78 @@ final class ChatService {
         do {
             let document = try await db.collection("users").document(id).getDocument()
             guard let data = document.data() else { return nil }
-            let user = ChatUser(
-                id: id,
-                fullName: data["fullName"] as? String ?? "",
-                username: data["username"] as? String ?? "",
-                email: data["email"] as? String ?? "",
-                role: data["role"] as? String ?? ""
-            )
+            let user = makeUser(id: id, data: data)
             userCache[id] = user
             return user
         } catch {
             print("❌ Couldn't load user \(id):", error.localizedDescription)
             return nil
         }
+    }
+
+    /// Every user in the app (for New Message / Create Group).
+    func fetchAllUsers() async -> [ChatUser] {
+        do {
+            let snapshot = try await db.collection("users").getDocuments()
+            let users = snapshot.documents.map { makeUser(id: $0.documentID, data: $0.data()) }
+            for user in users { userCache[user.id] = user }
+            return users
+        } catch {
+            print("❌ Couldn't load users:", error.localizedDescription)
+            return []
+        }
+    }
+
+    private func makeUser(id: String, data: [String: Any]) -> ChatUser {
+        ChatUser(
+            id: id,
+            fullName: data["fullName"] as? String ?? "",
+            username: data["username"] as? String ?? "",
+            email: data["email"] as? String ?? "",
+            role: data["role"] as? String ?? ""
+        )
+    }
+
+    // MARK: - Starting a 1-to-1 chat
+
+    /// IDs of the people you have 1-to-1 chats with, most recent first.
+    func recentDirectContacts(for userId: String) async -> [String] {
+        do {
+            let snapshot = try await chatsCollection
+                .whereField("participants", arrayContains: userId)
+                .getDocuments()
+            return snapshot.documents
+                .compactMap { try? $0.data(as: ChatModel.self) }
+                .filter { !$0.isGroup }
+                .sorted { ($0.lastMessageTime ?? .distantPast) > ($1.lastMessageTime ?? .distantPast) }
+                .compactMap { chat in chat.participants.first { $0 != userId } }
+        } catch {
+            print("❌ Couldn't load recent contacts:", error.localizedDescription)
+            return []
+        }
+    }
+
+    /// Returns your existing 1-to-1 chat with this person, or creates a new one.
+    /// (Checking first stops you ending up with two chats with the same person.)
+    func findOrCreateDirectChat(between me: String, and other: String) async throws -> ChatModel {
+        let snapshot = try await chatsCollection
+            .whereField("participants", arrayContains: me)
+            .getDocuments()
+
+        if let existing = snapshot.documents
+            .compactMap({ try? $0.data(as: ChatModel.self) })
+            .first(where: { !$0.isGroup && $0.participants.contains(other) }) {
+            return existing
+        }
+
+        let newChat = chatsCollection.document()
+        try await newChat.setData([
+            "participants": [me, other],
+            "isGroup": false,
+            "lastMessage": "",
+            "lastMessageTime": FieldValue.serverTimestamp(),
+            "unreadCounts": [me: 0, other: 0]
+        ])
+        return try await newChat.getDocument(as: ChatModel.self)
     }
 }
