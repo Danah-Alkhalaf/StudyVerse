@@ -108,7 +108,7 @@ struct NewMessageView: View {
     private func section<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.headline)
+                .font(.svSectionTitle)
                 .foregroundStyle(Color.svPurple)
                 .padding(.bottom, 4)
             rows()
@@ -135,13 +135,13 @@ struct StudentRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                AvatarView(name: user.handle, size: 40)
+                AvatarView(name: user.handle, size: AvatarSize.medium)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(user.handle)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.svRowTitle)
                     if !user.username.isEmpty && !user.fullName.isEmpty {
                         Text(user.fullName)
-                            .font(.caption)
+                            .font(.svRowSubtitle)
                             .foregroundStyle(Color.svSecondary)
                     }
                 }
@@ -166,7 +166,7 @@ struct StudentRow: View {
         .buttonStyle(.plain)
         .accessibilityHint("Opens a chat")
         .overlay(alignment: .bottom) {
-            Divider().padding(.leading, 52)
+            Divider().padding(.leading, AvatarSize.medium + 12)
         }
     }
 }

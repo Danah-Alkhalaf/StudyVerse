@@ -69,7 +69,7 @@ struct DirectMessageView: View {
                 dismiss()   // after leaving/deleting, go back to the chats list
             }
         } else if let otherId = viewModel.otherUserId {
-            ContactInfoView(userId: otherId)
+            ContactInfoView(userId: otherId, isInsideChat: true)
         }
     }
 
@@ -77,13 +77,13 @@ struct DirectMessageView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            AvatarView(name: viewModel.title, isGroup: viewModel.chat.isGroup, size: 32)
+            AvatarView(name: viewModel.title, isGroup: viewModel.chat.isGroup, size: AvatarSize.small)
             VStack(alignment: .leading, spacing: 0) {
                 Text(viewModel.title)
-                    .font(.subheadline.bold())
+                    .font(.svRowTitle)
                 if !viewModel.subtitle.isEmpty {
                     Text(viewModel.subtitle)
-                        .font(.caption)
+                        .font(.svMeta)
                         .foregroundStyle(Color.svSecondary)
                 }
             }
@@ -100,7 +100,7 @@ struct DirectMessageView: View {
             ScrollView {
                 if let created = viewModel.createdGroupText {
                     Text(created)
-                        .font(.caption)
+                        .font(.svMeta)
                         .foregroundStyle(Color.svSecondary)
                         .padding(.top, 16)
                 } else if viewModel.messages.isEmpty {
@@ -193,7 +193,7 @@ struct DayLabel: View {
 
     var body: some View {
         Text(label)
-            .font(.caption.weight(.semibold))
+            .font(.svMetaBold)
             .foregroundStyle(Color.svSecondary)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
@@ -223,17 +223,17 @@ struct MessageBubble: View {
             if isMine { Spacer(minLength: 60) }
 
             if showSender {
-                AvatarView(name: senderHandle, size: 28)
+                AvatarView(name: senderHandle, size: AvatarSize.tiny)
             }
 
             VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
                 if showSender {
                     HStack(spacing: 6) {
                         Text(senderHandle)
-                            .font(.caption.weight(.semibold))
+                            .font(.svMetaBold)
                         if isTutor {
                             Text("Tutor")
-                                .font(.caption2.bold())
+                                .font(.svBadge)
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -252,7 +252,7 @@ struct MessageBubble: View {
 
                 if let time = message.timestamp {
                     Text(time.formatted(date: .omitted, time: .shortened))
-                        .font(.caption2)
+                        .font(.svMeta)
                         .foregroundStyle(Color.svSecondary)
                 }
             }

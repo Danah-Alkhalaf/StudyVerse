@@ -5,7 +5,7 @@ import SwiftUI
 struct AvatarView: View {
     let name: String
     var isGroup = false
-    var size: CGFloat = 44
+    var size: CGFloat = AvatarSize.medium
 
     private var initials: String {
         let clean = name.replacingOccurrences(of: "@", with: "")

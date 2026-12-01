@@ -90,7 +90,7 @@ struct ChatsListView: View {
                                 }
                                 .buttonStyle(.plain)
                                 Divider()
-                                    .padding(.leading, 60)
+                                    .padding(.leading, AvatarSize.medium + 12)
                             }
                         }
                     }
@@ -109,13 +109,13 @@ struct ChatsListView: View {
             HStack(spacing: 14) {
                 Image(systemName: "person.2")
                     .font(.title3)
-                    .frame(width: 48, height: 48)
+                    .frame(width: AvatarSize.medium, height: AvatarSize.medium)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Create Group")
-                        .font(.headline)
+                        .font(.svRowTitle)
                     Text("Start a study group with your classmates.")
-                        .font(.subheadline)
+                        .font(.svRowSubtitle)
                         .foregroundStyle(Color.svSecondary)
                 }
                 Spacer()
@@ -135,7 +135,7 @@ struct ChatsListView: View {
                 Button(option.rawValue) {
                     viewModel.filter = option
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.svAction)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 .foregroundStyle(isSelected ? Color.white : Color.svPurple)
@@ -183,11 +183,11 @@ struct ChatsListView: View {
             Text(viewModel.searchText.isEmpty
                  ? "No chats here yet"
                  : "No results for “\(viewModel.searchText)”")
-                .font(.headline)
+                .font(.svSectionTitle)
             Text(viewModel.searchText.isEmpty
                  ? "Chats of this type will show up here."
                  : "Try a different name, or start a new chat with a classmate.")
-                .font(.subheadline)
+                .font(.svRowSubtitle)
                 .foregroundStyle(Color.svSecondary)
         }
         .foregroundStyle(Color.svPurple)
@@ -207,28 +207,28 @@ struct ChatRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AvatarView(name: title, isGroup: isGroup, size: 48)
+            AvatarView(name: title, isGroup: isGroup, size: AvatarSize.medium)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(title)
-                        .font(.headline)
+                        .font(.svRowTitle)
                         .lineLimit(1)
                     Spacer()
                     if let time {
                         Text(Self.shortTime(time))
-                            .font(.caption.weight(unreadCount > 0 ? .bold : .regular))
+                            .font(Font.svMeta.weight(unreadCount > 0 ? .bold : .regular))
                     }
                 }
                 HStack {
                     Text(preview)
-                        .font(.subheadline)
+                        .font(.svRowSubtitle)
                         .foregroundStyle(Color.svSecondary)
                         .lineLimit(1)
                     Spacer()
                     if unreadCount > 0 {
                         Text("\(unreadCount)")
-                            .font(.caption2.bold())
+                            .font(.svBadge)
                             .foregroundStyle(.white)
                             .frame(minWidth: 20, minHeight: 20)
                             .padding(.horizontal, 2)

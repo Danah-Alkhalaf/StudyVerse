@@ -6,7 +6,7 @@ import FirebaseFirestore
 @MainActor
 @Observable
 final class ChatViewModel {
-    let chat: ChatModel
+    private(set) var chat: ChatModel      // updated locally when members are removed
     let currentUserId: String
 
     var messages: [MessageModel] = []
@@ -112,6 +112,30 @@ final class ChatViewModel {
         } catch {
             print("❌ Couldn't leave group:", error.localizedDescription)
             return false
+        }
+    }
+
+    /// Admins only: takes someone out of the group.
+    func removeMember(_ userId: String) async -> Bool {
+        guard let chatId = chat.id else { return false }
+        do {
+            try await ChatService.shared.leaveGroup(chatId: chatId, userId: userId)
+            chat.participants.removeAll { $0 == userId }
+            chat.admins?.removeAll { $0 == userId }
+            return true
+        } catch {
+            print("❌ Couldn't remove member:", error.localizedDescription)
+            return false
+        }
+    }
+
+    /// Opens (or creates) your 1-to-1 chat with a group member.
+    func openDirectChat(with userId: String) async -> ChatModel? {
+        do {
+            return try await ChatService.shared.findOrCreateDirectChat(between: currentUserId, and: userId)
+        } catch {
+            print("❌ Couldn't open chat:", error.localizedDescription)
+            return nil
         }
     }
 

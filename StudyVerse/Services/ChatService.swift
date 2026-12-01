@@ -205,6 +205,22 @@ final class ChatService {
         try await batch.commit()
     }
 
+    /// Groups that both people are in (for Contact Info).
+    func sharedGroups(between me: String, and other: String) async -> [ChatModel] {
+        do {
+            let snapshot = try await chatsCollection
+                .whereField("participants", arrayContains: me)
+                .getDocuments()
+            return snapshot.documents
+                .compactMap { try? $0.data(as: ChatModel.self) }
+                .filter { $0.isGroup && $0.participants.contains(other) }
+                .sorted { ($0.groupName ?? "") < ($1.groupName ?? "") }
+        } catch {
+            print("❌ Couldn't load shared groups:", error.localizedDescription)
+            return []
+        }
+    }
+
     // MARK: - Starting a 1-to-1 chat
 
     /// IDs of the people you have 1-to-1 chats with, most recent first.

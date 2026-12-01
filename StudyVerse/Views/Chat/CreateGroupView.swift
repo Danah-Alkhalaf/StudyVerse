@@ -91,9 +91,9 @@ struct AddMembersStep: View {
             HStack(spacing: 8) {
                 ForEach(viewModel.selectedUsers) { user in
                     HStack(spacing: 6) {
-                        AvatarView(name: user.handle, size: 22)
+                        AvatarView(name: user.handle, size: AvatarSize.tiny)
                         Text(user.handle)
-                            .font(.caption.weight(.semibold))
+                            .font(.svMetaBold)
                         Button {
                             viewModel.toggle(user)
                         } label: {
@@ -114,7 +114,7 @@ struct AddMembersStep: View {
     private func memberSection(_ title: String, users: [ChatUser]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.headline)
+                .font(.svSectionTitle)
                 .padding(.bottom, 4)
             ForEach(users) { user in
                 SelectableStudentRow(user: user, isSelected: viewModel.isSelected(user)) {
@@ -133,13 +133,13 @@ struct SelectableStudentRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                AvatarView(name: user.handle, size: 40)
+                AvatarView(name: user.handle, size: AvatarSize.medium)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(user.handle)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.svRowTitle)
                     if !user.username.isEmpty && !user.fullName.isEmpty {
                         Text(user.fullName)
-                            .font(.caption)
+                            .font(.svRowSubtitle)
                             .foregroundStyle(Color.svSecondary)
                     }
                 }
@@ -155,7 +155,7 @@ struct SelectableStudentRow: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .overlay(alignment: .bottom) {
-            Divider().padding(.leading, 52)
+            Divider().padding(.leading, AvatarSize.medium + 12)
         }
     }
 }
@@ -200,7 +200,7 @@ struct GroupDetailsStep: View {
                 }
 
                 Text("Members (\(viewModel.selectedUsers.count + 1))")
-                    .font(.headline)
+                    .font(.svSectionTitle)
 
                 VStack(spacing: 0) {
                     GroupMemberRow(
@@ -289,9 +289,9 @@ struct GroupMemberRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            AvatarView(name: avatarName, size: 40)
+            AvatarView(name: avatarName, size: AvatarSize.medium)
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.svRowTitle)
             if isTutor {
                 ChatBadge(text: "Tutor", filled: true)
             }
@@ -311,7 +311,7 @@ struct ChatBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2.bold())
+            .font(.svBadge)
             .foregroundStyle(filled ? Color.white : Color.svPurple)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
