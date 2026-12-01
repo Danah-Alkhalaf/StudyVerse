@@ -4,6 +4,9 @@ import SwiftUI
 /// It has no NavigationStack or title of its own — the Communication screen provides those.
 struct ChatsListView: View {
     @State private var viewModel = ChatsListViewModel(currentUserId: CurrentUser.id)
+    @State private var showCreateGroup = false
+    @State private var createdGroup: ChatModel?
+    @State private var openCreatedGroup = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -12,6 +15,19 @@ struct ChatsListView: View {
         }
         .onAppear { viewModel.startListening() }
         .onDisappear { viewModel.stopListening() }
+        .sheet(isPresented: $showCreateGroup, onDismiss: {
+            // After the sheet closes, open the group that was just created
+            if createdGroup != nil { openCreatedGroup = true }
+        }) {
+            CreateGroupView { group in
+                createdGroup = group
+            }
+        }
+        .navigationDestination(isPresented: $openCreatedGroup) {
+            if let createdGroup {
+                DirectMessageView(chat: createdGroup)
+            }
+        }
     }
 
     // MARK: - Search
@@ -86,8 +102,9 @@ struct ChatsListView: View {
     }
 
     private var createGroupCard: some View {
-        NavigationLink {
-            ChatComingSoonView(title: "Create Group")   // TODO: Create Group screen
+        Button {
+            createdGroup = nil
+            showCreateGroup = true
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: "person.2")

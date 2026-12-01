@@ -3,6 +3,7 @@ import SwiftUI
 /// One conversation (1-to-1 or group), styled like the StudyVerse design.
 struct DirectMessageView: View {
     @State private var viewModel: ChatViewModel
+    @Environment(\.dismiss) private var dismiss
 
     init(chat: ChatModel) {
         _viewModel = State(initialValue: ChatViewModel(chat: chat, currentUserId: CurrentUser.id))
@@ -20,41 +21,56 @@ struct DirectMessageView: View {
                     .padding(.top, 4)
             }
 
-            inputBar
+            if viewModel.canPost {
+                inputBar
+            } else {
+                Label("Only tutors can send messages in this group", systemImage: "lock")
+                    .font(.footnote)
+                    .foregroundStyle(Color.svSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .overlay(alignment: .top) { Divider() }
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Avatar + name on the left. In 1-to-1 chats, tapping it opens Contact Info.
+            // Avatar + name on the left; tapping it opens Contact Info or Group Info
             ToolbarItem(placement: .topBarLeading) {
-                if !viewModel.chat.isGroup, let otherId = viewModel.otherUserId {
-                    NavigationLink {
-                        ContactInfoView(userId: otherId)
-                    } label: {
-                        header
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Shows contact info")
-                } else {
-                    header   // TODO: groups → Group Info
+                NavigationLink {
+                    infoScreen
+                } label: {
+                    header
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint(viewModel.chat.isGroup ? "Shows group info" : "Shows contact info")
             }
             .sharedBackgroundVisibility(.hidden)   // no glass bubble behind the name
 
-            // ⓘ button on the right — also opens Contact Info (1-to-1 chats)
-            if !viewModel.chat.isGroup, let otherId = viewModel.otherUserId {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        ContactInfoView(userId: otherId)
-                    } label: {
-                        Image(systemName: "info.circle")
-                    }
-                    .accessibilityLabel("Contact info")
+            // ⓘ on the right opens the same screen
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    infoScreen
+                } label: {
+                    Image(systemName: "info.circle")
                 }
+                .accessibilityLabel(viewModel.chat.isGroup ? "Group info" : "Contact info")
             }
         }
         .task { await viewModel.loadUsers() }
         .onAppear { viewModel.startListening() }
         .onDisappear { viewModel.stopListening() }
+    }
+
+    /// Contact Info for 1-to-1 chats, Group Info for groups.
+    @ViewBuilder
+    private var infoScreen: some View {
+        if viewModel.chat.isGroup {
+            GroupInfoView(viewModel: viewModel) {
+                dismiss()   // after leaving/deleting, go back to the chats list
+            }
+        } else if let otherId = viewModel.otherUserId {
+            ContactInfoView(userId: otherId)
+        }
     }
 
     // MARK: - Header (avatar + name + subtitle)
@@ -82,7 +98,12 @@ struct DirectMessageView: View {
     private var messagesList: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                if viewModel.messages.isEmpty {
+                if let created = viewModel.createdGroupText {
+                    Text(created)
+                        .font(.caption)
+                        .foregroundStyle(Color.svSecondary)
+                        .padding(.top, 16)
+                } else if viewModel.messages.isEmpty {
                     Text("No messages yet. Say hi 👋")
                         .foregroundStyle(Color.svSecondary)
                         .padding(.top, 40)

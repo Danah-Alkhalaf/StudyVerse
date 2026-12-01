@@ -67,9 +67,63 @@ final class ChatViewModel {
 
     /// Small line under the title: "8 members", or the other person's role.
     var subtitle: String {
-        if chat.isGroup { return "\(chat.participants.count) members" }
+        if chat.isGroup {
+            return "\(chat.memberCount) members" + (chat.isTutorsOnly ? " · Tutors only" : "")
+        }
         guard let otherUserId, let user = users[otherUserId] else { return "" }
         return user.role.capitalized
+    }
+
+    /// False in tutors-only groups when you're a student.
+    var canPost: Bool {
+        guard chat.isTutorsOnly else { return true }
+        return users[currentUserId]?.isTutor ?? false
+    }
+
+    /// "You created the group" / "@dana created the group"
+    var createdGroupText: String? {
+        guard chat.isGroup, let creator = chat.createdBy else { return nil }
+        let who = creator == currentUserId ? "You" : handle(for: creator)
+        return "\(who) created the group"
+    }
+
+    var isCurrentUserAdmin: Bool {
+        chat.isAdmin(currentUserId)
+    }
+
+    /// Members in the order the design shows them: tutors, admins, you, then everyone else.
+    var sortedMemberIds: [String] {
+        func rank(_ id: String) -> Int {
+            if isTutor(id) { return 0 }
+            if chat.isAdmin(id) { return 1 }
+            if id == currentUserId { return 2 }
+            return 3
+        }
+        return chat.participants.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+    }
+
+    func leaveGroup() async -> Bool {
+        guard let chatId = chat.id else { return false }
+        do {
+            try await ChatService.shared.leaveGroup(chatId: chatId, userId: currentUserId)
+            return true
+        } catch {
+            print("❌ Couldn't leave group:", error.localizedDescription)
+            return false
+        }
+    }
+
+    func deleteGroup() async -> Bool {
+        guard let chatId = chat.id else { return false }
+        do {
+            try await ChatService.shared.deleteGroup(chatId: chatId)
+            return true
+        } catch {
+            print("❌ Couldn't delete group:", error.localizedDescription)
+            return false
+        }
     }
 
     func handle(for senderId: String) -> String {

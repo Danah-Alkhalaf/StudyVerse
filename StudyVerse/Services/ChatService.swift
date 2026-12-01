@@ -159,6 +159,52 @@ final class ChatService {
         )
     }
 
+    // MARK: - Groups
+
+    /// Creates a group chat. The creator is the first member and the group admin.
+    func createGroup(name: String,
+                     createdBy creator: String,
+                     members: [String],
+                     tutorsOnly: Bool) async throws -> ChatModel {
+        let participants = [creator] + members.filter { $0 != creator }
+        var unreadCounts: [String: Int] = [:]
+        for id in participants { unreadCounts[id] = 0 }
+
+        let newGroup = chatsCollection.document()
+        try await newGroup.setData([
+            "participants": participants,
+            "isGroup": true,
+            "groupName": name,
+            "createdBy": creator,
+            "admins": [creator],
+            "tutorsOnly": tutorsOnly,
+            "lastMessage": "",
+            "lastMessageTime": FieldValue.serverTimestamp(),
+            "unreadCounts": unreadCounts
+        ])
+        return try await newGroup.getDocument(as: ChatModel.self)
+    }
+
+    /// Removes you from a group (members, admins and unread counts).
+    func leaveGroup(chatId: String, userId: String) async throws {
+        try await chatsCollection.document(chatId).updateData([
+            "participants": FieldValue.arrayRemove([userId]),
+            "admins": FieldValue.arrayRemove([userId]),
+            "unreadCounts.\(userId)": FieldValue.delete()
+        ])
+    }
+
+    /// Deletes a group and all its messages.
+    func deleteGroup(chatId: String) async throws {
+        let messages = try await messagesCollection(in: chatId).getDocuments()
+        let batch = db.batch()
+        for message in messages.documents {
+            batch.deleteDocument(message.reference)
+        }
+        batch.deleteDocument(chatsCollection.document(chatId))
+        try await batch.commit()
+    }
+
     // MARK: - Starting a 1-to-1 chat
 
     /// IDs of the people you have 1-to-1 chats with, most recent first.

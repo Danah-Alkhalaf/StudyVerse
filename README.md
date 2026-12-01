@@ -152,7 +152,7 @@
 - [ ] Build QuizResultsView
 
 ## Malak Ali
-- [ ] Build ContactInfoView
+- [x] Build ContactInfoView
 
 ## Amnah Zuhair
 - [ ] Tutor approval workflow
@@ -174,7 +174,7 @@
 - [ ] Build AssignQuizView
 
 ## Malak Ali
-- [ ] Build NewMessageView
+- [x] Build NewMessageView
 
 ## Amnah Zuhair
 - [ ] Build SupportTicketsView

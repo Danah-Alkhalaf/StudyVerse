@@ -12,4 +12,9 @@ struct ChatModel: Identifiable, Codable {
     var lastMessageTime: Date?
     var lastSenderId: String?           // who sent the last message ("You: …" / "@dana: …")
     var unreadCounts: [String: Int]     // userId → number of unread messages
+
+    // Group-only fields (nil for 1-to-1 chats) — see GroupChatModel.swift
+    var createdBy: String?
+    var admins: [String]?
+    var tutorsOnly: Bool?
 }
