@@ -87,7 +87,7 @@ struct NewMessageView: View {
                     if !viewModel.visibleSuggested.isEmpty {
                         section("Suggested") {
                             ForEach(viewModel.visibleSuggested) { user in
-                                StudentRow(user: user, showsChatButton: true) { open(user) }
+                                StudentRow(user: user, showsChatButton: false) { open(user) }
                             }
                         }
                     }

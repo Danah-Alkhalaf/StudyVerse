@@ -9,13 +9,21 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        // TEMP (Malak): show the chat screens for testing. Undo before merging.
+        NavigationStack {
+            ChatsListView()
+                .navigationTitle("Communication")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // In the real app, Dana's Communication header has this button
+                    NavigationLink {
+                        NewMessageView()
+                    } label: {
+                        Image(systemName: "plus.bubble")
+                    }
+                    .accessibilityLabel("New message")
+                }
         }
-        .padding()
     }
 }
 
