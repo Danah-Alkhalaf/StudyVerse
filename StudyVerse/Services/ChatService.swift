@@ -185,6 +185,15 @@ final class ChatService {
         return try await newGroup.getDocument(as: ChatModel.self)
     }
 
+    /// Adds people to an existing group (each starts with 0 unread).
+    func addMembers(chatId: String, userIds: [String]) async throws {
+        var updates: [String: Any] = ["participants": FieldValue.arrayUnion(userIds)]
+        for id in userIds {
+            updates["unreadCounts.\(id)"] = 0
+        }
+        try await chatsCollection.document(chatId).updateData(updates)
+    }
+
     /// Removes you from a group (members, admins and unread counts).
     func leaveGroup(chatId: String, userId: String) async throws {
         try await chatsCollection.document(chatId).updateData([
@@ -219,6 +228,29 @@ final class ChatService {
             print("❌ Couldn't load shared groups:", error.localizedDescription)
             return []
         }
+    }
+
+    // MARK: - Reports (read by Amnah's admin screens)
+
+    func submitReport(kind: ReportKind,
+                      targetId: String,
+                      targetName: String,
+                      reason: String,
+                      details: String,
+                      chatId: String?,
+                      reporterId: String) async throws {
+        var data: [String: Any] = [
+            "type": kind.firestoreValue,
+            "reportedId": targetId,
+            "reportedName": targetName,
+            "reporterId": reporterId,
+            "reason": reason,
+            "details": details,
+            "status": "open",
+            "createdAt": FieldValue.serverTimestamp()
+        ]
+        if let chatId { data["chatId"] = chatId }
+        _ = try await db.collection("reports").addDocument(data: data)
     }
 
     // MARK: - Starting a 1-to-1 chat

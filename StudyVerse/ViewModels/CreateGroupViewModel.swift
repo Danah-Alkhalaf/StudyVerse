@@ -42,6 +42,12 @@ final class CreateGroupViewModel {
         isLoading = false
     }
 
+    /// Hides people who are already in the group (used by "Add Members").
+    func exclude(_ ids: [String]) {
+        suggested.removeAll { ids.contains($0.id) }
+        everyone.removeAll { ids.contains($0.id) }
+    }
+
     var currentUserIsTutor: Bool {
         me?.isTutor ?? false
     }

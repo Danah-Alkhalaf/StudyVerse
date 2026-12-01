@@ -39,10 +39,13 @@ struct CreateGroupView: View {
 
 struct AddMembersStep: View {
     @Bindable var viewModel: CreateGroupViewModel
+    var showsProgress = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            StepProgress(step: 1, total: 2)
+            if showsProgress {
+                StepProgress(step: 1, total: 2)
+            }
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
@@ -338,5 +341,66 @@ struct StepProgress: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(step) of \(total)")
+    }
+}
+
+// MARK: - Add Members to an existing group (from Group Info)
+
+struct AddGroupMembersView: View {
+    let existingMemberIds: [String]
+    let onAdd: ([String]) async -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var viewModel = CreateGroupViewModel(currentUserId: CurrentUser.id)
+    @State private var isAdding = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            AddMembersStep(viewModel: viewModel, showsProgress: false)
+                .navigationTitle("Add Members")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        if isAdding {
+                            ProgressView()
+                        } else {
+                            Button("Add") {
+                                Task {
+                                    isAdding = true
+                                    let added = await onAdd(viewModel.selectedIds)
+                                    isAdding = false
+                                    if added {
+                                        dismiss()
+                                    } else {
+                                        errorMessage = "Couldn't add members. Check your connection and try again."
+                                    }
+                                }
+                            }
+                            .disabled(viewModel.selectedIds.isEmpty)
+                        }
+                    }
+                }
+                .alert("Something went wrong", isPresented: errorBinding) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(errorMessage ?? "")
+                }
+        }
+        .tint(Color.svPurple)
+        .task {
+            await viewModel.load()
+            viewModel.exclude(existingMemberIds)
+        }
+    }
+
+    private var errorBinding: Binding<Bool> {
+        Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )
     }
 }

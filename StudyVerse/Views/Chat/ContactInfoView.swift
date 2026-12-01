@@ -8,6 +8,7 @@ struct ContactInfoView: View {
     @State private var viewModel: ContactInfoViewModel
     @State private var openedChat: ChatModel?
     @State private var showChat = false
+    @State private var showReport = false
     @Environment(\.dismiss) private var dismiss
 
     init(userId: String, isInsideChat: Bool = false) {
@@ -184,8 +185,24 @@ struct ContactInfoView: View {
             comingSoonRow("Block \(user.handle)", icon: "nosign")
             Divider()
                 .padding(.leading, 36)
-            comingSoonRow("Report User", icon: "flag")   // 29 Nov: report task
+            Button {
+                showReport = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "flag")
+                        .frame(width: 24)
+                    Text("Report User")
+                        .font(.svAction)
+                    Spacer()
+                }
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             Divider()
+        }
+        .sheet(isPresented: $showReport) {
+            ReportSheet(kind: .user, targetId: user.id, targetName: user.handle)
         }
     }
 

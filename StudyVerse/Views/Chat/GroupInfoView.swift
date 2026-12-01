@@ -20,6 +20,8 @@ struct GroupInfoView: View {
     @State private var showChat = false
     @State private var infoUserId: String?
     @State private var showInfo = false
+    @State private var showReport = false
+    @State private var showAddMembers = false
 
     private var members: [String] { viewModel.sortedMemberIds }
     private var visibleMembers: [String] { showAllMembers ? members : Array(members.prefix(4)) }
@@ -111,10 +113,32 @@ struct GroupInfoView: View {
     // Add Members / Mute / Search — shown like the design, not working yet
     private var actionButtons: some View {
         HStack(spacing: 10) {
-            comingSoonAction("Add Members", icon: "person.badge.plus")
+            if viewModel.isCurrentUserAdmin {
+                Button {
+                    showAddMembers = true
+                } label: {
+                    actionTile("Add Members", icon: "person.badge.plus")
+                }
+                .buttonStyle(.plain)
+            } else {
+                comingSoonAction("Add Members", icon: "person.badge.plus")
+            }
             comingSoonAction("Mute", icon: "bell")
             comingSoonAction("Search", icon: "magnifyingglass")
         }
+    }
+
+    private func actionTile(_ title: String, icon: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.title3)
+            Text(title)
+                .font(.svMetaBold)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(Color.svTeal, in: RoundedRectangle(cornerRadius: 14))
+        .contentShape(RoundedRectangle(cornerRadius: 14))
     }
 
     private func comingSoonAction(_ title: String, icon: String) -> some View {
@@ -158,8 +182,10 @@ struct GroupInfoView: View {
                     .buttonStyle(.plain)
                     .accessibilityHint("Shows options for this member")
                 }
-                Divider()
-                    .padding(.leading, AvatarSize.medium + 12)
+                if id != visibleMembers.last {   // no line under the last member
+                    Divider()
+                        .padding(.leading, AvatarSize.medium + 12)
+                }
             }
 
             if members.count > 4 {
@@ -171,6 +197,11 @@ struct GroupInfoView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(isPresented: $showAddMembers) {
+            AddGroupMembersView(existingMemberIds: viewModel.chat.participants) { ids in
+                await viewModel.addMembers(ids)
+            }
+        }
     }
 
     // MARK: - Report / Leave / Delete
@@ -178,8 +209,20 @@ struct GroupInfoView: View {
     private var bottomActions: some View {
         VStack(spacing: 0) {
             Divider()
-            rowLabel("Report Group (coming soon)", icon: "flag")   // 29 Nov: report task
-                .foregroundStyle(Color.svSecondary)
+            Button {
+                showReport = true
+            } label: {
+                rowLabel("Report Group", icon: "flag")
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showReport) {
+                ReportSheet(
+                    kind: .group,
+                    targetId: viewModel.chat.id ?? "",
+                    targetName: viewModel.title,
+                    chatId: viewModel.chat.id
+                )
+            }
             Divider()
             Button {
                 confirmLeave = true

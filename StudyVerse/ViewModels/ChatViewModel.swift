@@ -115,6 +115,22 @@ final class ChatViewModel {
         }
     }
 
+    /// Admins only: adds people to the group.
+    func addMembers(_ ids: [String]) async -> Bool {
+        guard let chatId = chat.id, !ids.isEmpty else { return false }
+        do {
+            try await ChatService.shared.addMembers(chatId: chatId, userIds: ids)
+            for id in ids where !chat.participants.contains(id) {
+                chat.participants.append(id)
+            }
+            await loadUsers()
+            return true
+        } catch {
+            print("❌ Couldn't add members:", error.localizedDescription)
+            return false
+        }
+    }
+
     /// Admins only: takes someone out of the group.
     func removeMember(_ userId: String) async -> Bool {
         guard let chatId = chat.id else { return false }
