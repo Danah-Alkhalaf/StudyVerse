@@ -1,19 +1,15 @@
-//
-//  ChatModel.swift
-//  StudyVerse
-//
-//  Created by Malak Husain on 25/11/2026.
-//
-
 import Foundation
 import FirebaseFirestore
 
+/// One conversation: either a 1-to-1 chat or a group chat.
+/// Firestore path: chats/{chatId}
 struct ChatModel: Identifiable, Codable {
     @DocumentID var id: String?
-    var participants: [String]
+    var participants: [String]          // user IDs of everyone in the chat
     var isGroup: Bool
-    var groupName: String?
-    var lastMessage: String
+    var groupName: String?              // nil for 1-to-1 chats
+    var lastMessage: String             // preview text for the chats list
     var lastMessageTime: Date?
-    var unreadCounts: [String: Int]
+    var lastSenderId: String?           // who sent the last message ("You: …" / "@dana: …")
+    var unreadCounts: [String: Int]     // userId → number of unread messages
 }
