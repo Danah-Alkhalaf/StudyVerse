@@ -167,7 +167,9 @@ struct ChatsListView: View {
                  ? "No chats here yet"
                  : "No results for “\(viewModel.searchText)”")
                 .font(.headline)
-            Text("Try a different name, or start a new chat with a classmate.")
+            Text(viewModel.searchText.isEmpty
+                 ? "Chats of this type will show up here."
+                 : "Try a different name, or start a new chat with a classmate.")
                 .font(.subheadline)
                 .foregroundStyle(Color.svSecondary)
         }

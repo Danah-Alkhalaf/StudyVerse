@@ -24,11 +24,23 @@ struct DirectMessageView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Avatar + name sit on the left, next to the back button (like the design)
+            // Avatar + name on the left. In 1-to-1 chats, tapping it opens Contact Info.
             ToolbarItem(placement: .topBarLeading) {
-                header
+                if !viewModel.chat.isGroup, let otherId = viewModel.otherUserId {
+                    NavigationLink {
+                        ContactInfoView(userId: otherId)
+                    } label: {
+                        header
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows contact info")
+                } else {
+                    header   // TODO: groups → Group Info
+                }
             }
             .sharedBackgroundVisibility(.hidden)   // no glass bubble behind the name
+
+            // ⓘ button on the right — also opens Contact Info (1-to-1 chats)
             if !viewModel.chat.isGroup, let otherId = viewModel.otherUserId {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
