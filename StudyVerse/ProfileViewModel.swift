@@ -57,6 +57,14 @@ final class ProfileViewModel {
         }
     }
 
+    /// Called by AvatarCustomizationView after a save, so the new avatar
+    /// shows right away without reloading.
+    func updateAvatar(_ avatar: AvatarConfig) {
+        guard var user else { return }
+        user.avatar = avatar
+        state = .loaded(user)
+    }
+
     /// Returns true when logged out (the app then shows WelcomeView).
     func logOut() -> Bool {
         do {
