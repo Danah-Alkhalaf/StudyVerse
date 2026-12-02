@@ -1,0 +1,445 @@
+import SwiftUI
+
+/// Group Info: name, members (with Tutor / Group Admin badges), leave or delete the group.
+/// Opened by tapping the group's header or ⓘ in the conversation. (Task: 27 Nov, GroupChatView)
+struct GroupInfoView: View {
+    let viewModel: ChatViewModel
+    let onLeftGroup: () -> Void      // closes the conversation after leaving / deleting
+
+    @State private var showAllMembers = false
+    @State private var confirmLeave = false
+    @State private var confirmDelete = false
+    @State private var isWorking = false
+    @State private var errorMessage: String?
+
+    // Member sheet
+    @State private var selectedMember: SelectedMember?
+    @State private var pendingAction: MemberAction?
+    @State private var removeTarget: String?
+    @State private var openedChat: ChatModel?
+    @State private var showChat = false
+    @State private var infoUserId: String?
+    @State private var showInfo = false
+    @State private var showReport = false
+    @State private var showAddMembers = false
+
+    private var members: [String] { viewModel.sortedMemberIds }
+    private var visibleMembers: [String] { showAllMembers ? members : Array(members.prefix(4)) }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                header
+                actionButtons
+                membersSection
+                bottomActions
+            }
+            .padding()
+        }
+        .foregroundStyle(Color.svPurple)
+        .navigationTitle("Group Info")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Leave \(viewModel.title)?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Leave Group", role: .destructive) { Task { await leave() } }
+        } message: {
+            Text("You won't get messages from this group anymore.")
+        }
+        .confirmationDialog("Delete \(viewModel.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete Group", role: .destructive) { Task { await delete() } }
+        } message: {
+            Text("This removes the group and its messages for everyone. This can't be undone.")
+        }
+        .sheet(item: $selectedMember, onDismiss: runPendingAction) { member in
+            MemberSheet(
+                handle: viewModel.handle(for: member.id),
+                fullName: viewModel.users[member.id]?.fullName ?? "",
+                role: viewModel.users[member.id]?.role ?? "",
+                isAdmin: viewModel.chat.isAdmin(member.id),
+                canRemove: viewModel.isCurrentUserAdmin,
+                onMessage: { close(with: .message(member.id)) },
+                onInfo: { close(with: .info(member.id)) },
+                onRemove: { close(with: .remove(member.id)) }
+            )
+        }
+        .navigationDestination(isPresented: $showChat) {
+            if let openedChat {
+                DirectMessageView(chat: openedChat)
+            }
+        }
+        .navigationDestination(isPresented: $showInfo) {
+            if let infoUserId {
+                ContactInfoView(userId: infoUserId)
+            }
+        }
+        .confirmationDialog(
+            "Remove \(viewModel.handle(for: removeTarget ?? ""))?",
+            isPresented: removeBinding,
+            titleVisibility: .visible
+        ) {
+            Button("Remove from group", role: .destructive) {
+                if let id = removeTarget { Task { await remove(id) } }
+            }
+        } message: {
+            Text("They won't see this group or its messages anymore.")
+        }
+        .alert("Something went wrong", isPresented: errorBinding) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .overlay {
+            if isWorking {
+                ProgressView()
+                    .padding()
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        VStack(spacing: 6) {
+            AvatarView(name: viewModel.title, isGroup: true, size: AvatarSize.large)
+            Text(viewModel.title)
+                .font(.svProfileName)
+                .multilineTextAlignment(.center)
+            Text(viewModel.subtitle)
+                .font(.svDetails)
+                .foregroundStyle(Color.svSecondary)
+        }
+    }
+
+    // Add Members / Mute / Search — shown like the design, not working yet
+    private var actionButtons: some View {
+        HStack(spacing: 10) {
+            if viewModel.isCurrentUserAdmin {
+                Button {
+                    showAddMembers = true
+                } label: {
+                    actionTile("Add Members", icon: "person.badge.plus")
+                }
+                .buttonStyle(.plain)
+            } else {
+                comingSoonAction("Add Members", icon: "person.badge.plus")
+            }
+            comingSoonAction("Mute", icon: "bell")
+            comingSoonAction("Search", icon: "magnifyingglass")
+        }
+    }
+
+    private func actionTile(_ title: String, icon: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.title3)
+            Text(title)
+                .font(.svMetaBold)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(Color.svTeal, in: RoundedRectangle(cornerRadius: 14))
+        .contentShape(RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func comingSoonAction(_ title: String, icon: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.title3)
+            Text(title)
+                .font(.svMetaBold)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(Color.svTeal, in: RoundedRectangle(cornerRadius: 14))
+        .opacity(0.5)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Coming soon")
+    }
+
+    // MARK: - Members
+
+    private var membersSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Members")
+                .font(.svSectionTitle)
+                .padding(.bottom, 4)
+
+            ForEach(visibleMembers, id: \.self) { id in
+                let row = GroupMemberRow(
+                    title: id == viewModel.currentUserId ? "You" : viewModel.handle(for: id),
+                    avatarName: viewModel.handle(for: id),
+                    isTutor: viewModel.isTutor(id),
+                    isAdmin: viewModel.chat.isAdmin(id)
+                )
+                if id == viewModel.currentUserId {
+                    row
+                } else {
+                    Button {
+                        selectedMember = SelectedMember(id: id)
+                    } label: {
+                        row.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows options for this member")
+                }
+                if id != visibleMembers.last {   // no line under the last member
+                    Divider()
+                        .padding(.leading, AvatarSize.medium + 12)
+                }
+            }
+
+            if members.count > 4 {
+                Button(showAllMembers ? "Show less" : "View all \(members.count) members") {
+                    showAllMembers.toggle()
+                }
+                .font(.svAction)
+                .padding(.top, 12)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(isPresented: $showAddMembers) {
+            AddGroupMembersView(existingMemberIds: viewModel.chat.participants) { ids in
+                await viewModel.addMembers(ids)
+            }
+        }
+    }
+
+    // MARK: - Report / Leave / Delete
+
+    private var bottomActions: some View {
+        VStack(spacing: 0) {
+            Divider()
+            Button {
+                showReport = true
+            } label: {
+                rowLabel("Report Group", icon: "flag")
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showReport) {
+                ReportSheet(
+                    kind: .group,
+                    targetId: viewModel.chat.id ?? "",
+                    targetName: viewModel.title,
+                    chatId: viewModel.chat.id
+                )
+            }
+            Divider()
+            Button {
+                confirmLeave = true
+            } label: {
+                rowLabel("Leave Group", icon: "rectangle.portrait.and.arrow.right")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.red)
+
+            if viewModel.isCurrentUserAdmin {
+                Divider()
+                Button {
+                    confirmDelete = true
+                } label: {
+                    rowLabel("Delete Group", icon: "trash")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func rowLabel(_ title: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .frame(width: 24)
+            Text(title)
+                .font(.svAction)
+            Spacer()
+        }
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
+    }
+
+    // MARK: - Actions
+
+    private func leave() async {
+        isWorking = true
+        defer { isWorking = false }
+        if await viewModel.leaveGroup() {
+            onLeftGroup()
+        } else {
+            errorMessage = "Couldn't leave the group. Check your connection and try again."
+        }
+    }
+
+    private func delete() async {
+        isWorking = true
+        defer { isWorking = false }
+        if await viewModel.deleteGroup() {
+            onLeftGroup()
+        } else {
+            errorMessage = "Couldn't delete the group. Check your connection and try again."
+        }
+    }
+
+    // MARK: - Member sheet actions
+
+    /// Close the sheet first, then do the action once it's gone (in runPendingAction).
+    private func close(with action: MemberAction) {
+        pendingAction = action
+        selectedMember = nil
+    }
+
+    private func runPendingAction() {
+        guard let action = pendingAction else { return }
+        pendingAction = nil
+        switch action {
+        case .message(let id):
+            Task {
+                isWorking = true
+                defer { isWorking = false }
+                if let chat = await viewModel.openDirectChat(with: id) {
+                    openedChat = chat
+                    showChat = true
+                } else {
+                    errorMessage = "Couldn't open the chat. Check your connection and try again."
+                }
+            }
+        case .info(let id):
+            infoUserId = id
+            showInfo = true
+        case .remove(let id):
+            removeTarget = id
+        }
+    }
+
+    private func remove(_ id: String) async {
+        isWorking = true
+        defer { isWorking = false }
+        if !(await viewModel.removeMember(id)) {
+            errorMessage = "Couldn't remove this member. Check your connection and try again."
+        }
+        removeTarget = nil
+    }
+
+    private var removeBinding: Binding<Bool> {
+        Binding(
+            get: { removeTarget != nil },
+            set: { if !$0 { removeTarget = nil } }
+        )
+    }
+
+    private var errorBinding: Binding<Bool> {
+        Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )
+    }
+}
+
+// MARK: - Member sheet
+
+struct SelectedMember: Identifiable {
+    let id: String
+}
+
+enum MemberAction {
+    case message(String)
+    case info(String)
+    case remove(String)
+}
+
+/// Bottom sheet shown when you tap a member in Group Info.
+/// Sized to its content (no empty space) and styled like the app's other sheets.
+struct MemberSheet: View {
+    let handle: String
+    let fullName: String
+    let role: String
+    let isAdmin: Bool
+    let canRemove: Bool          // only group admins can remove people
+    let onMessage: () -> Void
+    let onInfo: () -> Void
+    let onRemove: () -> Void
+
+    @State private var contentHeight: CGFloat = 420
+
+    /// "Test Student · Student · Group Admin"
+    private var details: String {
+        var parts: [String] = []
+        if !fullName.isEmpty { parts.append(fullName) }
+        if !role.isEmpty { parts.append(role.capitalized) }
+        if isAdmin { parts.append("Group Admin") }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Drag handle
+            Capsule()
+                .fill(Color.svTeal)
+                .frame(width: 44, height: 5)
+                .padding(.top, 10)
+                .padding(.bottom, 20)
+
+            AvatarView(name: handle, size: AvatarSize.large)
+                .padding(.bottom, 16)
+
+            Text(handle)
+                .font(.svProfileName)
+                .multilineTextAlignment(.center)
+
+            if !details.isEmpty {
+                Text(details)
+                    .font(.svDetails)
+                    .foregroundStyle(Color.svSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 6)
+            }
+
+            VStack(spacing: 12) {
+                Button(action: onMessage) {
+                    Label("Message", systemImage: "bubble.left.fill")
+                        .font(.svButton)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(Color.svPurple, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onInfo) {
+                    Label("Info", systemImage: "info.circle")
+                        .font(.svButton)
+                        .foregroundStyle(Color.svPurple)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .overlay(Capsule().stroke(Color.svPurple, lineWidth: 2))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+
+                if canRemove {
+                    Button(action: onRemove) {
+                        Label("Remove from group", systemImage: "person.badge.minus")
+                            .font(.svAction)
+                            .foregroundStyle(.red)
+                            .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 28)
+        }
+        .foregroundStyle(Color.svPurple)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity)
+        // Measure the content so the sheet is exactly as tall as it needs to be
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { newHeight in
+            contentHeight = newHeight
+        }
+        .presentationDetents([.height(contentHeight)])
+        .presentationDragIndicator(.hidden)          // we draw our own handle above
+        .presentationCornerRadius(36)
+        .presentationBackground(Color.svSheet)       // solid background so colours match
+    }
+}
