@@ -3,10 +3,10 @@
 //  StudyVerse tools
 //
 //  Adds "fits" to avataaars-parts.json: for every hair / headwear part (and
-//  "none" = bald), the circle (cx, cy, r in the 280 x 280 art space) that
-//  holds the whole head, that part and the top of the shoulders, plus 6%
-//  padding. AvataaarsCanvas crops to that circle, so every avatar is centered
-//  with even padding.
+//  "none" = bald) and each head ("-f" / "-m"), the circle (cx, cy, r in the
+//  280 x 280 art space) the avatar is cropped to. Framed like the Vecteezy
+//  portraits: the circle reaches the bottom of the art (chest), with space
+//  above the hair; wide hair still fits.
 //
 //  Not built on its own: run_measure.sh puts SVGPathParser from
 //  StudyVerse/Avataaars/AvataaarsRenderer.swift in front of this file, so the
@@ -14,65 +14,72 @@
 //
 
 /// Collects outline points of every shape (sampled along the real path).
-/// x maps as a * x + b (groups may translate and scale horizontally), y as y + dy.
-func pts(_ v: Any, _ a: Double, _ b: Double, _ dy: Double, _ out: inout [CGPoint]) {
-    if let list = v as? [Any] { list.forEach { pts($0, a, b, dy, &out) }; return }
+/// Points map as x -> ax * x + bx, y -> ay * y + by (groups may move and
+/// scale); groups marked "only" for the other head ("f" / "m") are skipped.
+struct Map { var ax = 1.0, bx = 0.0, ay = 1.0, by = 0.0
+    func apply(_ p: CGPoint) -> CGPoint { CGPoint(x: ax * p.x + bx, y: ay * p.y + by) }
+    func entering(_ n: [String: Any]) -> Map {
+        var m = self
+        m.bx += ax * ((n["tx"] as? Double) ?? 0); m.by += ay * ((n["ty"] as? Double) ?? 0)
+        m.ax *= (n["sx"] as? Double) ?? 1; m.ay *= (n["sy"] as? Double) ?? 1
+        return m
+    }
+}
+func pts(_ v: Any, _ m: Map, _ g: String, _ out: inout [CGPoint]) {
+    if let list = v as? [Any] { list.forEach { pts($0, m, g, &out) }; return }
     guard let n = v as? [String: Any] else { return }
-    let b2 = b + a * ((n["tx"] as? Double) ?? 0), dy2 = dy + ((n["ty"] as? Double) ?? 0)
-    let a2 = a * ((n["sx"] as? Double) ?? 1)
+    if let only = n["only"] as? String, only != g { return }
+    let m2 = m.entering(n)
     if let d = n["d"] as? String {
         let p = SVGPathParser.path(from: d)
-        // sample the real outline (flatten by trimming)
         for i in 0...200 { let t = Double(i) / 200
-            if let q = p.trimmedPath(from: 0, to: max(t, 0.0001)).currentPoint { out.append(CGPoint(x: a2 * q.x + b2, y: q.y + dy2)) } }
+            if let q = p.trimmedPath(from: 0, to: max(t, 0.0001)).currentPoint { out.append(m2.apply(q)) } }
     }
     if let cx = n["cx"] as? Double, let cy = n["cy"] as? Double, let r = n["r"] as? Double {
-        out += [CGPoint(x: a2 * (cx - r) + b2, y: cy + dy2), CGPoint(x: a2 * (cx + r) + b2, y: cy + dy2),
-                CGPoint(x: a2 * cx + b2, y: cy - r + dy2)]
+        out += [CGPoint(x: cx - r, y: cy), CGPoint(x: cx + r, y: cy), CGPoint(x: cx, y: cy - r)].map(m2.apply)
     }
-    if let c = n["c"] { pts(c, a2, b2, dy2, &out) }
+    if let c = n["c"] { pts(c, m2, g, &out) }
 }
-/// The transform (a, b, dy) in front of a slot in the base.
-func slotTransform(_ v: Any, _ name: String, _ a: Double, _ b: Double, _ dy: Double) -> (Double, Double, Double)? {
+/// The map in front of a slot in the base, for head g.
+func slotMap(_ v: Any, _ name: String, _ m: Map, _ g: String) -> Map? {
     if let list = v as? [Any] {
-        for x in list { if let t = slotTransform(x, name, a, b, dy) { return t } }
+        for x in list { if let t = slotMap(x, name, m, g) { return t } }
         return nil
     }
     guard let n = v as? [String: Any] else { return nil }
-    if n["t"] as? String == "slot" { return n["name"] as? String == name ? (a, b, dy) : nil }
-    let b2 = b + a * ((n["tx"] as? Double) ?? 0), dy2 = dy + ((n["ty"] as? Double) ?? 0)
-    let a2 = a * ((n["sx"] as? Double) ?? 1)
-    return n["c"].flatMap { slotTransform($0, name, a2, b2, dy2) }
+    if let only = n["only"] as? String, only != g { return nil }
+    if n["t"] as? String == "slot" { return n["name"] as? String == name ? m : nil }
+    let m2 = m.entering(n)
+    return n["c"].flatMap { slotMap($0, name, m2, g) }
 }
 let j = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))) as! [String: Any]
 let parts = j["parts"] as! [String: [String: Any]]
 let base = parts["base"]!["default"]!
-// Final coordinates: the renderer shifts the base by +8. Below y 190 is neck/body.
-var head: [CGPoint] = []; pts(base, 1, 8, 0, &head)
-let (ha, hb, hdy) = slotTransform(base, "head", 1, 8, 0)!
-pts(parts["head"]!["f"]!, ha, hb, hdy, &head)
-head = head.filter { $0.y < 190 }
-let (ta, tb, tdy) = slotTransform(base, "top", 1, 8, 0)!
-var tops: [String: [CGPoint]] = [:]
-for (k, v) in parts["top"]! { var p: [CGPoint] = []; pts(v, ta, tb, tdy, &p); tops[k] = p.filter { $0.y < 190 } }
-func fit(_ sets: [[CGPoint]], cx: Double) -> (Double, Double) {
-    var best = (1e9, 0.0)
-    for cy in stride(from: 90.0, through: 170.0, by: 0.5) {
-        let r = sets.flatMap { $0 }.map { hypot($0.x - cx, $0.y - cy) }.max()!
-        if r < best.0 { best = (r, cy) }
-    }
-    return best
-}
-// Shoulder line that must show: neck base + top of both shoulders.
-let shoulders = [CGPoint(x: 140, y: 262), CGPoint(x: 72, y: 242), CGPoint(x: 208, y: 242)]
+let start = Map(bx: 8)          // the renderer shifts the base by +8
+let bottom = 280.0              // bottom edge of the art (chest)
 var fits: [String: [Double]] = [:]
-var keys = Array(tops.keys); keys.append("none")
-for k in keys.sorted() {
-    let f = fit([head, tops[k] ?? [], shoulders], cx: 140)
-    let r = f.0 * 1.06                                   // even padding
-    fits[k] = [140, f.1, (r * 10).rounded() / 10]
-    print(k, "cy", f.1, "R", fits[k]![2])
+for g in ["f", "m"] {
+    // Head (below y 190 is neck/body).
+    var head: [CGPoint] = []
+    pts(parts["head"]![g]!, slotMap(base, "head", start, g)!, g, &head)
+    head = head.filter { $0.y < 190 }
+    let topMap = slotMap(base, "top", start, g)!
+    var keys = Array(parts["top"]!.keys); keys.append("none")
+    for k in keys.sorted() {
+        var top: [CGPoint] = []
+        if let v = parts["top"]![k] { pts(v, topMap, g, &top) }
+        // Framed like the source portraits: the circle reaches the bottom of
+        // the art (chest), the head sits in the upper part with some space
+        // above it, and wide hair still fits.
+        let all = head + top.filter { $0.y < 190 }
+        let topY = all.map(\.y).min()! - 28
+        var r = (bottom - topY) / 2
+        let halfWidth = all.map { abs($0.x - 140) }.max()! * 1.06
+        r = max(r, halfWidth)
+        fits["\(k)-\(g)"] = [140, ((bottom - r) * 10).rounded() / 10, (r * 10).rounded() / 10]
+    }
 }
+print("fits", fits.count, "e.g. none-f", fits["none-f"]!, "none-m", fits["none-m"]!)
 var json = j
 json["fits"] = fits
 let out = try! JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])

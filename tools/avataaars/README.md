@@ -7,9 +7,14 @@ need them to add parts or change the art; the app never runs them.
 Art: [Avataaars](https://avataaars.com/) by Pablo Stanley, free for personal and
 commercial use. Part templates come from
 [@dicebear/avataaars](https://www.dicebear.com/styles/avataaars/) 9.4.2
-(code MIT License, Copyright (c) 2024 Florian Körner). The narrower head
-(female / male chin, smaller ears, thinner neck), the face (eyes, eyebrows,
-nose, mouth), earrings and jackets are StudyVerse additions, written in `convert_avataaars.py`.
+(code MIT License, Copyright (c) 2024 Florian Körner).
+
+Face art: [Vecteezy.com](https://www.vecteezy.com), "Set of diverse people
+avatars, colorful cartoon portraits" (free license, commercial use with
+attribution to Vecteezy.com). The script takes the head, ears, skin shading,
+eyes, eyebrows, nose and mouth shapes of the six front-facing portraits and
+stores only those shapes in the parts file. Earrings and jackets are
+StudyVerse additions, written in `convert_avataaars.py`.
 
 ## Steps (macOS, from the repo root)
 
@@ -22,11 +27,14 @@ nose, mouth), earrings and jackets are StudyVerse additions, written in `convert
    cd -
    ```
 
-2. Convert the templates (Python 3, standard library only):
+2. Get the Vecteezy face art: "Set of diverse people avatars, colorful cartoon
+   portraits" from vecteezy.com, saved as one SVG (`avatars.svg`, 10 portraits,
+   218 shapes). It is not in the repo. Then convert (Python 3, standard
+   library only):
 
    ```sh
    python3 -I tools/avataaars/convert_avataaars.py /tmp/avataaars/package/lib \
-       StudyVerse/Avataaars/avataaars-parts.json
+       ~/Downloads/avatars.svg StudyVerse/Avataaars/avataaars-parts.json
    ```
 
 3. Measure the circle fits (needs Xcode's `swiftc`; always run after step 2):
@@ -41,9 +49,11 @@ nose, mouth), earrings and jackets are StudyVerse additions, written in `convert
 
 - `convert_avataaars.py` picks the parts, turns each SVG template into shape
   nodes with color placeholders (`$hair`, `$skin`, `$clothes`, `$hat`,
-  `$jacket`, `$brow`, `$lip`, ...), draws the StudyVerse face parts (female
-  `-f` and male `-m` versions), adds earrings + jackets, and inserts the
+  `$jacket`, `$brow`, `$shade`, `$mouth`, ...), extracts the Vecteezy face parts (female
+  `-f` and male `-m` versions of each face preset), adds earrings + jackets, and inserts the
   jacket slot over the clothing.
-- `measure_fits.swift` + `run_measure.sh` add `fits`: per hair / headwear part,
-  the circle that shows the whole head and the top of the shoulders with even
-  padding.
+- `measure_fits.swift` + `run_measure.sh` add `fits`: per hair / headwear part
+  and head (`-f` / `-m`), the circle the avatar is cropped to, framed like the
+  Vecteezy portraits (head in the upper part, shoulders and chest below).
+- The converter also re-fits the Avataaars hair, hijab, turban, hats, glasses
+  and beards to each Vecteezy head (one scale + move per head).

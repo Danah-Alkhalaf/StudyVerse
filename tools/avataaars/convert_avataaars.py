@@ -1,12 +1,12 @@
 """Convert @dicebear/avataaars component templates into a compact JSON node
 tree for StudyVerse's native renderer (StudyVerse/Avataaars/).
 
-Usage: python3 -I convert_avataaars.py <package/lib> <out.json>
+Usage: python3 -I convert_avataaars.py <package/lib> <avatars.svg> <out.json>
 See README.md in this folder for the full steps."""
 import json, re, sys, os
 import xml.etree.ElementTree as ET
 
-lib, out = sys.argv[1], sys.argv[2]
+lib, vz_svg, out = sys.argv[1], sys.argv[2], sys.argv[3]
 COMP = os.path.join(lib, "components")
 
 WANT = {
@@ -82,7 +82,7 @@ def ring(cx, cy, ro, ri):
             f"M{cx-ri} {cy}a{ri} {ri} 0 1 0 {2*ri} 0a{ri} {ri} 0 1 0 {-2*ri} 0Z")
 def gem(cx, cy):
     return f"M{cx} {cy-6}l5 7-5 7-5-7Z"
-L, R, Y = 72, 192, 135
+L, R, Y = 78, 186, 146
 parts["earrings"] = {
     "studs":  [{"t": "circle", "cx": x, "cy": Y, "r": 3.6, "fill": "#E6B84C"} for x in (L, R)],
     "pearls": sum([[{"t": "circle", "cx": x, "cy": Y + 1, "r": 4.8, "fill": "#F7F3EA"},
@@ -179,15 +179,18 @@ else:
 
 
 # ---------------------------------------------------------------------------
-# StudyVerse face (own art), simple flat style: small dark oval eyes with a
-# tiny highlight, short dark brows, a small soft nose, a small closed smile
-# (a little top teeth for "bright"), soft cheeks; female ("f") and male ("m")
-# versions. Drawn in head coordinates and wrapped in a group that cancels the
-# slot offset in the base (eyes 76,90 / eyebrows 76,82 / mouth 78,134 /
-# nose 104,122). Colors: $brow (hair color, darker), $lip, $skin.
-# The face is mirrored around x = 132.
+# Face + head: Vecteezy art.
+# Avatar art: Vecteezy.com ("Set of diverse people avatars, colorful cartoon
+# portraits", free license, commercial use with attribution to Vecteezy.com).
+# Taken from the front-facing portraits only (top row 1-4, bottom row 1 and 3):
+# head with ears, inner-ear shading, neck shadow (female: portrait 2, male:
+# portrait 3), and eyes, eyebrows, nose and mouth of each portrait. Colors are
+# replaced by placeholders so they follow our skin tones and hair colors:
+# $skin, $shade (ear / nose / neck shading), $mouth, $brow.
+# Only the shapes listed here go into the parts file; the SVG stays outside
+# the repo.
 # ---------------------------------------------------------------------------
-INK = "#2A1F22"
+INK = "#14110F"
 def P(d, fill, fo=None):
     n = {"t": "path", "d": d, "fill": fill}
     if fo is not None: n["fo"] = fo
@@ -211,176 +214,203 @@ def group(dx, dy, nodes):
 def f2(v): return f"{v:.2f}".rstrip("0").rstrip(".")
 
 
-# --- eyes (left eye center EX, EY; outer corner on the left) ---
-EX, EY, RX, RY = 107.0, 116.0, 5.0, 6.6
-def oval(cx, cy, rx, ry):
-    return f"M{f2(cx - rx)} {f2(cy)}a{rx} {ry} 0 1 0 {f2(2 * rx)} 0a{rx} {ry} 0 1 0 {f2(-2 * rx)} 0Z"
-def dot_eye(cx=EX, cy=EY):
-    return [P(oval(cx, cy, RX, RY), INK), C(cx + 1.6, cy - 2.2, 1.45, "#FFFFFF"), C(cx - 1.5, cy + 2.4, 0.6, "#FFFFFF", 0.55)]
-def lashes(g, cx=EX, cy=EY):
-    if g != "f": return []
-    x, y = cx - RX + 0.4, cy - 1.4
-    return [P(f"M{f2(x + 0.4)} {f2(y - 0.4)}l-4.4-1.6 4 2.8Z", INK),
-            P(f"M{f2(x + 1.4)} {f2(y - 2.8)}l-3.6-3 2.6 3.8Z", INK),
-            P(f"M{f2(x + 3.0)} {f2(y - 4.2)}l-2-3.6 0.8 3.9Z", INK, 0.9)]
-def arc_eye(cx=EX, cy=EY, up=True, g="f"):
-    """Closed eye as a short curved line: up = smiling (n), else relaxed (u)."""
-    w, h, t = 6.2, (3.4 if up else 2.8), 2.1
-    if up:
-        d = (f"M{f2(cx - w)} {f2(cy + 1)}Q{f2(cx)} {f2(cy + 1 - 2 * h)} {f2(cx + w)} {f2(cy + 1)}"
-             f"Q{f2(cx)} {f2(cy + 1 - 2 * h + 2 * t)} {f2(cx - w)} {f2(cy + 1)}Z")
-    else:
-        d = (f"M{f2(cx - w)} {f2(cy - 0.5)}Q{f2(cx)} {f2(cy - 0.5 + 2 * h)} {f2(cx + w)} {f2(cy - 0.5)}"
-             f"Q{f2(cx)} {f2(cy - 0.5 + 2 * h - 2 * t)} {f2(cx - w)} {f2(cy - 0.5)}Z")
-    n = [P(d, INK)]
-    if g == "f":
-        y = cy + 1 if up else cy - 0.5
-        n.append(P(f"M{f2(cx - w + 0.4)} {f2(y - 0.2)}l-3.4-1.6 3.2 2.6Z", INK))
-    return n
-def smiling_eye(g, cx=EX, cy=EY):
-    """Open eye with the lower part pushed up by the cheek."""
-    return dot_eye(cx, cy) + lashes(g, cx, cy) + [
-        P(f"M{f2(cx - 6)} {f2(cy + 7)}V{f2(cy + 3.4)}Q{f2(cx)} {f2(cy + 0.2)} {f2(cx + 6)} {f2(cy + 3.4)}V{f2(cy + 7)}Z", "$skin")]
-def soft_eye(g, cx=EX, cy=EY):
-    """Relaxed upper lid."""
-    return dot_eye(cx, cy) + lashes(g, cx, cy) + [
-        P(f"M{f2(cx - 6)} {f2(cy - 7)}V{f2(cy - 2.6)}Q{f2(cx)} {f2(cy - 4)} {f2(cx + 6)} {f2(cy - 1.8)}V{f2(cy - 7)}Z", "$skin"),
-        P(f"M{f2(cx - 5.4)} {f2(cy - 2.8)}Q{f2(cx)} {f2(cy - 4.2)} {f2(cx + 5.4)} {f2(cy - 2)}"
-          f"Q{f2(cx)} {f2(cy - 3)} {f2(cx - 5.4)} {f2(cy - 1.8)}Z", INK, 0.9)]
-def eyes_variant(name, g):
-    if name == "open":   return both(*dot_eye(), *lashes(g))
-    if name == "happy":  return both(*smiling_eye(g))
-    if name == "soft":   return both(*soft_eye(g))
-    if name == "closed": return both(*arc_eye(up=False, g=g))
-    if name == "side":   # both eyes glance the same way (to the viewer's right)
-        left = dot_eye(EX + 1.2) + lashes(g)
-        right = mirrored(lashes(g)) + dot_eye(264 - EX + 1.2)
-        return left + right
-    if name == "wink":   # left closed (smiling), right open
-        return arc_eye(up=True, g=g) + mirrored(dot_eye() + lashes(g))
-    raise ValueError(name)
 
-# --- eyebrows (left brow: outer end on the left, inner end near x 114) ---
-def brow_path(g, lift=0.0, arch=0.0, knit=0.0):
-    ox, ix = 96.4, 117.4
-    oy, iy = 104.4 - lift, 103.2 - lift + knit
-    py = 100.0 - lift - arch
-    t = 3.1 if g == "f" else 4.2
-    mx = (ox + ix) / 2 - 1
-    return (f"M{f2(ox)} {f2(oy)}Q{f2(mx)} {f2(py - 1)} {f2(ix)} {f2(iy)}"
-            f"L{f2(ix - 0.3)} {f2(iy + t)}Q{f2(mx)} {f2(py - 1 + t * 1.15)} {f2(ox + 0.7)} {f2(oy + t * 0.55)}Z")
-BROWS = {
-    "natural":  dict(),
-    "straight": dict(arch=-1.6),
-    "raised":   dict(lift=1.8, arch=0.6),
-    "soft":     dict(lift=-0.4, arch=-0.8),
-    "focused":  dict(lift=-0.8, arch=-1.6, knit=0.9),
+K = 0.427                              # source units -> art units (no distortion)
+CHIN_Y = 186.0                         # chin line in the art (above the collar)
+
+def vz_load(path):
+    svg = open(path, encoding="utf-8").read()
+    body = svg[svg.index("</defs>"):]
+    return [re.search(r' d="([^"]*)"', a).group(1) for a in re.findall(r"<path ([^>]*)/>", body)]
+VZ = vz_load(vz_svg)
+if len(VZ) != 218:
+    raise SystemExit(f"unexpected avatars.svg: {len(VZ)} shapes (expected 218)")
+
+def vz_points(d, n=12):
+    """Outline points of an absolute M/L/C/Z path (cubics sampled)."""
+    toks = re.findall(r"[MLCZ]|-?\d+\.?\d*", d)
+    pts, cur, cmd, i = [], None, None, 0
+    while i < len(toks):
+        if toks[i] in "MLCZ":
+            cmd = toks[i]; i += 1
+            if cmd == "Z": continue
+        if cmd in "ML":
+            cur = (float(toks[i]), float(toks[i + 1])); pts.append(cur); i += 2
+        elif cmd == "C":
+            c = [cur] + [(float(toks[i + k]), float(toks[i + k + 1])) for k in (0, 2, 4)]; i += 6
+            for s_ in range(1, n + 1):
+                u = s_ / n; w = ((1 - u) ** 3, 3 * u * (1 - u) ** 2, 3 * u * u * (1 - u), u ** 3)
+                pts.append((sum(w[k] * c[k][0] for k in range(4)), sum(w[k] * c[k][1] for k in range(4))))
+            cur = c[3]
+        else:
+            i += 1
+    return pts
+def vz_box(i):
+    p = vz_points(VZ[i]); xs = [a for a, _ in p]; ys = [b for _, b in p]
+    return min(xs), min(ys), max(xs), max(ys)
+def vz_center(i):
+    x0, y0, x1, y1 = vz_box(i); return (x0 + x1) / 2, (y0 + y1) / 2
+def vz_xform(d, fx, fy):
+    toks = re.findall(r"[MLCZ]|-?\d+\.?\d*", d); out, i = [], 0
+    while i < len(toks):
+        if toks[i] in "MLCZ": out.append(toks[i]); i += 1; continue
+        out.append(f"{f2(fx(float(toks[i])))} {f2(fy(float(toks[i + 1])))}"); i += 2
+    return " ".join(out).replace(" M ", " M").rstrip()
+def vz_symmetric(i, axis):
+    """Left half of a shape mirrored around `axis` (source x), as points."""
+    pts = vz_points(VZ[i], 16)
+    n = len(pts)
+    left = [p[0] <= axis for p in pts]
+    start = next(k for k in range(n) if left[k] and not left[k - 1])
+    run, k = [], start
+    while left[k % n] and len(run) < n:
+        run.append(pts[k % n]); k += 1
+    def cross(a, b):
+        t = (axis - a[0]) / (b[0] - a[0]); return (axis, a[1] + t * (b[1] - a[1]))
+    run = [cross(pts[start - 1], pts[start])] + run + [cross(pts[(k - 1) % n], pts[k % n])]
+    return run + [(2 * axis - x, y) for x, y in reversed(run)]
+def poly(pts, fx, fy):
+    return "M" + "L".join(f"{f2(fx(x))} {f2(fy(y))}" for x, y in pts) + "Z"
+
+# Portraits: shape indices in avatars.svg (front-facing ones only).
+PORTRAITS = {
+    "p1": dict(eyes=(19, 20), brows=(21, 22), nose=23, mouth=14, teeth=True),
+    "p2": dict(eyes=(45, 42), lashes=(44, 41), brows=(46, 43), nose=39, mouth=40),
+    "p3": dict(eyes=(63, 65), brows=(62, 64), nose=60, mouth=61),
+    "p4": dict(eyes=(94, 92), brows=(93, 91), nose=97, mouth=98),
+    "p6": dict(eyes=(126, 128), brows=(127, 129), nose=133, mouth=134, teeth=True),
+    "p8": dict(eyes=(163, 165), brows=(164, 166), nose=167, mouth=168, teeth=True),
 }
-def brows_variant(name, g):
-    if name == "curious":   # left natural, right raised
-        return [P(brow_path(g), "$brow"), P(mirror(brow_path(g, lift=2.0, arch=0.8)), "$brow")]
-    return both(P(brow_path(g, **BROWS[name]), "$brow"))
+for p in PORTRAITS.values():
+    (lx, ly), (rx, ry) = vz_center(p["eyes"][0]), vz_center(p["eyes"][1])
+    p["mid"], p["ey"], p["eye_l"], p["eye_r"] = (lx + rx) / 2, (ly + ry) / 2, (lx, ly), (rx, ry)
+# Heads at the source's own proportions: female = top-row portrait 2, male =
+# top-row portrait 3: (head shape, left inner-ear shading, neck shadow,
+# mirror axis, portrait, forehead line y, forehead half width). The source
+# head is cut at the hairline, so the skull above it is completed as a
+# smooth cap of the source's forehead width, high enough that the eyes sit
+# halfway down the head (as in the source portraits).
+HEADS = {"f": dict(head=36, ear=38, neck=35, axis=1526.0, portrait="p2", yc=410.0, rx=105.5),
+         "m": dict(head=57, ear=59, neck=56, axis=2405.0, portrait="p3", yc=330.0, rx=108.0)}
+for h in HEADS.values():
+    h["chin"] = vz_box(h["head"])[3]
+    h["ey"] = PORTRAITS[h["portrait"]]["ey"]
+    h["top"] = h["ey"] - (h["chin"] - h["ey"])          # eyes halfway down the head
+    h["fy"] = (lambda hh: lambda y: CHIN_Y + (y - hh["chin"]) * K)(h)
+    h["fx"] = (lambda hh: lambda x: 132 + (x - hh["axis"]) * K)(h)
+EYE_Y = {g: h["fy"](h["ey"]) for g, h in HEADS.items()}
 
-# --- nose, cheeks, ear detail ---
-def nose(g):
-    n = [{"t": "g", "tx": 0, "ty": 3.4, "c": [
-            P("M127.2 130.2C128.6 135.2 135.4 135.2 136.8 130.2C135.2 133 128.8 133 127.2 130.2Z", "#000", 0.22),
-            P("M133.8 122.6C134.6 125.6 135.8 128 136.2 130.2C135.6 130.6 135 130.4 134.9 130C134.6 127.8 133.6 125.6 133 122.6Z", "#000", 0.08)]}]
-    cheek = 0.13 if g == "f" else 0.06
-    n += both(P("M91.6 137a8.6 5 0 1 0 17.2 0a8.6 5 0 1 0-17.2 0Z", "#F0806E", cheek))
-    return n
+def fx_of(p): return lambda x: 132 + (x - p["mid"]) * K
+def fy_of(p, g): return lambda y: EYE_Y[g] + (y - p["ey"]) * K
+def vz_part(p, i, fill, g):
+    return P(vz_xform(VZ[i], fx_of(p), fy_of(p, g)), fill)
 
-# --- mouth (small, closed; "bright" shows a little top teeth) + male jaw ---
-MY = 151.4
-def mouth_shapes(g, w, c, cl=None, cr=None, teeth=False):
-    cl = c if cl is None else cl
-    cr = c if cr is None else cr
-    lx, rx = 132 - w, 132 + w
-    ly, ry = MY - cl * 0.5, MY - cr * 0.5
-    if teeth:
-        d = (f"M{f2(lx)} {f2(ly)}C{f2(132 - w * 0.4)} {f2(MY + 0.8)} {f2(132 + w * 0.4)} {f2(MY + 0.8)} {f2(rx)} {f2(ry)}"
-             f"C{f2(132 + w * 0.7)} {f2(MY + 9.4)} {f2(132 - w * 0.7)} {f2(MY + 9.4)} {f2(lx)} {f2(ly)}Z")
-        tooth = (f"M{f2(lx + 1.4)} {f2(ly + 0.6)}C{f2(132 - w * 0.4)} {f2(MY + 1.4)} {f2(132 + w * 0.4)} {f2(MY + 1.4)} {f2(rx - 1.4)} {f2(ry + 0.6)}"
-                 f"L{f2(rx - 2.6)} {f2(ry + 2.6)}C{f2(132 + w * 0.4)} {f2(MY + 4.2)} {f2(132 - w * 0.4)} {f2(MY + 4.2)} {f2(lx + 2.6)} {f2(ly + 2.6)}Z")
-        n = [P(d, "#7A3436"), P(tooth, "#FFFFFF")]
-        if g == "f":
-            n.append(P(f"M{f2(132 - w * 0.55)} {f2(MY + 7.2)}C{f2(132 - w * 0.2)} {f2(MY + 9.6)} {f2(132 + w * 0.2)} {f2(MY + 9.6)} {f2(132 + w * 0.55)} {f2(MY + 7.2)}"
-                       f"C{f2(132 + w * 0.2)} {f2(MY + 10.8)} {f2(132 - w * 0.2)} {f2(MY + 10.8)} {f2(132 - w * 0.55)} {f2(MY + 7.2)}Z", "$lip", 0.9))
-        return n
-    my = MY + (cl + cr) * 0.45
-    t = 2.1 if g == "f" else 1.9
-    line = (f"M{f2(lx)} {f2(ly)}C{f2(132 - w * 0.45)} {f2(my)} {f2(132 + w * 0.45)} {f2(my)} {f2(rx)} {f2(ry)}"
-            f"C{f2(132 + w * 0.45)} {f2(my + t)} {f2(132 - w * 0.45)} {f2(my + t)} {f2(lx)} {f2(ly)}Z")
-    if g == "m":
-        return [P(line, "#4A2C2C", 0.85)]
-    lower = (f"M{f2(lx + 1.2)} {f2(ly + 0.6)}C{f2(132 - w * 0.45)} {f2(my + 5.2)} {f2(132 + w * 0.45)} {f2(my + 5.2)} {f2(rx - 1.2)} {f2(ry + 0.6)}"
-             f"C{f2(132 + w * 0.45)} {f2(my + 1)} {f2(132 - w * 0.45)} {f2(my + 1)} {f2(lx + 1.2)} {f2(ly + 0.6)}Z")
-    return [P(lower, "$lip", 0.85), P(line, "#8A3E44", 0.9)]
-MOUTHS = {
-    "smile":   dict(w=8.4, c=3.6),
-    "soft":    dict(w=7.2, c=2.4),
-    "neutral": dict(w=7.0, c=0.4),
-    "bright":  dict(w=9.4, c=3.0, teeth=True),
-    "smirk":   dict(w=8.0, c=2.8, cl=0.8, cr=4.4),
+# Closed eye: the thin smile line of portrait 3 (shape 61), eye-sized.
+LINE = VZ[61]; LCX, LCY = vz_center(61)
+def closed_eye(p, side, up, g):
+    ex, ey = p["eye_" + side]; s_ = 0.34; flip = -1 if up else 1
+    return P(vz_xform(LINE, lambda x: fx_of(p)(ex + (x - LCX) * s_),
+                      lambda y: fy_of(p, g)(ey + 1 + (y - LCY) * s_ * flip)), INK)
+def eyes_of(p, mode, g):
+    nodes = []
+    for side, i in zip(("l", "r"), p["eyes"]):
+        if mode == "closed" or (mode == "wink" and side == "l"):
+            nodes.append(closed_eye(p, side, mode == "wink", g))
+        else:
+            nodes.append(vz_part(p, i, INK, g))
+    if mode == "open":
+        nodes += [vz_part(p, i, INK, g) for i in p.get("lashes", ())]
+    elif mode == "wink" and p.get("lashes"):
+        nodes.append(vz_part(p, p["lashes"][1], INK, g))
+    return nodes
+def brows_of(p, g): return [vz_part(p, i, "$brow", g) for i in p["brows"]]
+def mouth_of(p, g): return [vz_part(p, p["mouth"], "#FFFFFF" if p.get("teeth") else "$mouth", g)]
+
+# Presets: (eyes portrait, eye mode, brows portrait, mouth portrait) per gender.
+PRESETS = {
+    "friendly":   {"f": ("p2", "open", "p2", "p2"), "m": ("p3", "open", "p3", "p2")},
+    "calm":       {"f": ("p4", "open", "p4", "p4"), "m": ("p1", "open", "p3", "p4")},
+    "confident":  {"f": ("p8", "open", "p8", "p3"), "m": ("p1", "open", "p1", "p3")},
+    "cheerful":   {"f": ("p8", "open", "p8", "p8"), "m": ("p1", "open", "p1", "p1")},
+    "focused":    {"f": ("p2", "open", "p4", "p3"), "m": ("p3", "open", "p1", "p3")},
+    "happy":      {"f": ("p6", "open", "p6", "p6"), "m": ("p3", "open", "p3", "p6")},
+    "wink":       {"f": ("p2", "wink", "p2", "p4"), "m": ("p3", "wink", "p3", "p2")},
+    "thoughtful": {"f": ("p4", "open", "p2", "p2"), "m": ("p3", "open", "p1", "p4")},
+    "serious":    {"f": ("p4", "open", "p4", "p3"), "m": ("p3", "open", "p3", "p3")},
+    "relaxed":    {"f": ("p4", "closed", "p4", "p4"), "m": ("p3", "closed", "p3", "p2")},
 }
-
 face = {"eyes": {}, "eyebrows": {}, "mouth": {}, "nose": {}}
-for g in ("f", "m"):
-    for name in ("open", "happy", "soft", "side", "wink", "closed"):
-        face["eyes"][f"{name}-{g}"] = group(76, 90, eyes_variant(name, g))
-    for name in ("natural", "straight", "raised", "soft", "focused", "curious"):
-        face["eyebrows"][f"{name}-{g}"] = group(76, 82, brows_variant(name, g))
-    for name, kw in MOUTHS.items():
-        face["mouth"][f"{name}-{g}"] = group(78, 134, mouth_shapes(g, **kw))
-    face["nose"][f"default-{g}"] = group(104, 122, nose(g))
+for name, by_g in PRESETS.items():
+    for g, (ep, mode, bp, mp) in by_g.items():
+        face["eyes"][f"{name}-{g}"] = group(76, 90, eyes_of(PORTRAITS[ep], mode, g))
+        face["eyebrows"][f"{name}-{g}"] = group(76, 82, brows_of(PORTRAITS[bp], g))
+        face["mouth"][f"{name}-{g}"] = group(78, 134, mouth_of(PORTRAITS[mp], g))
+NOSE = {"f": "p2", "m": "p3"}
+for g, pn in NOSE.items():
+    p = PORTRAITS[pn]
+    face["nose"][f"default-{g}"] = group(104, 122, [vz_part(p, p["nose"], "$shade", g)])
 parts.update(face)
 
-# ---------------------------------------------------------------------------
-# StudyVerse head + body: a narrower oval face (female: softer, slightly
-# pointed chin; male: slightly squarer chin), smaller ears and a thinner neck.
-# The head is drawn wide (same top curve as Avataaars, so every hair style,
-# hijab, turban, hat, glasses and beard still lines up) and the whole head
-# layer is narrowed with one horizontal scale around x = 132.
-# ---------------------------------------------------------------------------
-HEAD_SCALE = 0.82
-HEAD_TX = round(132 * (1 - HEAD_SCALE), 2)
-def narrow(nodes):
-    return {"t": "g", "tx": HEAD_TX, "sx": HEAD_SCALE, "c": nodes}
+def head_part(g, covered=False):
+    """covered: ears trimmed to the face edge (under a hijab / ear-flap hat)."""
+    h = HEADS[g]; fx, fy, axis = h["fx"], h["fy"], h["axis"]
+    nx0, ny0, nx1, _ = vz_box(h["neck"])
+    half = (nx1 - nx0) / 2
+    neck_rect = f"M{f2(fx(axis - half))} {f2(fy(ny0) - 6)}H{f2(fx(axis + half))}V212H{f2(fx(axis - half))}Z"
+    rx, ry, yc = h["rx"] * K, (h["yc"] - h["top"]) * K, fy(h["yc"])
+    cap = f"M{f2(132 - rx)} {f2(yc)}A{f2(rx)} {f2(ry)} 0 0 1 {f2(132 + rx)} {f2(yc)}V{f2(yc + 12)}H{f2(132 - rx)}Z"
+    ear_l = P(vz_xform(VZ[h["ear"]], fx, fy), "$shade")
+    ear_r = P(vz_xform(VZ[h["ear"]], lambda x: fx(2 * axis - x), fy), "$shade")
+    return [P(neck_rect, "$skin"),
+            P(poly(vz_symmetric(h["neck"], axis), fx, fy), "$shade"),
+            P(cap, "$skin"),
+            P(poly([(min(max(x, axis - h["rx"]), axis + h["rx"]) if covered else x, y)
+                    for x, y in vz_symmetric(h["head"], axis)], fx, fy), "$skin")] + ([] if covered else [ear_l, ear_r])
 
-EAR = "M78 105C71 102.4 66.4 108 67 117.6C67.6 127.2 71.4 134.4 78.6 133Z"
-EAR_LINE = "M75.2 111.4C71.4 112.6 70.6 121.4 73.8 126.6C73 121.4 73.2 115.8 75.8 112.6Z"
-# The sides follow the Avataaars face down to the ear lobes, so long hair,
-# the hijab and hats frame the face without gaps; only the chin changes.
-SKULL = "M132 36a56 56 0 0 0-56 56V132"
-JAW = {
-    "f": "C77.4 155 93 175.4 113.6 187.2Q132 196.6 150.4 187.2C171 175.4 186.6 155 188 132",
-    "m": "C77.6 157 85 173 103.6 184.6Q132 199.6 160.4 184.6C179 173 186.4 157 188 132",
-}
-def head_part(g):
-    return (both(P(EAR, "$skin")) + both(P(EAR_LINE, "#000", 0.12))
-            + [P(SKULL + JAW[g] + "V92a56 56 0 0 0-56-56Z", "$skin")])
+# ---------------------------------------------------------------------------
+# Re-fit the Avataaars hair, hijab, turban, hats, glasses and beards to each
+# head: one scale + move per gender that maps the Avataaars head (skull top
+# y 36, chin y 186, half width 56 around x 132) onto the Vecteezy head.
+# ---------------------------------------------------------------------------
+def fit_group(g, nodes):
+    h = HEADS[g]
+    top = h["fy"](h["top"])
+    sx = h["rx"] * K / 56
+    sy = (CHIN_Y - top) / (186 - 36)
+    return {"t": "g", "only": g, "tx": round(132 * (1 - sx), 3), "ty": round(top - 36 * sy, 3),
+            "sx": round(sx, 4), "sy": round(sy, 4), "c": nodes}
+
 parts["head"] = {g: head_part(g) for g in ("f", "m")}
+parts["head"].update({f"{g}-covered": head_part(g, covered=True) for g in ("f", "m")})
 
 BODY = "M115 150V199h-11a72 72 0 0 0-72 72v9h200v-9a72 72 0 0 0-72-72h-11V150Z"
-NECK_SHADE = "M115 176H149V196.6C141 201.2 123 201.2 115 196.6Z"
 def slot_group(name):
     for n in base:
         if n.get("t") == "g" and any(c.get("name") == name for c in n.get("c", [])):
             return n
     raise SystemExit(f"{name} slot not found")
-face_slots = [slot_group(n) for n in ("mouth", "nose", "eyes", "eyebrows", "top", "facialHair", "accessories")]
-base[:] = [P(BODY, "$skin"), P(NECK_SHADE, "#000", 0.1),
-           narrow([{"t": "slot", "name": "head"}]),
-           slot_group("clothing"), slot_group("jacket"),
-           narrow(face_slots)]
-parts["earrings"] = {k: [narrow(v)] for k, v in parts["earrings"].items()}
+face_slots = [slot_group(n) for n in ("mouth", "nose", "eyes", "eyebrows")]
+hair_slots = [slot_group(n) for n in ("top", "facialHair", "accessories")]
+# Hair styles that frame the face get a fill behind the head in the shape of
+# the old (wider) Avataaars jaw, so there is no gap between hair and face.
+FRAMING = ["straight01", "longButNotTooLong", "straight02", "straightAndStrand", "curvy", "bob",
+           "bigHair", "miaWallace", "fro", "froBand", "curly", "dreads", "frida", "hijab"]
+# (also covers the old ear openings, x 64..76 / 188..200).
+BEHIND = "M64 84V140L77 146C81 164 93 177 108 184V196H156V184C171 177 183 164 187 146L200 140V84Z"
+parts["hairBack"] = {t: [P(BEHIND, "$hat" if t == "hijab" else "$hair")]
+                     for t in FRAMING if t in parts["top"]}
+base[:] = ([P(BODY, "$skin")]
+           + [fit_group(g, [{"t": "slot", "name": "hairBack"}]) for g in ("f", "m")]
+           + [{"t": "slot", "name": "head"}, slot_group("clothing"), slot_group("jacket")]
+           + face_slots
+           + [fit_group(g, hair_slots) for g in ("f", "m")])
 
 meta = {
     "source": "Avataaars by Pablo Stanley (https://avataaars.com/), free for personal and commercial use.",
     "via": "@dicebear/avataaars 9.4.2 component templates (code MIT, Copyright (c) 2024 Florian Koerner).",
     "earrings": "StudyVerse additions.",
     "jacket": "StudyVerse additions.",
-    "face": "StudyVerse additions (head shape, eyes, eyebrows, nose, mouth).",
+    "face": "Head, ears, neck shading, eyes, eyebrows, nose and mouth: Vecteezy.com (Set of diverse people avatars, colorful cartoon portraits; free license with attribution).",
 }
 json.dump({"meta": meta, "parts": parts, "gradients": gradients}, open(out, "w"), separators=(",", ":"))
 print("fills:", sorted(f for f in fills if not f.startswith("#")))

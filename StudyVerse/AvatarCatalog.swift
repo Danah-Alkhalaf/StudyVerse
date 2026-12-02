@@ -165,31 +165,24 @@ enum AvatarCatalog {
         AvatarOption(kind: .jacket, id: "leather",    name: "Leather jacket", price: 80),
     ]
 
-    // Face: StudyVerse face parts (female / male versions are picked by the
-    // renderer). Calm, professional variations only.
-    static let eyes: [AvatarOption] = [
-        AvatarOption(kind: .eyes, id: "open",   name: "Open"),
-        AvatarOption(kind: .eyes, id: "happy",  name: "Smiling"),
-        AvatarOption(kind: .eyes, id: "soft",   name: "Soft"),
-        AvatarOption(kind: .eyes, id: "side",   name: "Side glance"),
-        AvatarOption(kind: .eyes, id: "wink",   name: "Wink"),
-        AvatarOption(kind: .eyes, id: "closed", name: "Closed"),
+    // Face parts (eyes, eyebrows, mouth) are named after the face presets;
+    // each preset has a female and a male version in the parts file.
+    // Avatar art: Vecteezy.com (see Avataaars/AvataaarsRenderer.swift).
+    private static let facePartIDs: [(id: String, name: String)] = [
+        ("friendly", "Friendly"),
+        ("calm", "Calm"),
+        ("confident", "Confident"),
+        ("cheerful", "Cheerful"),
+        ("focused", "Focused"),
+        ("happy", "Happy"),
+        ("wink", "Wink"),
+        ("thoughtful", "Thoughtful"),
+        ("serious", "Serious"),
+        ("relaxed", "Relaxed"),
     ]
-    static let eyebrows: [AvatarOption] = [
-        AvatarOption(kind: .eyebrows, id: "natural",  name: "Natural"),
-        AvatarOption(kind: .eyebrows, id: "straight", name: "Straight"),
-        AvatarOption(kind: .eyebrows, id: "raised",   name: "Raised"),
-        AvatarOption(kind: .eyebrows, id: "soft",     name: "Soft"),
-        AvatarOption(kind: .eyebrows, id: "focused",  name: "Focused"),
-        AvatarOption(kind: .eyebrows, id: "curious",  name: "Curious"),
-    ]
-    static let mouths: [AvatarOption] = [
-        AvatarOption(kind: .mouth, id: "smile",   name: "Gentle smile"),
-        AvatarOption(kind: .mouth, id: "soft",    name: "Soft smile"),
-        AvatarOption(kind: .mouth, id: "neutral", name: "Neutral"),
-        AvatarOption(kind: .mouth, id: "bright",  name: "Warm smile"),
-        AvatarOption(kind: .mouth, id: "smirk",   name: "Half smile"),
-    ]
+    static let eyes: [AvatarOption] = facePartIDs.map { AvatarOption(kind: .eyes, id: $0.id, name: $0.name) }
+    static let eyebrows: [AvatarOption] = facePartIDs.map { AvatarOption(kind: .eyebrows, id: $0.id, name: $0.name) }
+    static let mouths: [AvatarOption] = facePartIDs.map { AvatarOption(kind: .mouth, id: $0.id, name: $0.name) }
     /// Pastel circle behind the avatar (free).
     static let backgrounds: [AvatarOption] = [
         AvatarOption(kind: .background, id: "lightBlue", name: "Light blue", hex: "#BFDDF0"),
@@ -210,18 +203,9 @@ enum AvatarCatalog {
         let mouth: String
     }
 
-    static let facePresets: [FacePreset] = [
-        FacePreset(id: "friendly",   name: "Friendly",   eyes: "open",   eyebrows: "natural",  mouth: "smile"),
-        FacePreset(id: "calm",       name: "Calm",       eyes: "soft",   eyebrows: "soft",     mouth: "soft"),
-        FacePreset(id: "confident",  name: "Confident",  eyes: "open",   eyebrows: "straight", mouth: "smirk"),
-        FacePreset(id: "cheerful",   name: "Cheerful",   eyes: "happy",  eyebrows: "raised",   mouth: "bright"),
-        FacePreset(id: "focused",    name: "Focused",    eyes: "open",   eyebrows: "focused",  mouth: "neutral"),
-        FacePreset(id: "happy",      name: "Happy",      eyes: "happy",  eyebrows: "natural",  mouth: "bright"),
-        FacePreset(id: "wink",       name: "Wink",       eyes: "wink",   eyebrows: "natural",  mouth: "smirk"),
-        FacePreset(id: "thoughtful", name: "Thoughtful", eyes: "side",   eyebrows: "curious",  mouth: "soft"),
-        FacePreset(id: "serious",    name: "Serious",    eyes: "open",   eyebrows: "straight", mouth: "neutral"),
-        FacePreset(id: "relaxed",    name: "Relaxed",    eyes: "closed", eyebrows: "soft",     mouth: "smile"),
-    ]
+    static let facePresets: [FacePreset] = facePartIDs.map {
+        FacePreset(id: $0.id, name: $0.name, eyes: $0.id, eyebrows: $0.id, mouth: $0.id)
+    }
     static let faces: [AvatarOption] = facePresets.map { AvatarOption(kind: .face, id: $0.id, name: $0.name) }
 
     static func facePreset(_ id: String) -> FacePreset? {
@@ -319,9 +303,9 @@ enum AvatarCatalog {
         case .outfit:        return body == .female ? "shirtScoopNeck" : "shirtCrewNeck"
         case .outfitColor:   return "blue"
         case .earrings:      return body == .female ? "studs" : "none"
-        case .eyes:          return "open"
-        case .eyebrows:      return "natural"
-        case .mouth:         return "smile"
+        case .eyes:          return "friendly"
+        case .eyebrows:      return "friendly"
+        case .mouth:         return "friendly"
         case .background:    return "lightBlue"
         case .jacketColor:   return "charcoal"
         case .face:          return "friendly"
@@ -471,12 +455,16 @@ extension AvatarConfig {
         let rings = selected(.earrings).id
         let jacketID = selected(.jacket).id
         let g = body == .female ? "f" : "m"
+        // The hijab and ear-flap hats cover the ears: no ears, no earrings.
+        let coversEars = hasHijab || ["winterHat02", "winterHat03"].contains(top ?? "")
         // Brows follow the hair color, a bit darker (and dark under a hijab /
         // turban, where the hair color isn't shown).
         let browHex = coversHair ? "#3A2A25" : Self.darken(selected(.hairColor).hex ?? "#4A312C", by: 0.4)
-        // Subtle pink lips for female, a little deeper on darker skin.
-        let deepSkin = ["brown", "deep"].contains(selected(.skinTone).id)
-        let lipHex = deepSkin ? "#B8646C" : "#E48A92"
+        // Shading (ears, nose, neck): the skin tone about 13% darker, same
+        // hue. The mouth keeps a warm red derived from the skin tone.
+        let skinHex = selected(.skinTone).hex ?? "#EDB98A"
+        let shadeHex = Self.darken(skinHex, by: 0.13)
+        let mouthHex = Self.tint(skinHex, r: 0.93, g: 0.40, b: 0.32)
 
         return AvataaarsSpec(
             top: top,
@@ -484,21 +472,31 @@ extension AvatarConfig {
             clothingGraphic: graphic,
             accessories: glasses == "none" ? nil : glasses,
             facialHair: (body == .male && !hasHijab && beard != "none") ? beard : nil,
-            earrings: (body == .female && rings != "none") ? rings : nil,
+            earrings: (body == .female && rings != "none" && !coversEars) ? rings : nil,
             jacket: jacketID == "none" ? nil : jacketID,
             head: g,
+            headShape: coversEars ? "\(g)-covered" : g,
             eyes: "\(selected(.eyes).id)-\(g)",
             eyebrows: "\(selected(.eyebrows).id)-\(g)",
             mouth: "\(selected(.mouth).id)-\(g)",
             nose: "default-\(g)",
-            skin: selected(.skinTone).hex ?? "#EDB98A",
+            skin: skinHex,
             hair: selected(.hairColor).hex ?? "#4A312C",
             hat: selected(.headwearColor).hex ?? "#25557C",
             clothes: selected(.outfitColor).hex ?? "#5199E4",
             jacketColor: selected(.jacketColor).hex ?? "#262E33",
             brow: browHex,
-            lip: lipHex
+            shade: shadeHex,
+            mouthColor: mouthHex
         )
+    }
+
+    /// "#RRGGBB" with each channel multiplied (0...1).
+    static func tint(_ hex: String, r: Double, g: Double, b: Double) -> String {
+        let raw = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        guard raw.count == 6, let value = UInt32(raw, radix: 16) else { return hex }
+        let channels = [Double((value >> 16) & 0xFF) * r, Double((value >> 8) & 0xFF) * g, Double(value & 0xFF) * b]
+        return String(format: "#%02X%02X%02X", Int(channels[0]), Int(channels[1]), Int(channels[2]))
     }
 
     /// "#RRGGBB" made darker by `amount` (0...1).

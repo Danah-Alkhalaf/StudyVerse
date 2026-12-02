@@ -11,12 +11,16 @@
 //  personal and commercial use. The part shapes in avataaars-parts.json were
 //  converted from the @dicebear/avataaars 9.4.2 templates
 //  (code MIT License, Copyright (c) 2024 Florian Körner, https://www.dicebear.com).
-//  The head shape (narrower, female and male versions), the face (eyes,
-//  eyebrows, nose, mouth), the earrings and the jackets are StudyVerse
-//  additions in the same flat style.
-//  "fits" in the JSON holds, per hair/headwear part, the circle that shows
-//  the whole head plus the top of the shoulders with even padding
-//  (measured from the shapes when the file was generated).
+//  Avatar art: Vecteezy.com. The head, ears, skin shading, eyes, eyebrows,
+//  nose and mouths come from Vecteezy's "Set of diverse people avatars,
+//  colorful cartoon portraits" (free license, commercial use with
+//  attribution to Vecteezy.com; https://www.vecteezy.com). The credit is
+//  shown under the preview in Edit Avatar.
+//  The earrings and the jackets are StudyVerse additions.
+//  Hair, hijab, turban, hats, glasses and beards are re-fitted to each head
+//  by groups marked "only" ("f" / "m") with a scale + move.
+//  "fits" in the JSON holds, per hair/headwear part and head, the circle the
+//  avatar is cropped to (measured from the shapes when the file was generated).
 //
 //  How it works: avataaars-parts.json holds every part as a small tree of
 //  shapes (path / rect / circle / group) in a 280 x 280 space. Colors that
@@ -38,7 +42,8 @@ struct AvataaarsSpec: Equatable {
     var facialHair: String?
     var earrings: String?
     var jacket: String?
-    var head = "f"                 // StudyVerse head shape: "f" / "m"
+    var head = "f"                 // "f" / "m" (picks the female / male fit)
+    var headShape = "f"            // head part: "f", "m", "f-covered", "m-covered" (no ears)
     var eyes = "open-f"            // StudyVerse face parts: "<id>-f" / "<id>-m"
     var eyebrows = "natural-f"
     var mouth = "smile-f"
@@ -50,12 +55,14 @@ struct AvataaarsSpec: Equatable {
     var clothes: String
     var jacketColor = "#262E33"
     var brow = "#3B2A24"
-    var lip = "#C97A78"
+    var shade = "#EE5333"          // ears / nose / neck shading
+    var mouthColor = "#EF4229"
     var accessoriesColor = "#262E33"
 
     func part(for slot: String) -> String? {
         switch slot {
-        case "head":            return head
+        case "head":            return headShape
+        case "hairBack":        return top     // fill behind the face for long hair
         case "top":             return top
         case "clothing":        return clothing
         case "clothingGraphic": return clothingGraphic
@@ -79,7 +86,8 @@ struct AvataaarsSpec: Equatable {
         case "$clothes":     return clothes
         case "$jacket":      return jacketColor
         case "$brow":        return brow
-        case "$lip":         return lip
+        case "$shade":       return shade
+        case "$mouth":       return mouthColor
         case "$accessories": return accessoriesColor
         default:             return nil
         }
@@ -92,7 +100,7 @@ struct AvataaarsCanvas: View {
     let spec: AvataaarsSpec
 
     var body: some View {
-        let crop = AvataaarsLibrary.shared?.crop(for: spec.top) ?? AvataaarsLibrary.fallbackCrop
+        let crop = AvataaarsLibrary.shared?.crop(for: spec.top, head: spec.head) ?? AvataaarsLibrary.fallbackCrop
         Canvas { context, size in
             guard let library = AvataaarsLibrary.shared else { return }
             let scale = min(size.width, size.height) / crop.width
@@ -116,8 +124,9 @@ final class AvataaarsLibrary {
     static let fallbackCrop = CGRect(x: 0, y: 4, width: 280, height: 280)
 
     /// Square around the circle that fits this hair / headwear (see "fits").
-    func crop(for top: String?) -> CGRect {
-        guard let fit = fits[top ?? "none"] ?? fits["none"], fit.count == 3 else { return Self.fallbackCrop }
+    func crop(for top: String?, head: String) -> CGRect {
+        let key = top ?? "none"
+        guard let fit = fits["\(key)-\(head)"] ?? fits["none-\(head)"], fit.count == 3 else { return Self.fallbackCrop }
         let (cx, cy, r) = (fit[0], fit[1], fit[2])
         return CGRect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r)
     }
@@ -165,7 +174,8 @@ final class AvataaarsLibrary {
             if let fo = node.fillOpacity { nodeStyle.fillOpacity = fo }
             if let eo = node.evenOdd { nodeStyle.evenOdd = eo }
             if node.offset != .zero { ctx.translateBy(x: node.offset.width, y: node.offset.height) }
-            if let sx = node.scaleX { ctx.scaleBy(x: sx, y: 1) }
+            if let only = node.only, only != spec.head { continue }   // female / male only
+            if node.scaleX != nil || node.scaleY != nil { ctx.scaleBy(x: node.scaleX ?? 1, y: node.scaleY ?? 1) }
             if let opacity = node.opacity { ctx.opacity *= opacity }
 
             switch node.kind {
@@ -226,7 +236,9 @@ nonisolated private struct RawNode: Decodable {
     var eo: Bool?
     var tx: Double?
     var ty: Double?
-    var sx: Double?                // horizontal scale (after tx / ty)
+    var sx: Double?                // scale (after tx / ty)
+    var sy: Double?
+    var only: String?              // drawn only for this head ("f" / "m")
     var x: Double?, y: Double?, width: Double?, height: Double?, rx: Double?
     var cx: Double?, cy: Double?, r: Double?
     var c: [RawNode]?
@@ -271,6 +283,8 @@ nonisolated private struct ShapeNode {
     let evenOdd: Bool?
     let offset: CGSize
     let scaleX: Double?
+    let scaleY: Double?
+    let only: String?
 
     init(_ raw: RawNode) {
         fill = raw.fill
@@ -279,6 +293,8 @@ nonisolated private struct ShapeNode {
         evenOdd = raw.eo
         offset = CGSize(width: raw.tx ?? 0, height: raw.ty ?? 0)
         scaleX = raw.sx
+        scaleY = raw.sy
+        only = raw.only
 
         switch raw.t {
         case "slot":

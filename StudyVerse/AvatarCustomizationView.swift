@@ -88,14 +88,23 @@ struct AvatarCustomizationView: View {
     // MARK: Preview (pinned)
 
     private var livePreview: some View {
-        UserAvatarView(name: viewModel.user?.fullName ?? "", avatar: viewModel.draft, size: previewSize)
-            .overlay { Circle().strokeBorder(Color.white, lineWidth: 4) }
-            .shadow(color: AppTheme.primary.opacity(0.15), radius: 12, y: 6)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Avatar preview: \(viewModel.draft.accessibilityDescription)")
-            .padding(.top, 4)
-            .padding(.bottom, 4)
+        VStack(spacing: 2) {
+            UserAvatarView(name: viewModel.user?.fullName ?? "", avatar: viewModel.draft, size: previewSize)
+                .overlay { Circle().strokeBorder(Color.white, lineWidth: 4) }
+                .shadow(color: AppTheme.primary.opacity(0.15), radius: 12, y: 6)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Avatar preview: \(viewModel.draft.accessibilityDescription)")
+            // Required credit for the Vecteezy face art (free license).
+            Link("Avatar art: Vecteezy.com", destination: Self.vecteezyURL)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .accessibilityHint("Opens vecteezy.com")
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 2)
     }
+
+    private static let vecteezyURL = URL(string: "https://www.vecteezy.com")!
 
     private var genderLink: some View {
         HStack(spacing: 4) {

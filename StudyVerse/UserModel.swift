@@ -62,9 +62,9 @@ struct AvatarConfig: Codable, Equatable {
     var headwearColor: String = "default" // hijab / turban / hat color
     var facialHair: String = "none"       // male only
     var earrings: String = "default"      // female only (default: studs)
-    var eyes: String = "open"             // face (see AvatarCatalog.facePresets)
-    var eyebrows: String = "natural"
-    var mouth: String = "smile"
+    var eyes: String = "friendly"         // face (see AvatarCatalog.facePresets)
+    var eyebrows: String = "friendly"
+    var mouth: String = "friendly"
     var jacket: String = "none"           // worn over the outfit
     var jacketColor: String = "default"
     var background: String = "default"    // circle behind the avatar

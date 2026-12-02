@@ -234,7 +234,11 @@
   - Avatar art: [Avataaars](https://avataaars.com/) by Pablo Stanley, free for personal and commercial use.
     Part shapes converted from [@dicebear/avataaars](https://www.dicebear.com/styles/avataaars/) 9.4.2
     (code MIT License, Copyright (c) 2024 Florian Körner) and drawn offline in the app
-    (`StudyVerse/Avataaars/`). Earrings are our own additions in the same style.
+    (`StudyVerse/Avataaars/`). Earrings and jackets are our own additions in the same style.
+  - Face art: [Vecteezy.com](https://www.vecteezy.com) ("Set of diverse people avatars, colorful
+    cartoon portraits", free license, commercial use with attribution to Vecteezy.com). Head, ears,
+    skin shading, eyes, eyebrows, nose and mouths are taken from it by `tools/avataaars/`; the
+    credit "Avatar art: Vecteezy.com" is shown under the preview in Edit Avatar.
 
 ## Dana Alkhalaf
 - [ ] Configure Gemini API
