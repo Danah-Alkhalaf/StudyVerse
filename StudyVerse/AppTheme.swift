@@ -30,7 +30,7 @@ enum AppTheme {
 
     // MARK: Brand
     static let primary    = Color(hex: "#494381")   // indigo: buttons, titles, active states
-    static let accent     = Color(hex: "#3A8FB0")   // (estimated) progress bars, +XP text
+    static let accent     = Color(hex: "#1F6B8A")   // (estimated) progress bars, +XP text (darker for contrast)
     static let card       = Color(hex: "#cdeaed")   // every main card uses this only
     static let cardInner  = Color(hex: "#eaf6f7")   // (estimated) chips / inner tiles on a card
     static let navEnd     = Color(hex: "#b8def1")
@@ -44,7 +44,7 @@ enum AppTheme {
 
     // MARK: Text
     static let textPrimary   = Color(hex: "#494381")
-    static let textSecondary = Color(hex: "#6B6A8F") // (estimated)
+    static let textSecondary = Color(hex: "#57567A") // (estimated, darker for contrast)
 
     // MARK: Background
     static let backgroundBase = Color(hex: "#F3FAFB") // (estimated) soft near-white
