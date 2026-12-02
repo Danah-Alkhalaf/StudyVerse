@@ -56,7 +56,7 @@ struct LeaderboardEntry: Identifiable, Codable, Equatable {
     @DocumentID var id: String?
     var name: String
     var xp: Int
-    var rankChange: Int = 0        // +2 = moved up two places
+    var rankChange: Int? = nil     // +2 = moved up two places (optional: Firestore docs may not have it)
 }
 
 enum LeaderboardPeriod: String, CaseIterable, Identifiable {
