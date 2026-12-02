@@ -12,7 +12,7 @@
 //  converted from the @dicebear/avataaars 9.4.2 templates
 //  (code MIT License, Copyright (c) 2024 Florian Körner, https://www.dicebear.com).
 //  Avatar art: Vecteezy.com. The head, ears, skin shading, eyes, eyebrows,
-//  nose and mouths come from Vecteezy's "Set of diverse people avatars,
+//  nose, mouths, the "vz…" hair styles and the "vz…" outfits come from Vecteezy's "Set of diverse people avatars,
 //  colorful cartoon portraits" (free license, commercial use with
 //  attribution to Vecteezy.com; https://www.vecteezy.com). The credit is
 //  shown under the preview in Edit Avatar.
@@ -43,7 +43,8 @@ struct AvataaarsSpec: Equatable {
     var earrings: String?
     var jacket: String?
     var head = "f"                 // "f" / "m" (picks the female / male fit)
-    var headShape = "f"            // head part: "f", "m", "f-covered", "m-covered" (no ears)
+    var headShape = "f"            // head part: "f", "m", "f-covered", "m-covered" (no ears),
+                                   // "<f|m>-<vz hair>" (that portrait's own head)
     var eyes = "open-f"            // StudyVerse face parts: "<id>-f" / "<id>-m"
     var eyebrows = "natural-f"
     var mouth = "smile-f"
@@ -51,8 +52,11 @@ struct AvataaarsSpec: Equatable {
 
     var skin: String               // "#RRGGBB"
     var hair: String
+    var hairShade = "#2C1B18"
     var hat: String
     var clothes: String
+    var clothesShade = "#3C4F5C"
+    var clothesDark = "#262E33"
     var jacketColor = "#262E33"
     var brow = "#3B2A24"
     var shade = "#EE5333"          // ears / nose / neck shading
@@ -62,6 +66,9 @@ struct AvataaarsSpec: Equatable {
     func part(for slot: String) -> String? {
         switch slot {
         case "head":            return headShape
+        case "body":            return clothing.hasPrefix("vz") ? "vz" : "default"
+        case "outfitBack":      return clothing          // Vecteezy outfits (behind the head)
+        case "vzBack", "vzFront": return top             // Vecteezy hair
         case "hairBack":        return top     // fill behind the face for long hair
         case "top":             return top
         case "clothing":        return clothing
@@ -81,9 +88,12 @@ struct AvataaarsSpec: Equatable {
         switch placeholder {
         case "$skin":        return skin
         case "$hair":        return hair
+        case "$hairShade":   return hairShade
         case "$facialHair":  return hair
         case "$hat":         return hat
         case "$clothes":     return clothes
+        case "$clothesShade": return clothesShade
+        case "$clothesDark": return clothesDark
         case "$jacket":      return jacketColor
         case "$brow":        return brow
         case "$shade":       return shade

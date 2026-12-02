@@ -12,8 +12,10 @@ commercial use. Part templates come from
 Face art: [Vecteezy.com](https://www.vecteezy.com), "Set of diverse people
 avatars, colorful cartoon portraits" (free license, commercial use with
 attribution to Vecteezy.com). The script takes the head, ears, skin shading,
-eyes, eyebrows, nose and mouth shapes of the six front-facing portraits and
-stores only those shapes in the parts file. Earrings and jackets are
+eyes, eyebrows, nose and mouth shapes of the six front-facing portraits, their
+hair styles (plus the spiky hair of top-row portrait 5) and outfits (`vz…`
+ids, recolored with `$hair` / `$hairShade` and `$clothes` / `$clothesShade` /
+`$clothesDark`), and stores only those shapes in the parts file. Earrings and jackets are
 StudyVerse additions, written in `convert_avataaars.py`.
 
 ## Steps (macOS, from the repo root)

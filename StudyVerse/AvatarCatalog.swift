@@ -71,6 +71,16 @@ enum AvatarCatalog {
         AvatarOption(kind: .skinTone, id: "deep",      name: "Deep",      hex: "#614335"),
     ]
 
+    // Vecteezy hair styles (Avatar art: Vecteezy.com), shown first.
+    private static let vecteezyHair: [AvatarOption] = [
+        AvatarOption(kind: .hair, id: "vzLongWavy",  name: "Long wavy"),
+        AvatarOption(kind: .hair, id: "vzBob",       name: "Soft bob"),
+        AvatarOption(kind: .hair, id: "vzBun",       name: "Top bun"),
+        AvatarOption(kind: .hair, id: "vzCurly",     name: "Wavy short"),
+        AvatarOption(kind: .hair, id: "vzSideSwept", name: "Side-swept"),
+        AvatarOption(kind: .hair, id: "vzSpiky",     name: "Spiky"),
+    ]
+
     // Hair styles (Avataaars "top" parts). Hijab and Turban are normal options.
     private static let longHair: [AvatarOption] = [
         AvatarOption(kind: .hair, id: "straight01",        name: "Long"),
@@ -110,6 +120,8 @@ enum AvatarCatalog {
     ]
 
     static let hairColors: [AvatarOption] = [
+        AvatarOption(kind: .hairColor, id: "chestnut",   name: "Chestnut",    hex: "#602714"),
+        AvatarOption(kind: .hairColor, id: "midnight",   name: "Midnight",    hex: "#121B30"),
         AvatarOption(kind: .hairColor, id: "black",      name: "Black",       hex: "#2C1B18"),
         AvatarOption(kind: .hairColor, id: "darkBrown",  name: "Dark brown",  hex: "#4A312C"),
         AvatarOption(kind: .hairColor, id: "brown",      name: "Brown",       hex: "#724133"),
@@ -127,6 +139,10 @@ enum AvatarCatalog {
     /// Fabric colors, used for outfits and for hijab / turban / hats.
     private static func fabrics(_ kind: Kind) -> [AvatarOption] {
         [
+            AvatarOption(kind: kind, id: "cream",      name: "Cream",      hex: "#FAE9D1"),
+            AvatarOption(kind: kind, id: "royal",      name: "Royal blue", hex: "#334CA6"),
+            AvatarOption(kind: kind, id: "mustard",    name: "Mustard",    hex: "#F9AE0A"),
+            AvatarOption(kind: kind, id: "forest",     name: "Forest",     hex: "#205A50"),
             AvatarOption(kind: kind, id: "charcoal",   name: "Charcoal",   hex: "#262E33"),
             AvatarOption(kind: kind, id: "slate",      name: "Slate",      hex: "#3C4F5C"),
             AvatarOption(kind: kind, id: "navy",       name: "Navy",       hex: "#25557C"),
@@ -212,12 +228,18 @@ enum AvatarCatalog {
         facePresets.first { $0.id == id }
     }
 
+    /// Vecteezy outfits first ("vz…", Avatar art: Vecteezy.com), then
     /// Avataaars clothing; "graphic…" ids are the graphic tee with a print.
     static let outfits: [AvatarOption] = [
+        AvatarOption(kind: .outfit, id: "vzTurtleneck", name: "Turtleneck"),
+        AvatarOption(kind: .outfit, id: "vzHoodie",     name: "Hoodie"),
+        AvatarOption(kind: .outfit, id: "vzBlazer",     name: "Blazer + top"),
+        AvatarOption(kind: .outfit, id: "vzSuit",       name: "Suit + tie"),
+        AvatarOption(kind: .outfit, id: "vzTop",        name: "Plain top"),
         AvatarOption(kind: .outfit, id: "shirtCrewNeck",    name: "Crew neck tee"),
         AvatarOption(kind: .outfit, id: "shirtScoopNeck",   name: "Scoop neck tee"),
         AvatarOption(kind: .outfit, id: "shirtVNeck",       name: "V-neck tee"),
-        AvatarOption(kind: .outfit, id: "hoodie",           name: "Hoodie"),
+        AvatarOption(kind: .outfit, id: "hoodie",           name: "Classic hoodie"),
         AvatarOption(kind: .outfit, id: "collarAndSweater", name: "Collar shirt + sweater"),
         AvatarOption(kind: .outfit, id: "graphicBear",      name: "Bear tee"),
         AvatarOption(kind: .outfit, id: "overall",          name: "Overall",          price: 40),
@@ -272,8 +294,8 @@ enum AvatarCatalog {
         switch kind {
         case .body:          return bodies
         case .skinTone:      return skinTones
-        case .hair:          return body == .female ? longHair + coveredHair + shortHair
-                                                    : shortHair + coveredHair + longHair
+        case .hair:          return body == .female ? vecteezyHair + longHair + coveredHair + shortHair
+                                                    : vecteezyHair + shortHair + coveredHair + longHair
         case .hairColor:     return hairColors
         case .headwearColor: return headwearColors
         case .outfit:        return outfits
@@ -297,11 +319,11 @@ enum AvatarCatalog {
         switch kind {
         case .body:          return body.rawValue
         case .skinTone:      return "fair"
-        case .hair:          return body == .female ? "straight01" : "shortFlat"
-        case .hairColor:     return "darkBrown"
+        case .hair:          return body == .female ? "vzLongWavy" : "vzCurly"
+        case .hairColor:     return body == .female ? "chestnut" : "midnight"
         case .headwearColor: return "navy"
-        case .outfit:        return body == .female ? "shirtScoopNeck" : "shirtCrewNeck"
-        case .outfitColor:   return "blue"
+        case .outfit:        return body == .female ? "vzTurtleneck" : "vzHoodie"
+        case .outfitColor:   return body == .female ? "cream" : "royal"
         case .earrings:      return body == .female ? "studs" : "none"
         case .eyes:          return "friendly"
         case .eyebrows:      return "friendly"
@@ -465,6 +487,8 @@ extension AvatarConfig {
         let skinHex = selected(.skinTone).hex ?? "#EDB98A"
         let shadeHex = Self.darken(skinHex, by: 0.13)
         let mouthHex = Self.tint(skinHex, r: 0.93, g: 0.40, b: 0.32)
+        let hairHex = selected(.hairColor).hex ?? "#4A312C"
+        let clothesHex = selected(.outfitColor).hex ?? "#5199E4"
 
         return AvataaarsSpec(
             top: top,
@@ -475,15 +499,18 @@ extension AvatarConfig {
             earrings: (body == .female && rings != "none" && !coversEars) ? rings : nil,
             jacket: jacketID == "none" ? nil : jacketID,
             head: g,
-            headShape: coversEars ? "\(g)-covered" : g,
+            headShape: coversEars ? "\(g)-covered" : (top ?? "").hasPrefix("vz") ? "\(g)-\(top!)" : g,
             eyes: "\(selected(.eyes).id)-\(g)",
             eyebrows: "\(selected(.eyebrows).id)-\(g)",
             mouth: "\(selected(.mouth).id)-\(g)",
             nose: "default-\(g)",
             skin: skinHex,
-            hair: selected(.hairColor).hex ?? "#4A312C",
+            hair: hairHex,
+            hairShade: Self.darken(hairHex, by: 0.35),
             hat: selected(.headwearColor).hex ?? "#25557C",
-            clothes: selected(.outfitColor).hex ?? "#5199E4",
+            clothes: clothesHex,
+            clothesShade: Self.darken(clothesHex, by: 0.12),
+            clothesDark: Self.darken(clothesHex, by: 0.5),
             jacketColor: selected(.jacketColor).hex ?? "#262E33",
             brow: browHex,
             shade: shadeHex,

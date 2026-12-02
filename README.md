@@ -237,7 +237,9 @@
     (`StudyVerse/Avataaars/`). Earrings and jackets are our own additions in the same style.
   - Face art: [Vecteezy.com](https://www.vecteezy.com) ("Set of diverse people avatars, colorful
     cartoon portraits", free license, commercial use with attribution to Vecteezy.com). Head, ears,
-    skin shading, eyes, eyebrows, nose and mouths are taken from it by `tools/avataaars/`; the
+    skin shading, eyes, eyebrows, nose, mouths, the Vecteezy hair styles (long wavy, soft bob,
+    top bun, wavy short, side-swept, spiky) and outfits (turtleneck, hoodie, blazer + top,
+    suit + tie, plain top) are taken from it by `tools/avataaars/`; the
     credit "Avatar art: Vecteezy.com" is shown under the preview in Edit Avatar.
 
 ## Dana Alkhalaf

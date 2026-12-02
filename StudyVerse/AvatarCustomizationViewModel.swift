@@ -158,6 +158,8 @@ final class AvatarCustomizationViewModel {
     /// Tile look: current skin, face, outfit and jacket with that gender's
     /// default hair (and earrings / no beard), so the two tiles differ clearly.
     func look(for body: AvatarConfig.Body) -> AvatarConfig {
+        // New users see each gender's full default look (hair, colors, outfit).
+        if isNew { return AvatarConfig(body: body).resolved }
         var look = draft.applying(AvatarCatalog.option(.body, id: body.rawValue, body: body))
         look.hair = AvatarCatalog.defaultID(for: .hair, body: body)
         look.headwear = "none"
@@ -172,6 +174,7 @@ final class AvatarCustomizationViewModel {
     /// Picking the gender you already have keeps your current hair.
     func pickGender(_ body: AvatarConfig.Body) {
         pickedGender = body
+        if isNew { draft = look(for: body); return }
         draft = draft.applying(AvatarCatalog.option(.body, id: body.rawValue, body: body))
     }
 
@@ -185,6 +188,8 @@ final class AvatarCustomizationViewModel {
         pickedGender = draft.body
         step = .gender
     }
+
+    private var isNew: Bool { user?.avatar.isUnset ?? true }
 
     var hasChanges: Bool { draft != savedAvatar || (user?.avatar.isUnset ?? true) }
 

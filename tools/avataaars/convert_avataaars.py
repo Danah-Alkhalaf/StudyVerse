@@ -351,18 +351,21 @@ for g, pn in NOSE.items():
     face["nose"][f"default-{g}"] = group(104, 122, [vz_part(p, p["nose"], "$shade", g)])
 parts.update(face)
 
-def head_part(g, covered=False):
-    """covered: ears trimmed to the face edge (under a hijab / ear-flap hat)."""
+def neck_rect(g):
+    """Plain neck behind everything (outfits draw over its lower part)."""
     h = HEADS[g]; fx, fy, axis = h["fx"], h["fy"], h["axis"]
     nx0, ny0, nx1, _ = vz_box(h["neck"])
     half = (nx1 - nx0) / 2
-    neck_rect = f"M{f2(fx(axis - half))} {f2(fy(ny0) - 6)}H{f2(fx(axis + half))}V212H{f2(fx(axis - half))}Z"
+    return P(f"M{f2(fx(axis - half))} {f2(fy(ny0) - 6)}H{f2(fx(axis + half))}V212H{f2(fx(axis - half))}Z", "$skin")
+
+def head_part(g, covered=False):
+    """covered: ears trimmed to the face edge (under a hijab / ear-flap hat)."""
+    h = HEADS[g]; fx, fy, axis = h["fx"], h["fy"], h["axis"]
     rx, ry, yc = h["rx"] * K, (h["yc"] - h["top"]) * K, fy(h["yc"])
     cap = f"M{f2(132 - rx)} {f2(yc)}A{f2(rx)} {f2(ry)} 0 0 1 {f2(132 + rx)} {f2(yc)}V{f2(yc + 12)}H{f2(132 - rx)}Z"
     ear_l = P(vz_xform(VZ[h["ear"]], fx, fy), "$shade")
     ear_r = P(vz_xform(VZ[h["ear"]], lambda x: fx(2 * axis - x), fy), "$shade")
-    return [P(neck_rect, "$skin"),
-            P(poly(vz_symmetric(h["neck"], axis), fx, fy), "$shade"),
+    return [P(poly(vz_symmetric(h["neck"], axis), fx, fy), "$shade"),
             P(cap, "$skin"),
             P(poly([(min(max(x, axis - h["rx"]), axis + h["rx"]) if covered else x, y)
                     for x, y in vz_symmetric(h["head"], axis)], fx, fy), "$skin")] + ([] if covered else [ear_l, ear_r])
@@ -380,8 +383,76 @@ def fit_group(g, nodes):
     return {"t": "g", "only": g, "tx": round(132 * (1 - sx), 3), "ty": round(top - 36 * sy, 3),
             "sx": round(sx, 4), "sy": round(sy, 4), "c": nodes}
 
-parts["head"] = {g: head_part(g) for g in ("f", "m")}
+parts["head"] = {g: head_part(g) for g in ("f", "m")}   # see also the Vecteezy hair heads below
 parts["head"].update({f"{g}-covered": head_part(g, covered=True) for g in ("f", "m")})
+
+# ---------------------------------------------------------------------------
+# Hair and outfits: Vecteezy art (front-facing portraits; the spiky hair is
+# from top-row portrait 5). Each portrait is mapped onto our female / male
+# head by its own head: same center, chin, width and height. Hair is split
+# like in the source into the part behind the head and the part in front;
+# with Vecteezy hair the head is that portrait's own head (cut at its
+# hairline, made symmetric), so the hair sits exactly as in the source.
+# Outfits are drawn behind the head with the portrait's own neck.
+# Colors: $hair / $hairShade, $clothes / $clothesShade / $clothesDark; the
+# white tops, collars and the tie keep their colors.
+# ---------------------------------------------------------------------------
+VZ_PORTRAIT = {  # head shape, neck shape, bottom edge of the portrait
+    "p1": (11, 9, 802), "p2": (36, 34, 802), "p3": (57, 55, 802), "p4": (87, 85, 802),
+    "p5": (109, None, 802), "p6": (123, 121, 1633), "p8": (162, 159, 1633)}
+VZ_TWEAK = {"p5": (4133.0, 1.08)}   # 3/4 view: center between face and head, a bit wider
+def vz_map(pn, g):
+    """Source -> art for portrait pn on head g (shapes cut at the portrait's
+    bottom edge are extended downwards, past the crop circle)."""
+    hi, _, bottom = VZ_PORTRAIT[pn]
+    x0, y0, x1, y1 = vz_box(hi)
+    gx0, gy0, gx1, gy1 = vz_box(HEADS[g]["head"])
+    sx, sy = (gx1 - gx0) / (x1 - x0), (gy1 - gy0) / (y1 - y0)
+    ax, wide = VZ_TWEAK.get(pn, ((x0 + x1) / 2, 1.0))
+    fx = lambda x: 132 + (x - ax) * K * sx * wide
+    fy = lambda y: CHIN_Y + (y - y1 + (60 if y >= bottom - 1 else 0)) * K * sy
+    return fx, fy, ax
+def vz_shapes(pn, g, items):
+    fx, fy, _ = vz_map(pn, g)
+    return [P(vz_xform(VZ[i], fx, fy), fill) for i, fill in items]
+def per_head(fn):
+    return [{"t": "g", "only": g, "c": fn(g)} for g in ("f", "m")]
+
+H, HS = "$hair", "$hairShade"
+VZ_HAIR = {   # id: (portrait, behind the head, in front, own head?)
+    "vzCurly":     ("p1", [], [(15, H), (16, HS), (17, HS), (18, HS)], False),
+    "vzBob":       ("p2", [(25, H), (26, HS), (27, HS)], [], True),
+    "vzSideSwept": ("p3", [], [(66, H)] + [(i, HS) for i in range(67, 73)], True),
+    "vzLongWavy":  ("p4", [(75, H), (76, HS)], [(88, HS), (89, HS), (90, HS)], True),
+    "vzSpiky":     ("p5", [], [(110, H), (111, HS)], False),
+    "vzBun":       ("p6", [], [(131, H), (132, H)], True),
+}
+C_, CS, CD = "$clothes", "$clothesShade", "$clothesDark"
+VZ_OUTFIT = {  # id: (portrait, shapes behind the neck)
+    "vzHoodie":     ("p1", [(1, C_), (2, CD), (3, CS), (4, CS), (5, "#FFFFFF"), (7, "#FFFFFF")]),
+    "vzBlazer":     ("p2", [(28, C_), (29, CS), (30, CS), (31, CD), (32, "#FAFDFD"), (33, "#DCE5EB")]),
+    "vzSuit":       ("p3", [(48, C_), (49, "#FEFFFF"), (50, "#BFC6D1"), (51, "#BFC6D1"), (52, "#181D27"),
+                            (53, CS), (54, CS)]),
+    "vzTurtleneck": ("p4", [(77, C_)] + [(i, CS) for i in range(78, 85)]),
+    "vzTop":        ("p8", [(158, C_)]),
+}
+parts["vzBack"], parts["vzFront"], parts["outfitBack"] = {}, {}, {}
+for hid, (pn, back, front, own_head) in VZ_HAIR.items():
+    if back: parts["vzBack"][hid] = per_head(lambda g: vz_shapes(pn, g, back))
+    if front: parts["vzFront"][hid] = per_head(lambda g: vz_shapes(pn, g, front))
+    for g in ("f", "m"):
+        h = HEADS[g]
+        nodes = head_part(g)
+        if own_head:      # the portrait's head instead of ours + skull cap
+            fx, fy, ax = vz_map(pn, g)
+            nodes = [nodes[0], P(poly(vz_symmetric(VZ_PORTRAIT[pn][0], ax), fx, fy), "$skin")] + nodes[3:]
+        else:             # our head without the skull cap
+            nodes = [nodes[0]] + nodes[2:]
+        parts["head"][f"{g}-{hid}"] = nodes
+for oid, (pn, shapes) in VZ_OUTFIT.items():
+    neck = VZ_PORTRAIT[pn][1]
+    parts["outfitBack"][oid] = per_head(lambda g: vz_shapes(pn, g, shapes + [(neck, "$skin")]))
+    parts["clothing"][oid] = []
 
 BODY = "M115 150V199h-11a72 72 0 0 0-72 72v9h200v-9a72 72 0 0 0-72-72h-11V150Z"
 def slot_group(name):
@@ -399,9 +470,14 @@ FRAMING = ["straight01", "longButNotTooLong", "straight02", "straightAndStrand",
 BEHIND = "M64 84V140L77 146C81 164 93 177 108 184V196H156V184C171 177 183 164 187 146L200 140V84Z"
 parts["hairBack"] = {t: [P(BEHIND, "$hat" if t == "hijab" else "$hair")]
                      for t in FRAMING if t in parts["top"]}
-base[:] = ([P(BODY, "$skin")]
+parts["body"] = {"default": [P(BODY, "$skin")], "vz": []}
+base[:] = ([{"t": "slot", "name": "body"}]
            + [fit_group(g, [{"t": "slot", "name": "hairBack"}]) for g in ("f", "m")]
+           + [{"t": "slot", "name": "vzBack"}]
+           + per_head(lambda g: [neck_rect(g)])
+           + [{"t": "slot", "name": "outfitBack"}]
            + [{"t": "slot", "name": "head"}, slot_group("clothing"), slot_group("jacket")]
+           + [{"t": "slot", "name": "vzFront"}]
            + face_slots
            + [fit_group(g, hair_slots) for g in ("f", "m")])
 
@@ -410,7 +486,7 @@ meta = {
     "via": "@dicebear/avataaars 9.4.2 component templates (code MIT, Copyright (c) 2024 Florian Koerner).",
     "earrings": "StudyVerse additions.",
     "jacket": "StudyVerse additions.",
-    "face": "Head, ears, neck shading, eyes, eyebrows, nose and mouth: Vecteezy.com (Set of diverse people avatars, colorful cartoon portraits; free license with attribution).",
+    "face": "Head, ears, neck shading, eyes, eyebrows, nose, mouth, the vz* hair styles and the vz* outfits: Vecteezy.com (Set of diverse people avatars, colorful cartoon portraits; free license with attribution).",
 }
 json.dump({"meta": meta, "parts": parts, "gradients": gradients}, open(out, "w"), separators=(",", ":"))
 print("fills:", sorted(f for f in fills if not f.startswith("#")))

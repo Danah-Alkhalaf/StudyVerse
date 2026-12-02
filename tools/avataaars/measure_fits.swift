@@ -59,15 +59,20 @@ let start = Map(bx: 8)          // the renderer shifts the base by +8
 let bottom = 280.0              // bottom edge of the art (chest)
 var fits: [String: [Double]] = [:]
 for g in ["f", "m"] {
-    // Head (below y 190 is neck/body).
-    var head: [CGPoint] = []
-    pts(parts["head"]![g]!, slotMap(base, "head", start, g)!, g, &head)
-    head = head.filter { $0.y < 190 }
+    let headMap = slotMap(base, "head", start, g)!
     let topMap = slotMap(base, "top", start, g)!
-    var keys = Array(parts["top"]!.keys); keys.append("none")
+    // Vecteezy hair: drawn unscaled, behind and in front of the head.
+    let vzMaps = ["vzBack", "vzFront"].map { ($0, slotMap(base, $0, start, g)!) }
+    var keys = Set(parts["top"]!.keys).union(parts["vzBack"]!.keys).union(parts["vzFront"]!.keys)
+    keys.insert("none")
     for k in keys.sorted() {
+        // Head (below y 190 is neck/body); Vecteezy hair has its own head.
+        var head: [CGPoint] = []
+        pts(parts["head"]!["\(g)-\(k)"] ?? parts["head"]![g]!, headMap, g, &head)
+        head = head.filter { $0.y < 190 }
         var top: [CGPoint] = []
         if let v = parts["top"]![k] { pts(v, topMap, g, &top) }
+        for (slot, m) in vzMaps { if let v = parts[slot]![k] { pts(v, m, g, &top) } }
         // Framed like the source portraits: the circle reaches the bottom of
         // the art (chest), the head sits in the upper part with some space
         // above it, and wide hair still fits.
