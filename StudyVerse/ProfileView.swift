@@ -5,8 +5,8 @@
 //  Branch: Profile-View
 //  Owner: Maira Zaman
 //
-//  Avatar circle (placeholder until AvatarCustomizationView), full name,
-//  @username, "Edit avatar", and rows: Progress (Fatima's
+//  Avatar (UserAvatarView, initials until one is saved), full name,
+//  @username, "Edit avatar" (AvatarCustomizationView), and rows: Progress (Fatima's
 //  ProgressTrackingView), Shop ("New" chip), Account, Settings, Report an
 //  Issue. "Log out" asks "Log out?" first, then calls onLoggedOut so the
 //  app shows WelcomeView again.
@@ -34,6 +34,7 @@ struct ProfileView: View {
 
     @State private var viewModel: ProfileViewModel
     @State private var confirmsLogOut = false
+    @ScaledMetric(relativeTo: .largeTitle) private var avatarSize: CGFloat = 104
     @Environment(\.dismiss) private var dismiss
 
     init(showsBack: Bool = false,
@@ -103,7 +104,9 @@ struct ProfileView: View {
 
     private func identity(_ user: UserModel) -> some View {
         VStack(spacing: 8) {
-            AvatarCircle(name: user.fullName)
+            UserAvatarView(user: user, size: avatarSize)
+                .overlay { Circle().strokeBorder(Color.white, lineWidth: 4) }
+                .shadow(color: AppTheme.primary.opacity(0.15), radius: 12, y: 6)
 
             Text(user.fullName)
                 .font(.title2.bold())
@@ -153,7 +156,7 @@ struct ProfileView: View {
         case .progress:
             ProgressTrackingView()                              // Fatima's screen
         case .editAvatar:
-            ComingSoonScreen(title: "Edit Avatar")              // AvatarCustomizationView (28 Nov)
+            AvatarCustomizationView(user: viewModel.user) { viewModel.updateAvatar($0) }
         case .shop:
             ComingSoonScreen(title: "Shop")                     // ShopView (1 Dec)
         case .account:
@@ -167,28 +170,6 @@ struct ProfileView: View {
 }
 
 // MARK: - Pieces
-
-/// Big round avatar. Shows initials until the real avatar (AvatarConfig)
-/// is drawn by AvatarCustomizationView.
-struct AvatarCircle: View {
-    let name: String
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 104
-
-    private var initials: String {
-        name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
-    }
-
-    var body: some View {
-        Text(initials.isEmpty ? "?" : initials)
-            .font(.largeTitle.bold())
-            .foregroundStyle(AppTheme.primary)
-            .frame(width: size, height: size)
-            .background(AppTheme.navEnd, in: Circle())
-            .overlay { Circle().strokeBorder(Color.white, lineWidth: 4) }
-            .shadow(color: AppTheme.primary.opacity(0.15), radius: 12, y: 6)
-            .accessibilityHidden(true)
-    }
-}
 
 private struct ProfileRow: View {
     let route: ProfileRoute
@@ -291,8 +272,14 @@ struct ComingSoonScreen: View {
     }
 }
 
-#Preview {
+#Preview("No avatar yet") {
     NavigationStack {
         ProfileView(previewUser: .preview)
+    }
+}
+
+#Preview("With avatar") {
+    NavigationStack {
+        ProfileView(previewUser: .previewWithAvatar)
     }
 }
