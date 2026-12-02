@@ -134,13 +134,20 @@ struct InitialsAvatar: View {
 
 struct XPBar: View {
     let progress: Double      // 0...1
+    private var clamped: Double { min(max(progress.isFinite ? progress : 0, 0), 1) }
+
     var body: some View {
-        ProgressView(value: min(max(progress, 0), 1))
-            .progressViewStyle(.linear)
-            .tint(AppTheme.accent)
-            .scaleEffect(x: 1, y: 1.8, anchor: .center)
-            .background(Color.white.opacity(0.6), in: Capsule())
-            .clipShape(Capsule())
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.6))
+                Capsule().fill(AppTheme.accent)
+                    .frame(width: geo.size.width * clamped)
+            }
+        }
+        .frame(height: 10)
+        .accessibilityElement()
+        .accessibilityLabel("XP progress")
+        .accessibilityValue("\(Int(clamped * 100)) percent")
     }
 }
 
