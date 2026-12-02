@@ -11,6 +11,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct FeedbackMessage: Equatable, Identifiable {
     enum Kind { case success, error, info }
