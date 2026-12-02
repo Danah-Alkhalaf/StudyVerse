@@ -1,0 +1,170 @@
+//
+//  UserModel.swift
+//  StudyVerse
+//
+//  Branch: User-Model
+//  Owner: Maira Zaman
+//
+//  Firestore path: users/{uid}
+//  Username index: usernames/{username}  ->  UsernameRecord
+//
+//  NOTE on coins / XP / level:
+//  Fatima's ProgressModel already stores them in users/{uid}/progress/summary
+//  (XPData + CoinsData). To avoid two copies that can disagree, this model
+//  does NOT repeat them. Read coins/XP from ProgressModel instead.
+//
+
+import Foundation
+import FirebaseFirestore
+
+// MARK: - Role & Status
+
+enum UserRole: String, Codable, CaseIterable {
+    case student
+    case tutor
+    case admin
+}
+
+/// Students start "active". Tutors start "pending" until an admin
+/// (Amnah's TutorApprovalView) sets "approved" or "rejected".
+enum AccountStatus: String, Codable {
+    case active
+    case pending
+    case approved
+    case rejected
+
+    /// Starting status for a brand new account.
+    static func initial(for role: UserRole) -> AccountStatus {
+        role == .tutor ? .pending : .active
+    }
+
+    /// True when the user is allowed past the login screen.
+    var canLogIn: Bool { self == .active || self == .approved }
+}
+
+// MARK: - Avatar
+
+/// Avatar ids come from AvatarCatalog. "default" means "use the catalog
+/// default for this body" (female: long hair, male: short hair).
+struct AvatarConfig: Codable, Equatable {
+    enum Body: String, Codable { case female, male }
+
+    var body: Body = .female
+    var skinTone: String = "default"
+    var hair: String = "default"          // hair style, "hijab" or "turban"
+    var hairColor: String = "default"
+    var outfit: String = "default"
+    var accessory: String = "none"        // glasses / sunglasses
+    // Added with Avatar-Customization. Older documents without these keys
+    // still decode (see init(from:) below).
+    var outfitColor: String = "default"
+    var headwear: String = "none"         // hats
+    var headwearColor: String = "default" // hijab / turban / hat color
+    var facialHair: String = "none"       // male only
+    var earrings: String = "default"      // female only (default: studs)
+    var eyes: String = "friendly"         // face (see AvatarCatalog.facePresets)
+    var eyebrows: String = "friendly"
+    var mouth: String = "friendly"
+    var jacket: String = "none"           // worn over the outfit
+    var jacketColor: String = "default"
+    var background: String = "default"    // circle behind the avatar
+}
+
+extension AvatarConfig {
+    /// Missing keys fall back to the defaults, so avatars saved before a
+    /// field existed keep working.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AvatarConfig()
+        body          = try c.decodeIfPresent(Body.self, forKey: .body) ?? d.body
+        skinTone      = try c.decodeIfPresent(String.self, forKey: .skinTone) ?? d.skinTone
+        hair          = try c.decodeIfPresent(String.self, forKey: .hair) ?? d.hair
+        hairColor     = try c.decodeIfPresent(String.self, forKey: .hairColor) ?? d.hairColor
+        outfit        = try c.decodeIfPresent(String.self, forKey: .outfit) ?? d.outfit
+        accessory     = try c.decodeIfPresent(String.self, forKey: .accessory) ?? d.accessory
+        outfitColor   = try c.decodeIfPresent(String.self, forKey: .outfitColor) ?? d.outfitColor
+        headwear      = try c.decodeIfPresent(String.self, forKey: .headwear) ?? d.headwear
+        headwearColor = try c.decodeIfPresent(String.self, forKey: .headwearColor) ?? d.headwearColor
+        facialHair    = try c.decodeIfPresent(String.self, forKey: .facialHair) ?? d.facialHair
+        earrings      = try c.decodeIfPresent(String.self, forKey: .earrings) ?? d.earrings
+        eyes          = try c.decodeIfPresent(String.self, forKey: .eyes) ?? d.eyes
+        eyebrows      = try c.decodeIfPresent(String.self, forKey: .eyebrows) ?? d.eyebrows
+        mouth         = try c.decodeIfPresent(String.self, forKey: .mouth) ?? d.mouth
+        jacket        = try c.decodeIfPresent(String.self, forKey: .jacket) ?? d.jacket
+        jacketColor   = try c.decodeIfPresent(String.self, forKey: .jacketColor) ?? d.jacketColor
+        background    = try c.decodeIfPresent(String.self, forKey: .background) ?? d.background
+    }
+}
+
+// MARK: - Pet
+
+struct PetConfig: Codable, Equatable {
+    var name: String = "Pet"
+    var type: String = "cat"
+    var collar: String = "none"
+    var hat: String = "none"
+}
+
+// MARK: - Settings
+
+struct UserSettings: Codable, Equatable {
+    enum Theme: String, Codable { case light, dark, system }
+
+    var theme: Theme = .system
+    var accentColor: String = "default"
+    var notifications: Bool = true
+    var volume: Double = 0.8
+}
+
+// MARK: - UserModel
+
+struct UserModel: Identifiable, Codable, Equatable {
+    @DocumentID var id: String?          // = Firebase Auth uid
+    var fullName: String
+    var username: String                 // always saved in lowercase
+    var email: String
+    var role: UserRole
+    var status: AccountStatus
+    var avatar: AvatarConfig = AvatarConfig()
+    var pet: PetConfig = PetConfig()
+    var ownedItems: [String] = []        // shop item ids
+    var settings: UserSettings = UserSettings()
+    @ServerTimestamp var createdAt: Date? // Firestore fills this in when saved
+
+    /// Builds a brand new user for sign up.
+    static func new(fullName: String, username: String, email: String, role: UserRole) -> UserModel {
+        UserModel(fullName: fullName,
+                  username: username.lowercased(),
+                  email: email.lowercased(),
+                  role: role,
+                  status: AccountStatus.initial(for: role))
+    }
+
+    // Firestore field names (agreed in the project spec, do not rename alone)
+    enum CodingKeys: String, CodingKey {
+        case id, fullName, username, email, role, status
+        case avatar, pet, ownedItems, settings, createdAt
+    }
+}
+
+// MARK: - Username record (usernames/{username})
+
+/// One document per username, so we can check if a name is taken and
+/// find the email when someone logs in with their username.
+struct UsernameRecord: Codable {
+    var uid: String
+    var email: String
+}
+
+// MARK: - Sample data for SwiftUI previews
+
+extension UserModel {
+    static let preview = UserModel(
+        id: "preview-user",
+        fullName: "Maira Zaman",
+        username: "maira",
+        email: "maira@example.com",
+        role: .student,
+        status: .active
+    )
+}
