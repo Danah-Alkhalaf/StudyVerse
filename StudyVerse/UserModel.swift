@@ -44,15 +44,56 @@ enum AccountStatus: String, Codable {
 
 // MARK: - Avatar
 
+/// Avatar ids come from AvatarCatalog. "default" means "use the catalog
+/// default for this body" (female: long hair, male: short hair).
 struct AvatarConfig: Codable, Equatable {
     enum Body: String, Codable { case female, male }
 
     var body: Body = .female
     var skinTone: String = "default"
-    var hair: String = "default"
+    var hair: String = "default"          // hair style, "hijab" or "turban"
     var hairColor: String = "default"
     var outfit: String = "default"
-    var accessory: String = "none"
+    var accessory: String = "none"        // glasses / sunglasses
+    // Added with Avatar-Customization. Older documents without these keys
+    // still decode (see init(from:) below).
+    var outfitColor: String = "default"
+    var headwear: String = "none"         // hats
+    var headwearColor: String = "default" // hijab / turban / hat color
+    var facialHair: String = "none"       // male only
+    var earrings: String = "default"      // female only (default: studs)
+    var eyes: String = "open"             // face (see AvatarCatalog.facePresets)
+    var eyebrows: String = "natural"
+    var mouth: String = "smile"
+    var jacket: String = "none"           // worn over the outfit
+    var jacketColor: String = "default"
+    var background: String = "default"    // circle behind the avatar
+}
+
+extension AvatarConfig {
+    /// Missing keys fall back to the defaults, so avatars saved before a
+    /// field existed keep working.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AvatarConfig()
+        body          = try c.decodeIfPresent(Body.self, forKey: .body) ?? d.body
+        skinTone      = try c.decodeIfPresent(String.self, forKey: .skinTone) ?? d.skinTone
+        hair          = try c.decodeIfPresent(String.self, forKey: .hair) ?? d.hair
+        hairColor     = try c.decodeIfPresent(String.self, forKey: .hairColor) ?? d.hairColor
+        outfit        = try c.decodeIfPresent(String.self, forKey: .outfit) ?? d.outfit
+        accessory     = try c.decodeIfPresent(String.self, forKey: .accessory) ?? d.accessory
+        outfitColor   = try c.decodeIfPresent(String.self, forKey: .outfitColor) ?? d.outfitColor
+        headwear      = try c.decodeIfPresent(String.self, forKey: .headwear) ?? d.headwear
+        headwearColor = try c.decodeIfPresent(String.self, forKey: .headwearColor) ?? d.headwearColor
+        facialHair    = try c.decodeIfPresent(String.self, forKey: .facialHair) ?? d.facialHair
+        earrings      = try c.decodeIfPresent(String.self, forKey: .earrings) ?? d.earrings
+        eyes          = try c.decodeIfPresent(String.self, forKey: .eyes) ?? d.eyes
+        eyebrows      = try c.decodeIfPresent(String.self, forKey: .eyebrows) ?? d.eyebrows
+        mouth         = try c.decodeIfPresent(String.self, forKey: .mouth) ?? d.mouth
+        jacket        = try c.decodeIfPresent(String.self, forKey: .jacket) ?? d.jacket
+        jacketColor   = try c.decodeIfPresent(String.self, forKey: .jacketColor) ?? d.jacketColor
+        background    = try c.decodeIfPresent(String.self, forKey: .background) ?? d.background
+    }
 }
 
 // MARK: - Pet

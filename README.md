@@ -231,6 +231,10 @@
 
 ## Maira Zaman
 - [ ] Build AvatarCustomizationView
+  - Avatar art: [Avataaars](https://avataaars.com/) by Pablo Stanley, free for personal and commercial use.
+    Part shapes converted from [@dicebear/avataaars](https://www.dicebear.com/styles/avataaars/) 9.4.2
+    (code MIT License, Copyright (c) 2024 Florian Körner) and drawn offline in the app
+    (`StudyVerse/Avataaars/`). Earrings are our own additions in the same style.
 
 ## Dana Alkhalaf
 - [ ] Configure Gemini API
