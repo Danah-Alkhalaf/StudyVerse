@@ -16,13 +16,24 @@ enum AuthRoute: Hashable {
     case login(passwordJustUpdated: Bool = false)
     case signUp
     case forgotPassword
+    case checkEmail(String)
+    case tutorVerification
+    case waitingApproval
 }
 
 struct WelcomeView: View {
-    /// Called after a successful log in, so the app can switch to the main tabs.
+    /// Called after a successful log in or student sign up, so the app can
+    /// switch to the main tabs.
     var onLoggedIn: (UserModel) -> Void = { _ in }
 
-    @State private var path: [AuthRoute] = []
+    @State private var path: [AuthRoute]
+
+    /// `startAt` opens a screen straight away, e.g. after a password change:
+    /// WelcomeView(startAt: [.login(passwordJustUpdated: true)]) { ... }
+    init(startAt: [AuthRoute] = [], onLoggedIn: @escaping (UserModel) -> Void = { _ in }) {
+        _path = State(initialValue: startAt)
+        self.onLoggedIn = onLoggedIn
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -63,11 +74,24 @@ struct WelcomeView: View {
                               onForgotPassword: { path.append(.forgotPassword) },
                               onSignUp: { path = [.signUp] })
                 case .signUp:
-                    // TODO: replace with StudentRegistrationView (21 November task)
-                    ComingSoonView(title: "Sign Up")
+                    SignUpView(onStudentSignedUp: onLoggedIn,
+                               onTutorSignedUp: { _ in path = [.tutorVerification] },
+                               onLogIn: { path = [.login()] })
                 case .forgotPassword:
-                    // TODO: replace with ForgotPasswordView (23 November task)
-                    ComingSoonView(title: "Forgot Password")
+                    ForgotPasswordView(onLinkSent: { email in path.append(.checkEmail(email)) })
+                case .checkEmail(let email):
+                    CheckEmailView(email: email, onBackToLogIn: { path = [.login()] })
+                case .tutorVerification:
+                    TutorVerificationView(onSubmitted: { path.append(.waitingApproval) })
+                case .waitingApproval:
+                    WaitingApprovalView(
+                        onBackToLogIn: {
+                            // Pending tutors can't use the app yet, so log them out.
+                            try? AuthenticationService.shared.logOut()
+                            path = [.login()]
+                        },
+                        onEditDetails: { path.removeLast() }   // form still has their details
+                    )
                 }
             }
         }
@@ -91,28 +115,6 @@ struct AppLogo: View {
             .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
             .shadow(color: AppTheme.primary.opacity(0.18), radius: 20, y: 10)
             .accessibilityHidden(true)   // "StudyVerse" title right below says it
-    }
-}
-
-// MARK: - Temporary placeholder
-
-/// Shown for screens that are not built yet. Delete once they exist.
-private struct ComingSoonView: View {
-    let title: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ScreenHeader(title: title, showsBack: true, onBack: { dismiss() })
-            Spacer()
-            Text("Coming soon")
-                .font(.headline)
-                .foregroundStyle(AppTheme.textSecondary)
-            Spacer()
-        }
-        .studyverseBackground()
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
