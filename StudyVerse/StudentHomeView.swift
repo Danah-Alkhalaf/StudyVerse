@@ -18,11 +18,12 @@ enum HomeRoute: Hashable {
 
 struct StudentHomeView: View {
     @StateObject private var viewModel: StudentHomeViewModel
+    @Environment(\.dynamicTypeSize) private var typeSize
     var onOpenPlan: () -> Void = {}
 
-    init(viewModel: StudentHomeViewModel = StudentHomeViewModel(),
+    init(viewModel: StudentHomeViewModel? = nil,
          onOpenPlan: @escaping () -> Void = {}) {
-        _viewModel = StateObject(wrappedValue: viewModel)
+        _viewModel = StateObject(wrappedValue: viewModel ?? StudentHomeViewModel())
         self.onOpenPlan = onOpenPlan
     }
 
@@ -39,6 +40,8 @@ struct StudentHomeView: View {
                 .padding(.horizontal, AppTheme.screenPadding)
                 .padding(.top, 25)                       // + safe area ≈ 84pt
                 .padding(.bottom, 24)
+                .frame(maxWidth: 700)                    // readable width on iPad
+                .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
             .studyverseBackground()
@@ -60,11 +63,16 @@ struct StudentHomeView: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            Image("StudyverseLogo")        // add the logo to Assets.xcassets
-                .resizable().scaledToFit()
-                .frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .accessibilityHidden(true)
+            Group {
+                if UIImage(named: "StudyverseLogo") != nil {       // add the logo to Assets.xcassets
+                    Image("StudyverseLogo").resizable().scaledToFit()
+                } else {
+                    Image(systemName: "graduationcap.fill").font(.title2).foregroundStyle(AppTheme.primary)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityHidden(true)
 
             Text("Studyverse")
                 .font(.title2.bold())
@@ -81,7 +89,7 @@ struct StudentHomeView: View {
                     .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(alignment: .topTrailing) {
                         if viewModel.unreadCount > 0 {
-                            Text("\(min(viewModel.unreadCount, 99))")
+                            Text(viewModel.unreadCount > 99 ? "99+" : "\(viewModel.unreadCount)")
                                 .font(.caption2.bold())
                                 .foregroundStyle(AppTheme.primary)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
@@ -113,9 +121,9 @@ struct StudentHomeView: View {
                             .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(1)
                         Spacer()
-                        Chip(text: "Level \(viewModel.progress.xp.level)")
+                        Chip(text: "Level \(viewModel.progress.xp.level)").fixedSize()
                     }
-                    XPBar(progress: viewModel.progress.xp.levelProgress)
+                    XPBar(progress: viewModel.xpBarProgress)
                     Text("\(viewModel.progress.xp.totalXP.formatted()) / \(viewModel.progress.xp.xpForNextLevel.formatted()) XP")
                         .font(.footnote)
                         .foregroundStyle(AppTheme.textSecondary)
@@ -129,14 +137,16 @@ struct StudentHomeView: View {
         .accessibilityLabel("\(viewModel.username), level \(viewModel.progress.xp.level)")
         .accessibilityValue("\(viewModel.progress.xp.totalXP) of \(viewModel.progress.xp.xpForNextLevel) XP")
         .accessibilityHint("Opens your progress")
+        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: Streak + coins
 
     private var statTiles: some View {
-        HStack(spacing: 12) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             statTile(icon: "flame", tint: AppTheme.streak, title: "Daily Streak",
-                     value: "\(viewModel.progress.streak.current) \(viewModel.progress.streak.current == 1 ? "day" : "days")")
+                     value: "\(viewModel.currentStreak) \(viewModel.currentStreak == 1 ? "day" : "days")")
             statTile(icon: "bitcoinsign.circle", tint: AppTheme.coin, title: "Coins",
                      value: viewModel.progress.coins.balance.formatted())
         }
@@ -160,10 +170,18 @@ struct StudentHomeView: View {
     private var leaderboardSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             NavigationLink(value: HomeRoute.leaderboard) {
-                SectionHeader(title: "Leaderboard", actionTitle: "View all") {}
-                    .allowsHitTesting(false)
+                HStack {
+                    Text("Leaderboard").font(.title3.bold()).foregroundStyle(AppTheme.textPrimary)
+                    Spacer()
+                    Text("View all").font(.subheadline.weight(.semibold))
+                    Image(systemName: "chevron.forward").font(.footnote.bold())
+                }
+                .foregroundStyle(AppTheme.primary)
+                .frame(minHeight: AppTheme.minTapSize)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Leaderboard, view all")
 
             if viewModel.topThree.isEmpty {
                 EmptyStateCard(systemImage: "trophy", title: "No rankings yet",
@@ -196,14 +214,17 @@ struct StudentHomeView: View {
         VStack(alignment: .leading, spacing: 12) {
             if viewModel.upcomingTasks.isEmpty {
                 SectionHeader(title: "Upcoming Tasks")
-                HStack(spacing: 12) {
+                let rowLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                rowLayout {
                     IconBadge(systemImage: "calendar.badge.checkmark")
                     VStack(alignment: .leading, spacing: 2) {
                         Text("No tasks yet").font(.headline).foregroundStyle(AppTheme.textPrimary)
                         Text("Create a study plan to get daily tasks.")
                             .font(.footnote).foregroundStyle(AppTheme.textSecondary)
                     }
-                    Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Button("Create Plan", action: onOpenPlan)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
@@ -242,7 +263,7 @@ struct UpcomingTaskCard: View {
     private var dayText: String {
         Calendar.current.isDateInToday(task.date) ? "Today"
         : Calendar.current.isDateInTomorrow(task.date) ? "Tomorrow"
-        : task.date.formatted(.dateTime.weekday(.abbreviated))
+        : task.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 
     var body: some View {
@@ -261,7 +282,7 @@ struct UpcomingTaskCard: View {
                             .font(.footnote).foregroundStyle(AppTheme.textSecondary)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(AppTheme.primary)
+                    Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(AppTheme.primary)
                 }
             }
             .frame(width: 270, alignment: .leading)
@@ -274,12 +295,12 @@ struct UpcomingTaskCard: View {
 }
 
 #Preview("With tasks") {
-    StudentHomeView(viewModel: .init(progress: .preview,
+    StudentHomeView(viewModel: StudentHomeViewModel(progress: .preview,
                                      topThree: Array(LeaderboardEntry.samples.prefix(3)),
-                                     upcomingTasks: StudyTask.samples, unreadCount: 3))
+                                     upcomingTasks: StudyTask.samples, unreadCount: 3, username: "Fatima"))
 }
 
 #Preview("No tasks yet") {
-    StudentHomeView(viewModel: .init(progress: .preview,
-                                     topThree: Array(LeaderboardEntry.samples.prefix(3)), unreadCount: 3))
+    StudentHomeView(viewModel: StudentHomeViewModel(progress: .preview,
+                                     topThree: Array(LeaderboardEntry.samples.prefix(3)), unreadCount: 3, username: "Fatima"))
 }
