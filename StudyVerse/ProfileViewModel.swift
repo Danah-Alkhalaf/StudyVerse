@@ -41,7 +41,9 @@ final class ProfileViewModel {
     func load() async {
         if user == nil { state = .loading }
         do {
-            state = .loaded(try await auth.fetchCurrentUser())
+            let user = try await auth.fetchCurrentUser()
+            state = .loaded(user)
+            AppAppearance.shared.apply(user.settings)      // their saved theme
         } catch {
             // Keep showing old data if we had it; only show the error screen
             // when there is nothing to show.
@@ -53,6 +55,14 @@ final class ProfileViewModel {
                 banner = .error("Couldn't refresh your profile", message)
             }
         }
+    }
+
+    /// Called by AvatarCustomizationView after a save, so the new avatar
+    /// shows right away without reloading.
+    func updateAvatar(_ avatar: AvatarConfig) {
+        guard var user else { return }
+        user.avatar = avatar
+        state = .loaded(user)
     }
 
     /// Returns true when logged out (the app then shows WelcomeView).
