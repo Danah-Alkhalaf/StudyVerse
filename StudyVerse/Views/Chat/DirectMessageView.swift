@@ -1,0 +1,263 @@
+import SwiftUI
+
+/// One conversation (1-to-1 or group), styled like the StudyVerse design.
+struct DirectMessageView: View {
+    @State private var viewModel: ChatViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    init(chat: ChatModel) {
+        _viewModel = State(initialValue: ChatViewModel(chat: chat, currentUserId: CurrentUser.id))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            messagesList
+
+            if let error = viewModel.errorMessage {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .padding(.horizontal)
+                    .padding(.top, 4)
+            }
+
+            if viewModel.canPost {
+                inputBar
+            } else {
+                Label("Only tutors can send messages in this group", systemImage: "lock")
+                    .font(.footnote)
+                    .foregroundStyle(Color.svSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .overlay(alignment: .top) { Divider() }
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Avatar + name on the left; tapping it opens Contact Info or Group Info
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink {
+                    infoScreen
+                } label: {
+                    header
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(viewModel.chat.isGroup ? "Shows group info" : "Shows contact info")
+            }
+            .sharedBackgroundVisibility(.hidden)   // no glass bubble behind the name
+
+            // ⓘ on the right opens the same screen
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    infoScreen
+                } label: {
+                    Image(systemName: "info.circle")
+                }
+                .accessibilityLabel(viewModel.chat.isGroup ? "Group info" : "Contact info")
+            }
+        }
+        .task { await viewModel.loadUsers() }
+        .onAppear { viewModel.startListening() }
+        .onDisappear { viewModel.stopListening() }
+    }
+
+    /// Contact Info for 1-to-1 chats, Group Info for groups.
+    @ViewBuilder
+    private var infoScreen: some View {
+        if viewModel.chat.isGroup {
+            GroupInfoView(viewModel: viewModel) {
+                dismiss()   // after leaving/deleting, go back to the chats list
+            }
+        } else if let otherId = viewModel.otherUserId {
+            ContactInfoView(userId: otherId, isInsideChat: true)
+        }
+    }
+
+    // MARK: - Header (avatar + name + subtitle)
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            AvatarView(name: viewModel.title, isGroup: viewModel.chat.isGroup, size: AvatarSize.small)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(viewModel.title)
+                    .font(.svRowTitle)
+                if !viewModel.subtitle.isEmpty {
+                    Text(viewModel.subtitle)
+                        .font(.svMeta)
+                        .foregroundStyle(Color.svSecondary)
+                }
+            }
+        }
+        .foregroundStyle(Color.svPurple)
+        .fixedSize()   // let the name take its full width in the toolbar
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - Messages
+
+    private var messagesList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                if let created = viewModel.createdGroupText {
+                    Text(created)
+                        .font(.svMeta)
+                        .foregroundStyle(Color.svSecondary)
+                        .padding(.top, 16)
+                } else if viewModel.messages.isEmpty {
+                    Text("No messages yet. Say hi 👋")
+                        .foregroundStyle(Color.svSecondary)
+                        .padding(.top, 40)
+                }
+                LazyVStack(spacing: 10) {
+                    ForEach(Array(viewModel.messages.enumerated()), id: \.element.id) { index, message in
+                        if showsDayLabel(at: index) {
+                            DayLabel(date: message.timestamp ?? .now)
+                        }
+                        let isMine = viewModel.isMine(message)
+                        MessageBubble(
+                            message: message,
+                            isMine: isMine,
+                            showSender: viewModel.chat.isGroup && !isMine,
+                            senderHandle: viewModel.handle(for: message.senderId),
+                            isTutor: viewModel.isTutor(message.senderId)
+                        )
+                        .id(message.id)
+                    }
+                }
+                .padding()
+            }
+            .defaultScrollAnchor(.bottom)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: viewModel.messages.count) {
+                if let lastId = viewModel.messages.last?.id {
+                    withAnimation { proxy.scrollTo(lastId, anchor: .bottom) }
+                }
+            }
+        }
+    }
+
+    /// Show "Today" / "Yesterday" / a date when the day changes.
+    private func showsDayLabel(at index: Int) -> Bool {
+        guard index > 0 else { return true }
+        let previous = viewModel.messages[index - 1].timestamp ?? .now
+        let current = viewModel.messages[index].timestamp ?? .now
+        return !Calendar.current.isDate(previous, inSameDayAs: current)
+    }
+
+    // MARK: - Input
+
+    private var inputBar: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            Button {
+                // TODO (30 Nov task): attachments sheet — Photo, Camera, Document, Quiz
+            } label: {
+                Image(systemName: "plus")
+                    .font(.headline)
+                    .frame(width: 40, height: 40)
+                    .background(Color.svTeal, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .foregroundStyle(Color.svPurple)
+            .disabled(true)
+            .accessibilityLabel("Add attachment")
+
+            TextField("Type a message…", text: $viewModel.newMessageText, axis: .vertical)
+                .lineLimit(1...5)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color.svTealLight, in: RoundedRectangle(cornerRadius: 20))
+
+            Button {
+                viewModel.send()
+            } label: {
+                Image(systemName: "paperplane.fill")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(viewModel.canSend ? Color.svPurple : Color.svPurple.opacity(0.4),
+                                in: RoundedRectangle(cornerRadius: 12))
+            }
+            .disabled(!viewModel.canSend)
+            .accessibilityLabel("Send message")
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(Color(.systemBackground))
+        .overlay(alignment: .top) { Divider() }
+    }
+}
+
+// MARK: - Day label
+
+struct DayLabel: View {
+    let date: Date
+
+    var body: some View {
+        Text(label)
+            .font(.svMetaBold)
+            .foregroundStyle(Color.svSecondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Color.svTealLight, in: Capsule())
+            .padding(.vertical, 6)
+    }
+
+    private var label: String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+}
+
+// MARK: - Bubble
+
+struct MessageBubble: View {
+    let message: MessageModel
+    let isMine: Bool
+    let showSender: Bool        // groups: show who sent it
+    let senderHandle: String
+    let isTutor: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            if isMine { Spacer(minLength: 60) }
+
+            if showSender {
+                AvatarView(name: senderHandle, size: AvatarSize.tiny)
+            }
+
+            VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
+                if showSender {
+                    HStack(spacing: 6) {
+                        Text(senderHandle)
+                            .font(.svMetaBold)
+                        if isTutor {
+                            Text("Tutor")
+                                .font(.svBadge)
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.svPurple, in: Capsule())
+                        }
+                    }
+                    .foregroundStyle(Color.svPurple)
+                }
+
+                Text(message.text)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .foregroundStyle(isMine ? Color.white : Color.svPurple)
+                    .background(isMine ? Color.svPurple : Color.svTeal,
+                                in: RoundedRectangle(cornerRadius: 16))
+
+                if let time = message.timestamp {
+                    Text(time.formatted(date: .omitted, time: .shortened))
+                        .font(.svMeta)
+                        .foregroundStyle(Color.svSecondary)
+                }
+            }
+
+            if !isMine { Spacer(minLength: 60) }
+        }
+    }
+}

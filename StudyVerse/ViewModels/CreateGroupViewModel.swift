@@ -1,0 +1,109 @@
+import Foundation
+import Observation
+
+/// Data for the 2-step Create Group flow: pick members, then name the group. (Task: 28 Nov)
+@MainActor
+@Observable
+final class CreateGroupViewModel {
+    static let maxNameLength = 30
+
+    let currentUserId: String
+
+    // Step 1 — members
+    var me: ChatUser?
+    var suggested: [ChatUser] = []
+    var everyone: [ChatUser] = []
+    var selectedIds: [String] = []      // keeps the order people were picked
+    var searchText = ""
+    var isLoading = true
+
+    // Step 2 — details
+    var groupName = ""
+    var tutorsOnly = false
+    var nameError: String?
+    var isCreating = false
+    var errorMessage: String?
+
+    init(currentUserId: String) {
+        self.currentUserId = currentUserId
+    }
+
+    func load() async {
+        let allUsers = await ChatService.shared.fetchAllUsers()
+        me = allUsers.first { $0.id == currentUserId }
+
+        let students = allUsers
+            .filter { $0.id != currentUserId && !$0.isTutor }
+            .sorted { $0.handle.localizedCaseInsensitiveCompare($1.handle) == .orderedAscending }
+
+        let recentIds = await ChatService.shared.recentDirectContacts(for: currentUserId)
+        suggested = Array(recentIds.compactMap { id in students.first { $0.id == id } }.prefix(3))
+        everyone = students.filter { student in !suggested.contains { $0.id == student.id } }
+        isLoading = false
+    }
+
+    /// Hides people who are already in the group (used by "Add Members").
+    func exclude(_ ids: [String]) {
+        suggested.removeAll { ids.contains($0.id) }
+        everyone.removeAll { ids.contains($0.id) }
+    }
+
+    var currentUserIsTutor: Bool {
+        me?.isTutor ?? false
+    }
+
+    // MARK: - Search
+
+    var visibleSuggested: [ChatUser] { suggested.filter(matchesSearch) }
+    var visibleEveryone: [ChatUser] { everyone.filter(matchesSearch) }
+
+    private func matchesSearch(_ user: ChatUser) -> Bool {
+        searchText.isEmpty
+            || user.handle.localizedCaseInsensitiveContains(searchText)
+            || user.fullName.localizedCaseInsensitiveContains(searchText)
+    }
+
+    // MARK: - Selecting members
+
+    var selectedUsers: [ChatUser] {
+        let all = suggested + everyone
+        return selectedIds.compactMap { id in all.first { $0.id == id } }
+    }
+
+    func isSelected(_ user: ChatUser) -> Bool {
+        selectedIds.contains(user.id)
+    }
+
+    func toggle(_ user: ChatUser) {
+        if let index = selectedIds.firstIndex(of: user.id) {
+            selectedIds.remove(at: index)
+        } else {
+            selectedIds.append(user.id)
+        }
+    }
+
+    // MARK: - Creating
+
+    func create() async -> ChatModel? {
+        let name = groupName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            nameError = "Please enter a group name"
+            return nil
+        }
+
+        isCreating = true
+        defer { isCreating = false }
+        do {
+            return try await ChatService.shared.createGroup(
+                name: name,
+                createdBy: currentUserId,
+                members: selectedIds,
+                tutorsOnly: currentUserIsTutor && tutorsOnly
+            )
+        } catch {
+            print("❌ Couldn't create group:", error.localizedDescription)
+            errorMessage = "Couldn't create the group. Check your connection and try again."
+            return nil
+        }
+    }
+}

@@ -1,0 +1,17 @@
+//
+//  MessageModel.swift
+//  StudyVerse
+//
+//  Created by Malak Husain on 25/11/2026.
+//
+
+import Foundation
+import FirebaseFirestore
+
+struct MessageModel: Identifiable, Codable {
+    @DocumentID var id: String?
+    var senderId: String
+    var text: String
+    @ServerTimestamp var timestamp: Date?
+    var attachmentURL: String?
+}
