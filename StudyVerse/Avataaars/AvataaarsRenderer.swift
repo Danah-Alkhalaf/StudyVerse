@@ -16,7 +16,10 @@
 //  colorful cartoon portraits" (free license, commercial use with
 //  attribution to Vecteezy.com; https://www.vecteezy.com). The credit is
 //  shown under the preview in Edit Avatar.
-//  The earrings and the jackets are StudyVerse additions.
+//  The earrings, the jackets and the newer "vz…" hair styles (side braid,
+//  ponytail, half-up, bob + headband, curly + clips, low bun, buzz cut, fade,
+//  man bun, slicked back, wavy medium, curly top) are StudyVerse additions
+//  drawn in the same style.
 //  Hair, hijab, turban, hats, glasses and beards are re-fitted to each head
 //  by groups marked "only" ("f" / "m") with a scale + move.
 //  "fits" in the JSON holds, per hair/headwear part and head, the circle the
