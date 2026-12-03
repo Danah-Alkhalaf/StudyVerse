@@ -130,6 +130,7 @@ struct UserModel: Identifiable, Codable, Equatable {
     var pet: PetConfig = PetConfig()
     var ownedItems: [String] = []        // shop item ids
     var settings: UserSettings = UserSettings()
+    var institution: String = UserModel.defaultInstitution   // shown on public profiles
     @ServerTimestamp var createdAt: Date? // Firestore fills this in when saved
 
     /// Builds a brand new user for sign up.
@@ -145,6 +146,29 @@ struct UserModel: Identifiable, Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, fullName, username, email, role, status
         case avatar, pet, ownedItems, settings, createdAt
+        case institution
+    }
+
+    static let defaultInstitution = "Bahrain Polytechnic"
+}
+
+extension UserModel {
+    /// Same as the synthesized decoding, except that a missing "institution"
+    /// (users created before it existed) falls back to the default.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        _id         = try c.decode(DocumentID<String>.self, forKey: .id)
+        fullName    = try c.decode(String.self, forKey: .fullName)
+        username    = try c.decode(String.self, forKey: .username)
+        email       = try c.decode(String.self, forKey: .email)
+        role        = try c.decode(UserRole.self, forKey: .role)
+        status      = try c.decode(AccountStatus.self, forKey: .status)
+        avatar      = try c.decode(AvatarConfig.self, forKey: .avatar)
+        pet         = try c.decode(PetConfig.self, forKey: .pet)
+        ownedItems  = try c.decode([String].self, forKey: .ownedItems)
+        settings    = try c.decode(UserSettings.self, forKey: .settings)
+        institution = try c.decodeIfPresent(String.self, forKey: .institution) ?? Self.defaultInstitution
+        _createdAt  = try c.decode(ServerTimestamp<Date>.self, forKey: .createdAt)
     }
 }
 
