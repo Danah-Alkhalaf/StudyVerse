@@ -55,7 +55,7 @@ struct AppBackground: View {
 }
 
 // MARK: - Card style
-struct CardStyle: ViewModifier {
+struct QuizCardStyle: ViewModifier {
     var padding: CGFloat
 
     func body(content: Content) -> some View {
@@ -73,7 +73,7 @@ struct CardStyle: ViewModifier {
 
 extension View {
     func card(padding: CGFloat = 16) -> some View {
-        modifier(CardStyle(padding: padding))
+        modifier(QuizCardStyle(padding: padding))
     }
 }
 
@@ -148,7 +148,7 @@ struct BackButton: View {
 }
 
 // MARK: - Avatar (initials in a circle)
-struct AvatarView: View {
+struct QuizAvatarView: View {
     let initials: String
     var size: CGFloat = 44
     var color: Color = Theme.sky
@@ -170,7 +170,7 @@ struct AvatarView: View {
             HStack {
                 BackButton()
                 Spacer()
-                AvatarView(initials: "NH", color: Theme.yellow)
+                QuizAvatarView(initials: "NH", color: Theme.yellow)
             }
             Text("Play with friends")
                 .font(.title2.bold())

@@ -33,7 +33,7 @@ struct QuizDetailsView: View {
             AppBackground()
 
             VStack(spacing: 0) {
-                ScreenHeader(title: "Quiz")
+                QuizScreenHeader(title: "Quiz")
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
 

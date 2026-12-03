@@ -9,7 +9,7 @@ final class PlayerStore: ObservableObject {
     @Published private(set) var coins: Int
     @Published private(set) var xp: Int
     /// Every coin change, newest first.
-    @Published private(set) var transactions: [CoinTransaction] = []
+    @Published private(set) var transactions: [QuizCoinTransaction] = []
 
     /// Keeps the wallet history from growing forever.
     static let maxTransactions = 100
@@ -58,7 +58,7 @@ final class PlayerStore: ObservableObject {
     }
 
     private func record(_ amount: Int, reason: String) {
-        transactions.insert(CoinTransaction(date: Date(), amount: amount, reason: reason), at: 0)
+        transactions.insert(QuizCoinTransaction(date: Date(), amount: amount, reason: reason), at: 0)
         if transactions.count > Self.maxTransactions {
             transactions.removeLast(transactions.count - Self.maxTransactions)
         }

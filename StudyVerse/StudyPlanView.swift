@@ -19,8 +19,8 @@ struct StudyPlanView: View {
     @State private var showAddSession = false
     @State private var showDeleteAlert = false
 
-    init(viewModel: StudyPlanViewModel = StudyPlanViewModel()) {
-        _viewModel = StateObject(wrappedValue: viewModel)
+    init(viewModel: StudyPlanViewModel? = nil) {
+        _viewModel = StateObject(wrappedValue: viewModel ?? StudyPlanViewModel())
     }
 
     var body: some View {

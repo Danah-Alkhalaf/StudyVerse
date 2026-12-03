@@ -24,7 +24,7 @@ struct GroupQuizView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ScreenHeader(title: "Group Quiz")
+                    QuizScreenHeader(title: "Group Quiz")
                     introCard
                     actionButtons
                     groupsSection
@@ -40,7 +40,7 @@ struct GroupQuizView: View {
         .navigationDestination(for: GroupQuizRoute.self) { route in
             switch route {
             case .createGroup:
-                CreateGroupView()
+                QuizCreateGroupView()
             case .joinGroup:
                 JoinGroupView()
             case .lobby(let group):
@@ -119,7 +119,7 @@ struct GroupRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AvatarView(initials: group.initials)
+            QuizAvatarView(initials: group.initials)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.name)

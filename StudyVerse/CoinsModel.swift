@@ -8,6 +8,7 @@
 
 import Foundation
 import FirebaseFirestore
+import Combine
 
 // MARK: - Coin Source / Spend Reason
 

@@ -17,6 +17,7 @@
 import Foundation
 import FirebaseAuth
 import FirebaseFirestore
+import Combine
 
 // MARK: - Firestore document
 

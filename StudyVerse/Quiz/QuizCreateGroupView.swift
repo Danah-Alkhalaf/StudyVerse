@@ -1,13 +1,13 @@
 //
-//  CreateGroupView.swift
+//  QuizCreateGroupView.swift
 //  QuizTest
 //
 
 import SwiftUI
 
 /// Screen 6: name a group, pick a quiz from the library, and share the invite code.
-struct CreateGroupView: View {
-    @StateObject private var viewModel: CreateGroupViewModel
+struct QuizCreateGroupView: View {
+    @StateObject private var viewModel: QuizCreateGroupViewModel
     @EnvironmentObject private var store: GroupStore
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerStore
@@ -19,7 +19,7 @@ struct CreateGroupView: View {
     @FocusState private var nameFocused: Bool
 
     init(showNameError: Bool = false) {
-        _viewModel = StateObject(wrappedValue: CreateGroupViewModel(showNameError: showNameError))
+        _viewModel = StateObject(wrappedValue: QuizCreateGroupViewModel(showNameError: showNameError))
     }
 
     private var isCodeReady: Bool {
@@ -31,7 +31,7 @@ struct CreateGroupView: View {
             AppBackground()
 
             VStack(spacing: 0) {
-                ScreenHeader(title: "Create Group")
+                QuizScreenHeader(title: "Create Group")
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
 
@@ -143,7 +143,7 @@ struct CreateGroupView: View {
             }
 
             HStack(spacing: 10) {
-                ForEach(0..<CreateGroupViewModel.codeLength, id: \.self) { index in
+                ForEach(0..<QuizCreateGroupViewModel.codeLength, id: \.self) { index in
                     InviteCodeTile(character: index < revealedCount ? character(at: index) : nil)
                 }
             }
@@ -335,21 +335,21 @@ struct NoSavedQuizzesCard: View {
 
 // MARK: - Previews (sample data only shows here, never in the app)
 #Preview("Create Group") {
-    NavigationStack { CreateGroupView() }
+    NavigationStack { QuizCreateGroupView() }
         .environmentObject(GroupStore())
         .environmentObject(LibraryStore(quizzes: [QuizModel.sample] + QuizModel.librarySamples))
         .environmentObject(PlayerStore())
 }
 
 #Preview("Name missing") {
-    NavigationStack { CreateGroupView(showNameError: true) }
+    NavigationStack { QuizCreateGroupView(showNameError: true) }
         .environmentObject(GroupStore())
         .environmentObject(LibraryStore(quizzes: [QuizModel.sample] + QuizModel.librarySamples))
         .environmentObject(PlayerStore())
 }
 
 #Preview("No saved quizzes") {
-    NavigationStack { CreateGroupView() }
+    NavigationStack { QuizCreateGroupView() }
         .environmentObject(GroupStore())
         .environmentObject(LibraryStore())
         .environmentObject(PlayerStore())

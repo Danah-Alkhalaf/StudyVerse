@@ -10,6 +10,7 @@
 
 import Foundation
 import FirebaseFirestore
+import Combine
 
 enum AppNotificationKind: String, Codable {
     case quizReminder, taskReminder, streakAlert, weeklySummary

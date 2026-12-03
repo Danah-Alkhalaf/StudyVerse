@@ -263,7 +263,7 @@ struct PlayerSlot: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            AvatarView(initials: initials, size: 56, color: isMe ? Theme.yellow : Theme.sky)
+            QuizAvatarView(initials: initials, size: 56, color: isMe ? Theme.yellow : Theme.sky)
                 .overlay(alignment: .topTrailing) {
                     if isHost {
                         Image(systemName: "crown.fill")

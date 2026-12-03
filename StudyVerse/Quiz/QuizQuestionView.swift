@@ -143,7 +143,7 @@ struct QuizQuestionView: View {
             TimerPill(timer: viewModel.timer)
 
             if assignment == nil {
-                AvatarView(initials: player.initials, size: 38, color: Theme.yellow)
+                QuizAvatarView(initials: player.initials, size: 38, color: Theme.yellow)
             }
         }
     }

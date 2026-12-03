@@ -72,7 +72,8 @@ struct FloatingTabBar: View {
                             .font(.title3)
                             .foregroundStyle(AppTheme.primary)
                     }
-                    .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize + 12)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: AppTheme.minTapSize + 12)
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -80,6 +81,7 @@ struct FloatingTabBar: View {
                 .accessibilityAddTraits(selection == tab ? [.isSelected] : [])
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(6)
         .background {
             Capsule()

@@ -16,7 +16,7 @@ struct StudyVerseApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView().studyverseAppearance()
         }
     }
 }

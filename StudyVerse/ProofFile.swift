@@ -13,6 +13,7 @@
 
 import Foundation
 import UIKit
+import Combine
 
 struct ProofFile: Equatable, Sendable {
     /// 500 KB. A Firestore document can hold at most 1 MB, and base64 makes

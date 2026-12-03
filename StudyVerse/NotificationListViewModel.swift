@@ -12,6 +12,7 @@
 import Foundation
 import FirebaseAuth
 import FirebaseFirestore
+import Combine
 
 @MainActor
 final class NotificationListViewModel: ObservableObject {
@@ -32,7 +33,8 @@ final class NotificationListViewModel: ObservableObject {
     var unreadCount: Int { items.filter { !$0.isRead }.count }
 
     private var collection: CollectionReference? {
-        Auth.auth().currentUser?.uid.map { db.collection("users").document($0).collection("notifications") }
+        guard let uid = Auth.auth().currentUser?.uid else { return nil }
+        return db.collection("users").document(uid).collection("notifications")
     }
 
     func startListening() {
@@ -41,7 +43,7 @@ final class NotificationListViewModel: ObservableObject {
         state = .loading
         listener = collection.order(by: "createdAt", descending: true).limit(to: 100)
             .addSnapshotListener { [weak self] snapshot, error in
-                Task { @MainActor in
+                Task { @MainActor [weak self] in
                     guard let self else { return }
                     if error != nil {
                         self.state = .failed("Couldn't load your notifications. Check your connection and try again.")

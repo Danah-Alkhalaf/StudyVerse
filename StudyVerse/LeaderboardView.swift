@@ -10,13 +10,14 @@
 //
 
 import SwiftUI
+import Combine
 
 struct LeaderboardView: View {
     @StateObject private var viewModel: LeaderboardViewModel
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: LeaderboardViewModel = LeaderboardViewModel()) {
-        _viewModel = StateObject(wrappedValue: viewModel)
+    init(viewModel: LeaderboardViewModel? = nil) {
+        _viewModel = StateObject(wrappedValue: viewModel ?? LeaderboardViewModel())
     }
 
     var body: some View {
@@ -175,6 +176,4 @@ private struct Podium: View {
     }
 }
 
-#Preview {
-    LeaderboardView(viewModel: LeaderboardViewModel(previewEntries: LeaderboardEntry.samples))
-}
+

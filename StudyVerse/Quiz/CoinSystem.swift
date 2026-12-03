@@ -32,7 +32,7 @@ struct CoinBreakdown: Codable, Hashable {
 }
 
 // MARK: - One change to the wallet ("+12 · Quiz: Chapter 3", "−5 · Hint")
-struct CoinTransaction: Identifiable, Hashable {
+struct QuizCoinTransaction: Identifiable, Hashable {
     let id = UUID()
     let date: Date
     /// Positive = earned, negative = spent.

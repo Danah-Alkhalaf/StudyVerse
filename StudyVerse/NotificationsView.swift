@@ -11,6 +11,7 @@
 //
 
 import SwiftUI
+import Combine
 
 struct NotificationsView: View {
     @StateObject private var viewModel: NotificationListViewModel
@@ -19,8 +20,8 @@ struct NotificationsView: View {
     @State private var showSettings = false
     @State private var selected: AppNotification?
 
-    init(viewModel: NotificationListViewModel = NotificationListViewModel()) {
-        _viewModel = StateObject(wrappedValue: viewModel)
+    init(viewModel: NotificationListViewModel? = nil) {
+        _viewModel = StateObject(wrappedValue: viewModel ?? NotificationListViewModel())
     }
 
     private var detailBinding: Binding<Bool> {
@@ -167,10 +168,3 @@ struct NotificationPermissionCard: View {
     }
 }
 
-#Preview("With items") {
-    NavigationStack { NotificationsView(viewModel: NotificationListViewModel(previewItems: AppNotification.samples)) }
-}
-
-#Preview("Empty") {
-    NavigationStack { NotificationsView(viewModel: NotificationListViewModel(previewItems: [])) }
-}

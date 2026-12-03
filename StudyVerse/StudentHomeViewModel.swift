@@ -17,6 +17,7 @@
 import Foundation
 import FirebaseAuth
 import FirebaseFirestore
+import Combine
 
 @MainActor
 final class StudentHomeViewModel: ObservableObject {
@@ -70,7 +71,7 @@ final class StudentHomeViewModel: ObservableObject {
     func startListening() {
         guard !isPreview, authHandle == nil else { return }
         authHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.removeDataListeners()
                 if let user { self.attach(user) } else { self.resetToSignedOut() }
@@ -105,13 +106,13 @@ final class StudentHomeViewModel: ObservableObject {
             let data = snapshot?.data() ?? [:]
             let name = (data["name"] ?? data["fullName"] ?? data["displayName"]) as? String
             guard let name, !name.isEmpty else { return }
-            Task { @MainActor in self?.username = name }
+            Task { @MainActor [weak self] in self?.username = name }
         }
 
         // XP, level, streak, coins
         let progressRef = userRef.collection("progress").document("summary")
         listeners.append(progressRef.addSnapshotListener { [weak self] snapshot, error in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 guard let self else { return }
                 if error != nil {
                     self.feedback = .error("Couldn't load your progress", "Check your connection and try again.")
@@ -133,7 +134,7 @@ final class StudentHomeViewModel: ObservableObject {
         listeners.append(db.collection("leaderboard")
             .order(by: "xp", descending: true).limit(to: 3)
             .addSnapshotListener { [weak self] snapshot, error in
-                Task { @MainActor in
+                Task { @MainActor [weak self] in
                     guard let self else { return }
                     if error != nil {
                         self.feedback = .error("Couldn't load the leaderboard", "Check your connection and try again.")
@@ -151,7 +152,7 @@ final class StudentHomeViewModel: ObservableObject {
             .order(by: "date")
             .limit(to: 20)
             .addSnapshotListener { [weak self] snapshot, error in
-                Task { @MainActor in
+                Task { @MainActor [weak self] in
                     guard let self else { return }
                     if error != nil { return }          // the empty state is shown; no banner for this one
                     let tasks = snapshot?.documents.compactMap { try? $0.data(as: StudyTask.self) } ?? []
@@ -167,7 +168,7 @@ final class StudentHomeViewModel: ObservableObject {
         listeners.append(userRef.collection("notifications")
             .whereField("isRead", isEqualTo: false)
             .addSnapshotListener { [weak self] snapshot, _ in
-                Task { @MainActor in self?.unreadCount = snapshot?.documents.count ?? 0 }
+                Task { @MainActor [weak self] in self?.unreadCount = snapshot?.documents.count ?? 0 }
             })
     }
 }

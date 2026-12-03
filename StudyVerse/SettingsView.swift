@@ -11,6 +11,7 @@
 //
 
 import SwiftUI
+import Combine
 
 struct SettingsView: View {
     @State private var viewModel: SettingsViewModel

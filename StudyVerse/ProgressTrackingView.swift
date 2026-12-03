@@ -11,13 +11,14 @@
 
 import SwiftUI
 import Charts
+import Combine
 
 struct ProgressTrackingView: View {
     @StateObject private var viewModel: ProgressViewModel
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: ProgressViewModel = ProgressViewModel()) {
-        _viewModel = StateObject(wrappedValue: viewModel)
+    init(viewModel: ProgressViewModel? = nil) {
+        _viewModel = StateObject(wrappedValue: viewModel ?? ProgressViewModel())
     }
 
     var body: some View {
@@ -180,8 +181,4 @@ struct ProgressTrackingView: View {
             }
         }
     }
-}
-
-#Preview {
-    ProgressTrackingView(viewModel: ProgressViewModel(previewData: true))
 }

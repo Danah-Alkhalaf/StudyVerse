@@ -16,8 +16,8 @@ struct NotificationSettingsView: View {
     @ObservedObject private var service = NotificationService.shared
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: NotificationSettingsViewModel = NotificationSettingsViewModel()) {
-        _viewModel = StateObject(wrappedValue: viewModel)
+    init(viewModel: NotificationSettingsViewModel? = nil) {
+        _viewModel = StateObject(wrappedValue: viewModel ?? NotificationSettingsViewModel())
     }
 
     private var timeBinding: Binding<Date> {

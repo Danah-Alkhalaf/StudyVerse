@@ -1,5 +1,5 @@
 //
-//  ScreenHeader.swift
+//  QuizScreenHeader.swift
 //  QuizTest
 //
 //  Created by Noori on 22/11/2026.
@@ -8,7 +8,7 @@
 import SwiftUI
 
 /// Back button on the left, title in the middle.
-struct ScreenHeader: View {
+struct QuizScreenHeader: View {
     let title: String
 
     var body: some View {

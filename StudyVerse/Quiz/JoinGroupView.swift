@@ -22,7 +22,7 @@ struct JoinGroupView: View {
             AppBackground()
 
             VStack(spacing: 0) {
-                ScreenHeader(title: "Join Group")
+                QuizScreenHeader(title: "Join Group")
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
 

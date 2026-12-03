@@ -16,6 +16,7 @@
 
 import Foundation
 import FirebaseFirestore
+import Combine
 
 // MARK: - Role & Status
 
@@ -68,11 +69,6 @@ struct AvatarConfig: Codable, Equatable {
     var jacket: String = "none"           // worn over the outfit
     var jacketColor: String = "default"
     var background: String = "default"    // circle behind the avatar
-    /// Each gender's own look, keyed by Body ("female" / "male"). The fields
-    /// above are always the active look (`body`), so everything that draws
-    /// `user.avatar` keeps working. Looks stored here have no `looks` of
-    /// their own. Empty for avatars saved before looks were separate.
-    var looks: [String: AvatarConfig] = [:]
 }
 
 extension AvatarConfig {
@@ -98,7 +94,6 @@ extension AvatarConfig {
         jacket        = try c.decodeIfPresent(String.self, forKey: .jacket) ?? d.jacket
         jacketColor   = try c.decodeIfPresent(String.self, forKey: .jacketColor) ?? d.jacketColor
         background    = try c.decodeIfPresent(String.self, forKey: .background) ?? d.background
-        looks         = try c.decodeIfPresent([String: AvatarConfig].self, forKey: .looks) ?? d.looks
     }
 }
 

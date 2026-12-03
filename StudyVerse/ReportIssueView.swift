@@ -11,6 +11,7 @@
 
 import SwiftUI
 import PhotosUI
+import Combine
 
 struct ReportIssueView: View {
     @State private var viewModel = ReportIssueViewModel()

@@ -7,6 +7,7 @@
 
 import Foundation
 import FirebaseFirestore
+import Combine
 
 struct MessageModel: Identifiable, Codable {
     @DocumentID var id: String?

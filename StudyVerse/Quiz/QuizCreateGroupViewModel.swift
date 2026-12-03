@@ -1,5 +1,5 @@
 //
-//  CreateGroupViewModel.swift
+//  QuizCreateGroupViewModel.swift
 //  QuizTest
 //
 
@@ -9,7 +9,7 @@ import UIKit
 
 /// The Create Group form: name, chosen quiz and a unique invite code.
 @MainActor
-final class CreateGroupViewModel: ObservableObject {
+final class QuizCreateGroupViewModel: ObservableObject {
     static let codeLength = 6
 
     @Published var groupName = "" {

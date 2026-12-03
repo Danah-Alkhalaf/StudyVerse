@@ -98,6 +98,7 @@ extension XPData {
 // MARK: - XP Transaction (history / audit log)
 
 import FirebaseFirestore
+import Combine
 
 struct XPTransaction: Identifiable, Codable {
     @DocumentID var id: String?

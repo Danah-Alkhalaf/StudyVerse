@@ -1,5 +1,6 @@
 import Foundation
 import FirebaseFirestore
+import Combine
 
 /// One conversation: either a 1-to-1 chat or a group chat.
 /// Firestore path: chats/{chatId}

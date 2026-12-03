@@ -10,6 +10,7 @@
 //
 
 import SwiftUI
+import Combine
 
 /// Icon + title on the left, value on the right (used on two screens).
 struct InfoRow: View {

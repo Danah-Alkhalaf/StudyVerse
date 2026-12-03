@@ -12,6 +12,8 @@
 import Foundation
 import FirebaseAuth
 import FirebaseFirestore
+import SwiftUI
+import Combine
 
 @MainActor
 final class NotificationSettingsViewModel: ObservableObject {
@@ -23,7 +25,9 @@ final class NotificationSettingsViewModel: ObservableObject {
     private var upcomingQuizzes: [QuizReminder] = []
     private var streak = 0
 
-    init(settings: NotificationSettings = .load()) { self.settings = settings }
+    init(settings: NotificationSettings? = nil) {
+        self.settings = settings ?? NotificationSettings.load()
+    }
 
     /// Call when the screen appears.
     func onAppear() async {

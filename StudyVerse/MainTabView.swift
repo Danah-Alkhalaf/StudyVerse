@@ -5,8 +5,9 @@
 //  Branch: feature/student-home-ui
 //  Owner: Fatima Hajeeh
 //
-//  Hosts the 4 student tabs and the floating pill navbar.
-//  Courses and Chats are placeholders until Dana's and Malak's screens merge.
+//  Hosts the 4 tabs and the floating pill navbar.
+//  Courses = Dana's channels (tutor or student view by role),
+//  Chats = Malak's Communication screens.
 //
 
 import SwiftUI
@@ -15,12 +16,18 @@ struct MainTabView: View {
     @State private var selection: StudyverseTab = .home
     @StateObject private var homeViewModel = StudentHomeViewModel()
 
+    /// The logged-in user (passed down from RootView).
+    let user: UserModel
+    var onLoggedOut: () -> Void = {}
+    var onPasswordChanged: () -> Void = {}
+
     var body: some View {
         // All tabs stay alive, so switching keeps scroll position and data (no flash of zeros).
         ZStack {
             tab(.home) { StudentHomeView(viewModel: homeViewModel, onOpenPlan: { selection = .plan }) }
-            tab(.courses) { PlaceholderScreen(title: "Courses") }      // Dana
-            tab(.chats) { PlaceholderScreen(title: "Chats") }          // Malak
+            tab(.courses) { CoursesTabView(user: user, onLoggedOut: onLoggedOut,
+                                           onPasswordChanged: onPasswordChanged) }   // Dana
+            tab(.chats) { CommunicationTab() }                                        // Malak
             tab(.plan) { StudyPlanView() }
         }
         .preferredColorScheme(.light)       // the design is light only
@@ -31,16 +38,21 @@ struct MainTabView: View {
     }
 }
 
-private struct PlaceholderScreen: View {
-    let title: String
+/// Malak's chat list inside a navigation stack with the "new message" button.
+private struct CommunicationTab: View {
     var body: some View {
-        VStack(spacing: 0) {
-            ScreenHeader(title: title)
-            Spacer()
-            EmptyStateCard(systemImage: "hammer", title: "Coming soon",
-                           message: "This screen is being built by a teammate.")
-                .padding(.horizontal, AppTheme.screenPadding)
-            Spacer()
+        NavigationStack {
+            ChatsListView()
+                .navigationTitle("Communication")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    NavigationLink {
+                        NewMessageView()
+                    } label: {
+                        Image(systemName: "plus.bubble")
+                    }
+                    .accessibilityLabel("New message")
+                }
         }
         .studyverseBackground()
     }
@@ -57,4 +69,4 @@ private extension MainTabView {
     }
 }
 
-#Preview { MainTabView() }
+#Preview { MainTabView(user: .preview) }
