@@ -6,6 +6,7 @@
 //
 //  What the Courses tab shows: the tutor's course/channel manager for
 //  tutors, the joined-courses list for students.
+//  Students: StudentCoursesTab (Malak). Tutors: TutorCoursesView (Dana).
 //
 
 import SwiftUI
@@ -20,7 +21,8 @@ struct CoursesTabView: View {
         case .tutor:
             TutorCoursesView(tutor: user, onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged)
         case .student, .admin:
-            StudentCoursesView(student: user, onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged)
+            // Malak: Courses | Group Quiz switch with the course cards (Views/Courses).
+            StudentCoursesTab(student: user, onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged)
         }
     }
 }
