@@ -7,12 +7,14 @@
 //
 //  Holds the avatar being edited (`draft`). Two steps:
 //    1) gender (only for users without a saved avatar, or after "Change"):
-//       Female / Male with each one's default look, then Continue.
+//       Female / Male, each with its own look (female and male looks are
+//       kept separately; switching never changes the other one), then Continue.
 //    2) tabs: Skin, Hair, Color, Face, Outfit, Jacket, Accessory (+ Beard for
 //       male); each tab shows one or more rows of options. Loads the user (if not passed in) and the coin
 //  balance. Items that cost coins and are not in user.ownedItems are locked:
 //  tapping one opens the "Shop coming soon" sheet instead of selecting it.
-//  Save writes users/{uid}.avatar through AvatarService.
+//  Save writes users/{uid}.avatar (both looks + the active gender) through
+//  AvatarService.
 //
 
 import Foundation
@@ -153,29 +155,17 @@ final class AvatarCustomizationViewModel {
 
     // MARK: Gender step
 
-    /// What the avatar looks like with this gender (its default hair,
-    /// outfit, earrings / no beard).
-    /// Tile look: current skin, face, outfit and jacket with that gender's
-    /// default hair (and earrings / no beard), so the two tiles differ clearly.
+    /// Tile look: that gender's own last look (its defaults if never set).
+    /// The female and male looks are kept separately, so the tiles never mix.
     func look(for body: AvatarConfig.Body) -> AvatarConfig {
-        // New users see each gender's full default look (hair, colors, outfit).
-        if isNew { return AvatarConfig(body: body).resolved }
-        var look = draft.applying(AvatarCatalog.option(.body, id: body.rawValue, body: body))
-        look.hair = AvatarCatalog.defaultID(for: .hair, body: body)
-        look.headwear = "none"
-        if body == .female { look.facialHair = "none" } else { look.earrings = "none" }
-        if body == .female, look.selected(.earrings).id == "none" {
-            look.earrings = AvatarCatalog.defaultID(for: .earrings, body: .female)
-        }
-        return look
+        draft.look(for: body)
     }
 
-    /// Switching gender applies that gender's look (see AvatarConfig.applying).
-    /// Picking the gender you already have keeps your current hair.
+    /// Switches to that gender's own look (see AvatarConfig.switching). The
+    /// other gender's look is kept unchanged, so switching back restores it.
     func pickGender(_ body: AvatarConfig.Body) {
         pickedGender = body
-        if isNew { draft = look(for: body); return }
-        draft = draft.applying(AvatarCatalog.option(.body, id: body.rawValue, body: body))
+        draft = draft.switching(to: body)
     }
 
     func continueFromGender() {
@@ -188,8 +178,6 @@ final class AvatarCustomizationViewModel {
         pickedGender = draft.body
         step = .gender
     }
-
-    private var isNew: Bool { user?.avatar.isUnset ?? true }
 
     var hasChanges: Bool { draft != savedAvatar || (user?.avatar.isUnset ?? true) }
 

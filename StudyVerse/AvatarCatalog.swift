@@ -71,17 +71,34 @@ enum AvatarCatalog {
         AvatarOption(kind: .skinTone, id: "deep",      name: "Deep",      hex: "#614335"),
     ]
 
-    // Vecteezy hair styles (Avatar art: Vecteezy.com), shown first.
-    private static let vecteezyHair: [AvatarOption] = [
-        AvatarOption(kind: .hair, id: "vzLongWavy",  name: "Long wavy"),
-        AvatarOption(kind: .hair, id: "vzBob",       name: "Soft bob"),
-        AvatarOption(kind: .hair, id: "vzBun",       name: "Top bun"),
-        AvatarOption(kind: .hair, id: "vzCurly",     name: "Wavy short"),
-        AvatarOption(kind: .hair, id: "vzSideSwept", name: "Side-swept"),
-        AvatarOption(kind: .hair, id: "vzSpiky",     name: "Spiky"),
+    // Hair is separate per gender: female and male each see only their own
+    // styles. Vecteezy-style hair ("vz…", Avatar art: Vecteezy.com; the newer
+    // ones are StudyVerse additions in the same style) is shown first.
+    private static let femaleVecteezyHair: [AvatarOption] = [
+        AvatarOption(kind: .hair, id: "vzLongWavy",   name: "Long wavy"),
+        AvatarOption(kind: .hair, id: "vzBob",        name: "Soft bob"),
+        AvatarOption(kind: .hair, id: "vzBun",        name: "Top bun"),
+        AvatarOption(kind: .hair, id: "vzSideBraid",  name: "Side braid"),
+        AvatarOption(kind: .hair, id: "vzPonytail",   name: "High ponytail"),
+        AvatarOption(kind: .hair, id: "vzBobBand",    name: "Bob + headband"),
+        AvatarOption(kind: .hair, id: "vzHalfUp",     name: "Half-up",       price: 40),
+        AvatarOption(kind: .hair, id: "vzCurlyClips", name: "Curly + clips", price: 50),
+        AvatarOption(kind: .hair, id: "vzLowBun",     name: "Low bun",       price: 40),
+    ]
+    private static let maleVecteezyHair: [AvatarOption] = [
+        AvatarOption(kind: .hair, id: "vzCurly",      name: "Wavy short"),
+        AvatarOption(kind: .hair, id: "vzSideSwept",  name: "Side-swept"),
+        AvatarOption(kind: .hair, id: "vzSpiky",      name: "Spiky"),
+        AvatarOption(kind: .hair, id: "vzBuzz",       name: "Buzz cut"),
+        AvatarOption(kind: .hair, id: "vzSlick",      name: "Slicked back"),
+        AvatarOption(kind: .hair, id: "vzCurlyTop",   name: "Curly top"),
+        AvatarOption(kind: .hair, id: "vzFade",       name: "Fade",          price: 40),
+        AvatarOption(kind: .hair, id: "vzManBun",     name: "Man bun",       price: 50),
+        AvatarOption(kind: .hair, id: "vzWavyMedium", name: "Wavy medium",   price: 40),
     ]
 
-    // Hair styles (Avataaars "top" parts). Hijab and Turban are normal options.
+    // Hair styles (Avataaars "top" parts): long styles for female, short
+    // styles for male. Hijab (female) and Turban (male) are normal options.
     private static let longHair: [AvatarOption] = [
         AvatarOption(kind: .hair, id: "straight01",        name: "Long"),
         AvatarOption(kind: .hair, id: "longButNotTooLong", name: "Shoulder length"),
@@ -114,10 +131,8 @@ enum AvatarCatalog {
         AvatarOption(kind: .hair, id: "shavedSides",          name: "Shaved sides", price: 40),
         AvatarOption(kind: .hair, id: "bald",                 name: "Bald"),
     ]
-    private static let coveredHair: [AvatarOption] = [
-        AvatarOption(kind: .hair, id: "hijab",  name: "Hijab"),
-        AvatarOption(kind: .hair, id: "turban", name: "Turban"),
-    ]
+    private static let hijab = AvatarOption(kind: .hair, id: "hijab", name: "Hijab")
+    private static let turban = AvatarOption(kind: .hair, id: "turban", name: "Turban")
 
     static let hairColors: [AvatarOption] = [
         AvatarOption(kind: .hairColor, id: "chestnut",   name: "Chestnut",    hex: "#602714"),
@@ -288,22 +303,24 @@ enum AvatarCatalog {
         AvatarOption(kind: .earrings, id: "gems",   name: "Gems",   price: 80),
     ]
 
-    /// All options of a kind. Hair is ordered for the body (long styles
-    /// first for female, short first for male).
+    /// All options of a kind for this body. Gender-specific options are
+    /// separate: hair styles per gender, beards only for male, earrings only
+    /// for female (the other gender gets just "None"). Hats, glasses,
+    /// outfits, jackets and all colors are the same for both.
     static func options(for kind: Kind, body: AvatarConfig.Body = .female) -> [AvatarOption] {
         switch kind {
         case .body:          return bodies
         case .skinTone:      return skinTones
-        case .hair:          return body == .female ? vecteezyHair + longHair + coveredHair + shortHair
-                                                    : vecteezyHair + shortHair + coveredHair + longHair
+        case .hair:          return body == .female ? femaleVecteezyHair + longHair + [hijab]
+                                                    : maleVecteezyHair + shortHair + [turban]
+        case .facialHair:    return body == .male ? facialHair : Array(facialHair.prefix(1))
+        case .earrings:      return body == .female ? earrings : Array(earrings.prefix(1))
         case .hairColor:     return hairColors
         case .headwearColor: return headwearColors
         case .outfit:        return outfits
         case .outfitColor:   return outfitColors
         case .accessory:     return glasses
         case .headwear:      return hats
-        case .facialHair:    return facialHair
-        case .earrings:      return earrings
         case .eyes:          return eyes
         case .eyebrows:      return eyebrows
         case .mouth:         return mouths
@@ -391,23 +408,7 @@ extension AvatarConfig {
         var copy = self
         switch option.kind {
         case .body:
-            // Switching gender applies that gender's look: its default hair
-            // (also replaces hijab / turban), earrings only for female, beard
-            // only for male. Hats are taken off so the new hair shows. Skin,
-            // face, outfit, jacket, glasses and all colors are kept.
-            let newBody = Body(rawValue: option.id) ?? .female
-            guard newBody != body else { return copy }
-            copy.body = newBody
-            copy.hair = AvatarCatalog.defaultID(for: .hair, body: newBody)
-            copy.headwear = "none"
-            if newBody == .male {
-                copy.earrings = "none"
-            } else {
-                copy.facialHair = "none"
-                if selected(.earrings).id == "none" {
-                    copy.earrings = AvatarCatalog.defaultID(for: .earrings, body: .female)
-                }
-            }
+            return switching(to: Body(rawValue: option.id) ?? .female)
         case .hair:
             copy.hair = option.id
             if option.id == "hijab" || option.id == "turban" { copy.headwear = "none" }
@@ -443,9 +444,50 @@ extension AvatarConfig {
         }
     }
 
+    // MARK: Separate looks per gender
+
+    /// The active look on its own (without the stored looks).
+    private var ownLook: AvatarConfig {
+        var copy = self
+        copy.looks = [:]
+        return copy
+    }
+
+    /// That gender's own look: the active one, its stored last look, or its
+    /// defaults if it was never set. Never mixes in the other gender.
+    func look(for gender: Body) -> AvatarConfig {
+        if gender == body { return ownLook }
+        var look = looks[gender.rawValue] ?? AvatarConfig(body: gender)
+        look.body = gender
+        look.looks = [:]
+        return look
+    }
+
+    /// Switches to `gender` showing that gender's own last look. The current
+    /// look is kept as it is, so switching back brings it back unchanged.
+    func switching(to gender: Body) -> AvatarConfig {
+        guard gender != body else { return self }
+        var stored = looks
+        stored[body.rawValue] = ownLook
+        var next = look(for: gender)
+        next.looks = stored
+        return next
+    }
+
     /// Replaces "default" placeholders with real catalog ids (done on save,
-    /// so a saved avatar is never mistaken for "no avatar yet").
+    /// so a saved avatar is never mistaken for "no avatar yet"). Keeps both
+    /// looks: the stored ones are resolved too and the active look is stored
+    /// under its gender.
     var resolved: AvatarConfig {
+        var copy = ownLook.resolvedFields
+        for gender in [Body.female, .male] where gender != body && looks[gender.rawValue] != nil {
+            copy.looks[gender.rawValue] = look(for: gender).resolvedFields
+        }
+        copy.looks[body.rawValue] = copy.ownLook
+        return copy
+    }
+
+    private var resolvedFields: AvatarConfig {
         var copy = self
         for kind in AvatarOption.Kind.allCases where kind != .body && kind != .face {
             copy.set(kind, selected(kind).id)
