@@ -4,8 +4,8 @@
 //
 //  Owner: Dana Alkhalaf
 //
-//  The tutor's Courses tab: every course with its channels.
-//  The + button opens CreateChannelView.
+//  The tutor's Channels tab: every course with its channels.
+//  The + button opens CreateChannelView. (Profile is opened from Home.)
 //
 
 import SwiftUI
@@ -28,24 +28,13 @@ struct TutorCoursesView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ScreenHeader(title: "My Courses") {
-                    HStack(spacing: 8) {
-                        NavigationLink {
-                            ProfileView(showsBack: true, onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged)
-                                .navigationBarBackButtonHidden(true)
-                                .toolbar(.hidden, for: .navigationBar)
-                        } label: {
-                            headerIcon("person.crop.circle")
-                        }
-                        .accessibilityLabel("Profile")
-
-                        NavigationLink {
-                            CreateChannelView(viewModel: viewModel)
-                        } label: {
-                            headerIcon("plus")
-                        }
-                        .accessibilityLabel("Create channel")
+                ScreenHeader(title: "Channels") {
+                    NavigationLink {
+                        CreateChannelView(viewModel: viewModel)
+                    } label: {
+                        headerIcon("plus")
                     }
+                    .accessibilityLabel("Create channel")
                 }
 
                 content

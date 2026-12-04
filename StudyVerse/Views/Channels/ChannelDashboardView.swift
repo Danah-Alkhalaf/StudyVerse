@@ -4,7 +4,8 @@
 //
 //  Owner: Dana Alkhalaf
 //
-//  Tutor's view of one channel: join code, members, and uploaded materials.
+//  Tutor's view of one channel, laid out like the prototype: initials hero,
+//  then Overview | Materials | Members tabs.
 //
 
 import SwiftUI
@@ -13,6 +14,8 @@ struct ChannelDashboardView: View {
     @State private var viewModel: ChannelDetailViewModel
     @State private var browserItem: SafariItem?
     @State private var materialToDelete: MaterialModel?
+    @State private var tab = 0
+    @State private var materialSearch = ""
 
     init(channel: ChannelModel, tutor: UserModel) {
         _viewModel = State(initialValue: ChannelDetailViewModel(channel: channel, user: tutor))
@@ -20,21 +23,36 @@ struct ChannelDashboardView: View {
 
     private var channel: ChannelModel { viewModel.channel }
 
+    private var studentCount: Int {
+        viewModel.isLoadingMembers ? channel.memberCount : viewModel.members.count
+    }
+
+    private var filteredMaterials: [MaterialModel] {
+        let query = materialSearch.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return viewModel.materials }
+        return viewModel.materials.filter { $0.title.localizedCaseInsensitiveContains(query) }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            ChannelHeader(title: channel.name)
+            ChannelBackBar()
 
             ScrollView {
                 VStack(spacing: AppTheme.spacing) {
-                    info
-                    JoinCodeCard(code: channel.joinCode)
-                    membersLink
-                    materialsSection
+                    ChannelHero(channel: channel, studentCount: studentCount)
+                    ChannelTabBar(tabs: ["Overview", "Materials", "Members"], selection: $tab)
+
+                    switch tab {
+                    case 0:  overviewTab
+                    case 1:  materialsTab
+                    default: MembersListView(viewModel: viewModel, embedded: true)
+                    }
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
-                .padding(.vertical, AppTheme.spacing)
+                .padding(.vertical, 8)
                 .padding(.bottom, 80)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .studyverseBackground()
         .feedbackBanner($viewModel.banner)
@@ -59,63 +77,43 @@ struct ChannelDashboardView: View {
         }
     }
 
-    // MARK: Sections
+    // MARK: Overview
 
-    private var info: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(channel.courseCode.isEmpty ? channel.courseName : "\(channel.courseCode) · \(channel.courseName)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppTheme.accent)
+    private var overviewTab: some View {
+        VStack(spacing: AppTheme.spacing) {
+            HStack(spacing: 10) {
+                ChannelStatTile(value: "\(studentCount)", label: "Members")
+                ChannelStatTile(value: "\(viewModel.materials.count)", label: "Materials")
+            }
+
             if !channel.description.isEmpty {
                 Text(channel.description)
-                    .font(.body)
+                    .font(.subheadline)
                     .foregroundStyle(AppTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            JoinCodeCard(code: channel.joinCode)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var membersLink: some View {
-        NavigationLink {
-            MembersListView(viewModel: viewModel)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "person.2.fill")
-                    .font(.title3)
-                    .foregroundStyle(AppTheme.primary)
-                    .frame(width: 44, height: 44)
-                    .background(AppTheme.cardInner, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Members").font(.headline).foregroundStyle(AppTheme.textPrimary)
-                    Text("\(viewModel.isLoadingMembers ? channel.memberCount : viewModel.members.count) student(s)")
-                        .font(.subheadline).foregroundStyle(AppTheme.textSecondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(AppTheme.textSecondary)
-            }
-            .padding(14)
-            .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
-            .accessibilityElement(children: .combine)
-        }
-        .buttonStyle(.plain)
-    }
+    // MARK: Materials
 
-    private var materialsSection: some View {
+    private var materialsTab: some View {
         VStack(spacing: 10) {
-            HStack {
-                SectionTitle(text: "Materials")
+            HStack(spacing: 10) {
+                ChannelSearchField(placeholder: "Search materials", text: $materialSearch)
+
                 NavigationLink {
                     MaterialUploadView(viewModel: viewModel)
                 } label: {
-                    Label("Upload", systemImage: "arrow.up.doc.fill")
-                        .font(.subheadline.weight(.semibold))
+                    Image(systemName: "plus")
+                        .font(.headline)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: AppTheme.minTapSize)
-                        .background(AppTheme.primary, in: Capsule())
+                        .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
+                        .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+                .accessibilityLabel("Upload material")
             }
 
             if viewModel.isLoadingMaterials {
@@ -123,8 +121,13 @@ struct ChannelDashboardView: View {
             } else if viewModel.materials.isEmpty {
                 EmptyStateCard(systemImage: "tray", title: "No materials yet",
                                message: "Upload a PDF, slides or notes for your students.")
+            } else if filteredMaterials.isEmpty {
+                Text("No materials match your search.")
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .padding(.top, 8)
             } else {
-                ForEach(viewModel.materials) { material in
+                ForEach(filteredMaterials) { material in
                     MaterialRow(material: material,
                                 onOpen: { open(material) },
                                 onDelete: { materialToDelete = material })

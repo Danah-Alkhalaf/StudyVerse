@@ -4,8 +4,9 @@
 //
 //  Owner: Dana Alkhalaf
 //
-//  Student enters a 6-character join code, sees which channel it is,
-//  then confirms to join.
+//  "New channel" screen from the prototype: the student types the join code
+//  and taps Join. The code is looked up and joined in one step.
+//  Error -> red field + message. Success -> green "Joined successfully".
 //
 
 import SwiftUI
@@ -13,31 +14,69 @@ import SwiftUI
 struct JoinChannelView: View {
     @Bindable var viewModel: StudentChannelViewModel
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var isFocused: Bool
+    @State private var showsSuccess = false
+
+    private var hasError: Bool { viewModel.codeError != nil }
+
+    private var borderColor: Color {
+        if hasError { return AppTheme.error }
+        if showsSuccess { return AppTheme.success }
+        return AppTheme.inputBorder
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            ChannelHeader(title: "Join Channel")
+            ChannelHeader(title: "New channel")
 
             ScrollView {
-                VStack(alignment: .leading, spacing: AppTheme.spacing) {
-                    Text("Ask your tutor for the 6-character code of their channel.")
-                        .font(.body)
-                        .foregroundStyle(AppTheme.textSecondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        TextField("Enter join code", text: $viewModel.code)
+                            .font(.body)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .focused($isFocused)
+                            .submitLabel(.join)
+                            .onSubmit { join() }
+                            .padding(.horizontal, 14)
+                            .frame(height: AppTheme.inputHeight)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous)
+                                    .strokeBorder(borderColor, lineWidth: 1.2)
+                            }
+                            .accessibilityLabel("Join code")
 
-                    InputField(label: "Join code", placeholder: "e.g. K7M2QX",
-                               text: $viewModel.code, error: viewModel.codeError,
-                               capitalization: .characters)
-
-                    if let preview = viewModel.preview {
-                        previewCard(preview)
-                        PrimaryButton(title: "Join Channel", isLoading: viewModel.isWorking) {
-                            Task { await viewModel.confirmJoin() }
+                        Button(action: join) {
+                            Group {
+                                if viewModel.isWorking {
+                                    ProgressView().tint(.white)
+                                } else {
+                                    Text("Join").font(.subheadline.weight(.bold))
+                                }
+                            }
+                            .foregroundStyle(.white)
+                            .frame(width: 72, height: AppTheme.inputHeight)
+                            .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
                         }
+                        .disabled(viewModel.code.count < ChannelService.codeLength || viewModel.isWorking || showsSuccess)
+                        .opacity(viewModel.code.count < ChannelService.codeLength ? 0.55 : 1)
+                    }
+
+                    if let message = viewModel.codeError {
+                        Label(message, systemImage: "exclamationmark.circle")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.error)
+                    } else if showsSuccess {
+                        Label("Joined successfully", systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.success)
                     } else {
-                        PrimaryButton(title: "Find Channel", isLoading: viewModel.isWorking) {
-                            Task { await viewModel.lookUp() }
-                        }
-                        .disabled(viewModel.code.count < ChannelService.codeLength)
+                        Text("Ask your tutor for the 6-character code of their channel.")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
@@ -56,28 +95,21 @@ struct JoinChannelView: View {
             viewModel.codeChanged()
         }
         .onChange(of: viewModel.didJoin) { _, joined in
-            if joined { dismiss() }
+            guard joined else { return }
+            showsSuccess = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                dismiss()
+            }
         }
     }
 
-    private func previewCard(_ record: JoinCodeRecord) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Channel found")
-                .font(.footnote.bold())
-                .foregroundStyle(AppTheme.success)
-            Text(record.channelName)
-                .font(.title3.bold())
-                .foregroundStyle(AppTheme.textPrimary)
-            Text(record.courseName)
-                .font(.subheadline)
-                .foregroundStyle(AppTheme.textSecondary)
-            Text("Tutor: \(record.tutorName)")
-                .font(.subheadline)
-                .foregroundStyle(AppTheme.textSecondary)
+    private func join() {
+        guard viewModel.code.count == ChannelService.codeLength, !viewModel.isWorking else { return }
+        isFocused = false
+        Task {
+            await viewModel.lookUp()
+            if viewModel.preview != nil { await viewModel.confirmJoin() }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }

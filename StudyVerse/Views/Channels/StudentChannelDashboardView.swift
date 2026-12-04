@@ -4,7 +4,8 @@
 //
 //  Owner: Dana Alkhalaf
 //
-//  What a student sees inside a channel they joined: the tutor's materials.
+//  What a student sees inside a channel they joined. Same layout as the
+//  tutor's dashboard (initials hero + tabs), but read-only: Overview | Materials.
 //
 
 import SwiftUI
@@ -13,6 +14,8 @@ struct StudentChannelDashboardView: View {
     @State private var viewModel: ChannelDetailViewModel
     @State private var browserItem: SafariItem?
     @State private var confirmsLeave = false
+    @State private var tab = 0
+    @State private var materialSearch = ""
     @Environment(\.dismiss) private var dismiss
 
     init(channel: ChannelModel, student: UserModel) {
@@ -21,21 +24,28 @@ struct StudentChannelDashboardView: View {
 
     private var channel: ChannelModel { viewModel.channel }
 
+    private var filteredMaterials: [MaterialModel] {
+        let query = materialSearch.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return viewModel.materials }
+        return viewModel.materials.filter { $0.title.localizedCaseInsensitiveContains(query) }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            ChannelHeader(title: channel.name)
+            ChannelBackBar()
 
             ScrollView {
                 VStack(spacing: AppTheme.spacing) {
-                    info
-                    materialsSection
-                    SecondaryButton(title: "Leave Channel", isOutline: true) { confirmsLeave = true }
-                        .padding(.top, 8)
+                    ChannelHero(channel: channel, studentCount: channel.memberCount)
+                    ChannelTabBar(tabs: ["Overview", "Materials"], selection: $tab)
+
+                    if tab == 0 { overviewTab } else { materialsTab }
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
-                .padding(.vertical, AppTheme.spacing)
+                .padding(.vertical, 8)
                 .padding(.bottom, 80)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .studyverseBackground()
         .feedbackBanner($viewModel.banner)
@@ -56,34 +66,56 @@ struct StudentChannelDashboardView: View {
         }
     }
 
-    private var info: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(channel.courseCode.isEmpty ? channel.courseName : "\(channel.courseCode) · \(channel.courseName)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppTheme.accent)
-            Text("Tutor: \(channel.tutorName)")
-                .font(.subheadline)
-                .foregroundStyle(AppTheme.textSecondary)
-            if !channel.description.isEmpty {
-                Text(channel.description)
-                    .font(.body)
-                    .foregroundStyle(AppTheme.textSecondary)
+    // MARK: Overview
+
+    private var overviewTab: some View {
+        VStack(spacing: AppTheme.spacing) {
+            HStack(spacing: 10) {
+                ChannelStatTile(value: "\(channel.memberCount)", label: "Members")
+                ChannelStatTile(value: "\(viewModel.materials.count)", label: "Materials")
             }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Tutor")
+                    .font(.footnote.bold())
+                    .foregroundStyle(AppTheme.textSecondary)
+                Text(channel.tutorName)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                if !channel.description.isEmpty {
+                    Text(channel.description)
+                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .padding(.top, 2)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+            SecondaryButton(title: "Leave Channel", isOutline: true) { confirmsLeave = true }
+                .padding(.top, 8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var materialsSection: some View {
+    // MARK: Materials
+
+    private var materialsTab: some View {
         VStack(spacing: 10) {
-            SectionTitle(text: "Tutor's materials")
+            ChannelSearchField(placeholder: "Search materials", text: $materialSearch)
 
             if viewModel.isLoadingMaterials {
                 ProgressView().tint(AppTheme.primary).padding()
             } else if viewModel.materials.isEmpty {
                 EmptyStateCard(systemImage: "tray", title: "Nothing here yet",
                                message: "Your tutor hasn't shared any material in this channel.")
+            } else if filteredMaterials.isEmpty {
+                Text("No materials match your search.")
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .padding(.top, 8)
             } else {
-                ForEach(viewModel.materials) { material in
+                ForEach(filteredMaterials) { material in
                     MaterialRow(material: material) {
                         if let url = URL(string: material.fileURL) { browserItem = SafariItem(url: url) }
                     }
