@@ -171,13 +171,25 @@ struct UploadMaterialView: View {
             ChipFlowLayout(spacing: 8) {
                 ForEach(ContentKind.allCases) { kind in
                     let isOn = viewModel.selectedKinds.contains(kind)
+                    // Not chosen: white with a border. Chosen: shaded, thicker border and a tick.
                     Button { viewModel.toggle(kind) } label: {
-                        Text(kind.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(isOn ? Color.white : AppTheme.textPrimary)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 40)
-                            .background(isOn ? AppTheme.primary : AppTheme.card, in: Capsule())
+                        HStack(spacing: 6) {
+                            if isOn {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.bold())
+                            }
+                            Text(kind.title)
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 40)
+                        .background(isOn ? AppTheme.card : Color.white, in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(isOn ? AppTheme.primary : AppTheme.primary.opacity(0.25),
+                                                   lineWidth: isOn ? 1.5 : 1)
+                        }
+                        .animation(.easeInOut(duration: 0.15), value: isOn)
                     }
                     .buttonStyle(.plain)
                     .disabled(viewModel.isGenerating)
