@@ -4,8 +4,8 @@
 //
 //  Owner: Dana Alkhalaf
 //
-//  A file a tutor shares in a channel. The file itself lives on Cloudinary;
-//  Firestore only keeps the link and some details.
+//  Extracted PDF material. The original PDF is never uploaded or retained;
+//  only its extracted text and metadata are stored in Firestore.
 //
 //  Firestore path: channels/{channelId}/materials/{materialId}
 //
@@ -50,10 +50,11 @@ struct MaterialModel: Identifiable, Codable, Equatable {
     @DocumentID var id: String?
     var title: String
     var fileName: String
-    var fileURL: String                 // Cloudinary secure_url
+    var fileURL: String                 // Legacy field; new materials leave this empty.
+    var extractedText: String?           // Extracted PDF text for future AI generation.
     var kind: MaterialKind
     var sizeBytes: Int
-    var cloudinaryPublicId: String
+    var cloudinaryPublicId: String      // Legacy fields; empty for newly extracted PDFs.
     var cloudinaryResourceType: String
     var uploadedBy: String              // tutor uid
     var uploadedByName: String
@@ -64,7 +65,7 @@ struct MaterialModel: Identifiable, Codable, Equatable {
     }
 
     static let preview = MaterialModel(id: "m1", title: "Week 3 – Linked Lists", fileName: "week3.pdf",
-                                       fileURL: "https://example.com/week3.pdf", kind: .pdf,
+                                       fileURL: "https://example.com/week3.pdf", extractedText: nil, kind: .pdf,
                                        sizeBytes: 1_200_000, cloudinaryPublicId: "x",
                                        cloudinaryResourceType: "image", uploadedBy: "tutor-1",
                                        uploadedByName: "Dana Alkhalaf")

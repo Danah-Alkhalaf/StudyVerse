@@ -10,7 +10,6 @@
 
 import Foundation
 import Observation
-import UniformTypeIdentifiers
 import FirebaseFirestore
 
 @MainActor
@@ -92,37 +91,35 @@ final class ChannelDetailViewModel {
         isUploading = true
         defer { isUploading = false }
 
-        let accessing = fileURL.startAccessingSecurityScopedResource()
-        defer { if accessing { fileURL.stopAccessingSecurityScopedResource() } }
+        var temporaryPDF: PickedPDF?
+        defer { PDFTextExtractor.removeCopy(temporaryPDF) }
 
         do {
-            if let size = try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-               size > CloudinaryService.maxFileBytes {
+            // Validate the actual file, not just its extension, then read it locally.
+            let picked = try await PDFTextExtractor.inspect(fileURL)
+            temporaryPDF = picked
+            guard !picked.isTooLarge, let localURL = picked.localURL else {
                 throw ChannelError.fileTooLarge
             }
-            let data = try Data(contentsOf: fileURL)
-            let fileName = fileURL.lastPathComponent
-            let mime = UTType(filenameExtension: fileURL.pathExtension)?.preferredMIMEType
-                ?? "application/octet-stream"
 
-            let result = try await CloudinaryService.shared.upload(data: data, fileName: fileName, mimeType: mime)
-
+            let extractedText = try await PDFTextExtractor.extractText(from: localURL)
             let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
             let material = MaterialModel(
-                title: cleanTitle.isEmpty ? fileName : cleanTitle,
-                fileName: fileName,
-                fileURL: result.url,
-                kind: MaterialKind(fileName: fileName),
-                sizeBytes: result.bytes,
-                cloudinaryPublicId: result.publicId,
-                cloudinaryResourceType: result.resourceType,
+                title: cleanTitle.isEmpty ? picked.title : cleanTitle,
+                fileName: picked.fileName,
+                fileURL: "",
+                extractedText: extractedText,
+                kind: .pdf,
+                sizeBytes: picked.sizeBytes,
+                cloudinaryPublicId: "",
+                cloudinaryResourceType: "",
                 uploadedBy: user.id ?? "",
                 uploadedByName: user.fullName)
             try await ChannelService.shared.addMaterial(material, to: channelId)
-            banner = .success("Material uploaded", material.title)
+            banner = .success("PDF text extracted", "The PDF was not uploaded or saved.")
             return true
         } catch {
-            banner = .error("Upload failed", error.localizedDescription)
+            banner = .error("Couldn't process PDF", error.localizedDescription)
             return false
         }
     }

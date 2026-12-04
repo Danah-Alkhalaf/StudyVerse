@@ -371,3 +371,36 @@ struct SafariItem: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
 }
+
+
+/// Displays text extracted from a PDF. No original document URL is required.
+struct ExtractedPDFMaterialView: View {
+    let material: MaterialModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(material.title)
+                        .font(.title2.bold())
+                        .foregroundStyle(AppTheme.textPrimary)
+                    Text(material.extractedText ?? "This is an older material record. Its extracted text is not available.")
+                        .font(.body)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(AppTheme.screenPadding)
+            }
+            .background(AppTheme.backgroundBase)
+            .navigationTitle("Extracted PDF Text")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
