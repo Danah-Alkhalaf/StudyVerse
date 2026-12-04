@@ -70,11 +70,20 @@ final class AdminNavigator {
 // MARK: - Admin app root
 
 // The start of the admin side of StudyVerse.
-// Show this after an admin logs in: AdminTabView()
+// RootView shows this after a user with role "admin" logs in:
+// AdminTabView(adminName: user.fullName, onLoggedOut: { ... })
 struct AdminTabView: View {
-    @State private var store = AdminStore()
+    @State private var store: AdminStore
     @State private var navigator = AdminNavigator()
     @State private var overlays = AdminOverlayCenter()
+
+    /// Called after the admin signed out (More > Sign out).
+    private let onLoggedOut: () -> Void
+
+    init(adminName: String = "Admin", onLoggedOut: @escaping () -> Void = {}) {
+        _store = State(initialValue: AdminStore(adminName: adminName))
+        self.onLoggedOut = onLoggedOut
+    }
 
     var body: some View {
         ZStack {
@@ -92,11 +101,7 @@ struct AdminTabView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             AdminNavbar(
                 selection: navigator.selectedTab,
-                reportsBadge: AdminSampleTotals.adjusted(
-                    AdminSampleTotals.reportsBadge,
-                    initialRecords: AdminSampleTotals.initialNewReports,
-                    currentRecords: store.newReportCount
-                )
+                reportsBadge: store.newReportCount
             ) { tab in
                 navigator.select(tab)
             }
@@ -111,6 +116,27 @@ struct AdminTabView: View {
         .environment(store)
         .environment(navigator)
         .environment(overlays)
+        // live Firestore data: listen while the admin side is on screen
+        .onAppear { store.startListening() }
+        .onDisappear { store.stopListening() }
+        // loading / saving problems from the store show as a toast
+        .onChange(of: store.errorMessage) { _, message in
+            guard let message else { return }
+            overlays.toast(message)
+            store.errorMessage = nil
+        }
+    }
+
+    // stops the live listeners first (they would fail once signed out), then signs out
+    private func signOut() {
+        store.stopListening()
+        do {
+            try AuthenticationService.shared.logOut()
+            onLoggedOut()
+        } catch {
+            store.startListening()
+            overlays.toast((error as? LocalizedError)?.errorDescription ?? "Couldn't sign out. Please try again.")
+        }
     }
 
     @ViewBuilder
@@ -120,7 +146,7 @@ struct AdminTabView: View {
         case .users: UserManagementView()
         case .support: SupportTicketsView()
         case .reports: AdminComingSoonView(title: "Reported Content")
-        case .more: AdminMoreView()
+        case .more: AdminMoreView(onSignOut: signOut)
         }
     }
 }
@@ -189,6 +215,10 @@ struct AdminNavbar: View {
 
 struct AdminMoreView: View {
     @Environment(AdminStore.self) private var store
+    @Environment(AdminOverlayCenter.self) private var overlays
+
+    /// Signs the admin out (AdminTabView does the work).
+    var onSignOut: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -211,6 +241,20 @@ struct AdminMoreView: View {
                     AdminNavRow(title: "Filter users by role", route: .filterUsers)
                     AdminDivider()
                     AdminNavRow(title: "Settings", route: .settings)
+                }
+
+                AdminSection("Account") {
+                    Button("Sign out") {
+                        overlays.confirm(
+                            title: "Sign out?",
+                            message: "You will need to log in again to use the admin tools.",
+                            actionTitle: "Sign out"
+                        ) {
+                            onSignOut()
+                        }
+                    }
+                    .buttonStyle(.admin)
+                    .padding(.vertical, 6)
                 }
             }
             .adminContentWidth()

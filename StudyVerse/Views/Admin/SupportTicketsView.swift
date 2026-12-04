@@ -22,18 +22,14 @@ struct SupportTicketsView: View {
 
     var body: some View {
         let tickets = viewModel.tickets(from: store.tickets)
-        let totalTickets = AdminSampleTotals.adjusted(
-            AdminSampleTotals.tickets,
-            initialRecords: AdminSampleTotals.initialTickets,
-            currentRecords: store.tickets.count
-        )
+        let totalTickets = store.tickets.count
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 AdminScreenHeader(title: "Support")
                     .padding(.bottom, 1)
 
-                AdminContextTag("Sample data · \(totalTickets.formatted()) tickets")
+                AdminContextTag("\(totalTickets.formatted()) tickets")
                     .padding(.bottom, 12)
 
                 AdminSegmented(SupportTicketsViewModel.Tab.allCases, selection: $viewModel.tab) { $0.rawValue }
