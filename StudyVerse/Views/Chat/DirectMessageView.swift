@@ -82,7 +82,8 @@ struct DirectMessageView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            AvatarView(name: viewModel.title, isGroup: viewModel.chat.isGroup, size: AvatarSize.small)
+            AvatarView(name: viewModel.title, isGroup: viewModel.chat.isGroup, size: AvatarSize.small,
+                       photo: viewModel.chat.groupPhoto)
             VStack(alignment: .leading, spacing: 0) {
                 Text(viewModel.title)
                     .font(.svRowTitle)

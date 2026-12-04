@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PhotosUI
 
 /// Data for the 2-step Create Group flow: pick members, then name the group. (Task: 28 Nov)
 @MainActor
@@ -20,6 +21,9 @@ final class CreateGroupViewModel {
     // Step 2 — details
     var groupName = ""
     var tutorsOnly = false
+    var photo: String?                  // small base64 JPEG (GroupPhoto)
+    var isLoadingPhoto = false
+    var photoError: String?
     var nameError: String?
     var isCreating = false
     var errorMessage: String?
@@ -84,6 +88,17 @@ final class CreateGroupViewModel {
 
     // MARK: - Creating
 
+    func setPhoto(from item: PhotosPickerItem) async {
+        isLoadingPhoto = true
+        defer { isLoadingPhoto = false }
+        do {
+            photo = try await GroupPhoto.make(from: item)
+            photoError = nil
+        } catch {
+            photoError = (error as? GroupPhoto.Failure ?? .unreadable).errorDescription
+        }
+    }
+
     func create() async -> ChatModel? {
         let name = groupName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
@@ -98,7 +113,8 @@ final class CreateGroupViewModel {
                 name: name,
                 createdBy: currentUserId,
                 members: selectedIds,
-                tutorsOnly: currentUserIsTutor && tutorsOnly
+                tutorsOnly: currentUserIsTutor && tutorsOnly,
+                photo: photo
             )
         } catch {
             print("❌ Couldn't create group:", error.localizedDescription)

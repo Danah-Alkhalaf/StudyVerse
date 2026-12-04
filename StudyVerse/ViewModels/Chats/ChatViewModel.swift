@@ -145,6 +145,13 @@ final class ChatViewModel {
         }
     }
 
+    /// Admins: sets or removes the group photo.
+    func updateGroupPhoto(_ photo: String?) async throws {
+        guard let chatId = chat.id else { return }
+        try await ChatService.shared.updateGroupPhoto(chatId: chatId, photo: photo)
+        chat.groupPhoto = photo
+    }
+
     /// Opens (or creates) your 1-to-1 chat with a group member.
     func openDirectChat(with userId: String) async -> ChatModel? {
         do {

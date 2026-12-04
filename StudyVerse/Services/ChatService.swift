@@ -165,13 +165,14 @@ final class ChatService {
     func createGroup(name: String,
                      createdBy creator: String,
                      members: [String],
-                     tutorsOnly: Bool) async throws -> ChatModel {
+                     tutorsOnly: Bool,
+                     photo: String? = nil) async throws -> ChatModel {
         let participants = [creator] + members.filter { $0 != creator }
         var unreadCounts: [String: Int] = [:]
         for id in participants { unreadCounts[id] = 0 }
 
         let newGroup = chatsCollection.document()
-        try await newGroup.setData([
+        var data: [String: Any] = [
             "participants": participants,
             "isGroup": true,
             "groupName": name,
@@ -181,8 +182,16 @@ final class ChatService {
             "lastMessage": "",
             "lastMessageTime": FieldValue.serverTimestamp(),
             "unreadCounts": unreadCounts
-        ])
+        ]
+        if let photo { data["groupPhoto"] = photo }
+        try await newGroup.setData(data)
         return try await newGroup.getDocument(as: ChatModel.self)
+    }
+
+    /// Sets the group photo, or removes it when `photo` is nil.
+    func updateGroupPhoto(chatId: String, photo: String?) async throws {
+        let value: Any = photo.map { $0 as Any } ?? FieldValue.delete()
+        try await chatsCollection.document(chatId).updateData(["groupPhoto": value])
     }
 
     /// Adds people to an existing group (each starts with 0 unread).

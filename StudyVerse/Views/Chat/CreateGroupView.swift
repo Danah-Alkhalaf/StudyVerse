@@ -174,17 +174,14 @@ struct GroupDetailsStep: View {
             VStack(alignment: .leading, spacing: 18) {
                 StepProgress(step: 2, total: 2)
 
-                // Group photo — needs file storage, so it's a placeholder for now
-                VStack(spacing: 6) {
-                    Image(systemName: "camera")
-                        .font(.title2)
-                        .frame(width: 80, height: 80)
-                        .background(Color.svTeal, in: Circle())
-                    Text("Group photo (coming soon)")
-                        .font(.caption)
-                        .foregroundStyle(Color.svSecondary)
-                }
-                .frame(maxWidth: .infinity)
+                // Group photo (optional), saved small inside the group document
+                GroupPhotoPicker(photo: viewModel.photo,
+                                 size: 80,
+                                 isLoading: viewModel.isLoadingPhoto,
+                                 error: viewModel.photoError,
+                                 onPick: { item in Task { await viewModel.setPhoto(from: item) } },
+                                 onRemove: { viewModel.photo = nil })
+                    .frame(maxWidth: .infinity)
 
                 nameField
 
