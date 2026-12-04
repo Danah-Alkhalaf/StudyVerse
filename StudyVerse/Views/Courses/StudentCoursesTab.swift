@@ -5,7 +5,7 @@
 //  Owner: Malak
 //
 //  The student's Courses tab:
-//   - header with Profile (left) and + Add course (right)
+//   - header with + Add course (right); Profile is opened from Home
 //   - Courses | Group Quiz switch
 //   - Courses: one card per course with its progress
 //   - Group Quiz: Noor's GroupQuizView
@@ -114,20 +114,6 @@ struct StudentCoursesTab: View {
                 .accessibilityAddTraits(.isHeader)
 
             HStack {
-                // Profile is only reachable from here at the moment, so it stays.
-                NavigationLink {
-                    ProfileView(showsBack: true, onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged)
-                        .navigationBarBackButtonHidden(true)
-                        .toolbar(.hidden, for: .navigationBar)
-                } label: {
-                    Image(systemName: "person.crop.circle")
-                        .font(.headline)
-                        .foregroundStyle(AppTheme.primary)
-                        .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
-                        .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .accessibilityLabel("Profile")
-
                 Spacer()
 
                 if section == .courses {
