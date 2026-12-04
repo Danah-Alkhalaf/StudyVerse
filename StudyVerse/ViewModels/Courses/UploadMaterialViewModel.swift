@@ -1,0 +1,111 @@
+//
+//  UploadMaterialViewModel.swift
+//  StudyVerse
+//
+//  Owner: Malak
+//
+//  Upload Material: pick a PDF, choose what to create, generate.
+//  The PDF is read on the phone and then deleted; only its text and the
+//  generated material are saved.
+//
+
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class UploadMaterialViewModel {
+    let courseId: String
+    /// From the Lesson field on Add course. When empty, the file name is used.
+    let lessonTitle: String?
+
+    var picked: PickedPDF?
+    var fileError: String?
+    var isReadingFile = false
+
+    var selectedKinds: Set<ContentKind> = Set(ContentKind.allCases)
+    var isGenerating = false
+    var generationFailed = false
+
+    init(courseId: String, lessonTitle: String?) {
+        self.courseId = courseId
+        self.lessonTitle = lessonTitle
+    }
+
+    var canGenerate: Bool {
+        guard let picked else { return false }
+        return !picked.isTooLarge && fileError == nil && !selectedKinds.isEmpty && !isGenerating
+    }
+
+    // MARK: - File
+
+    func pick(_ result: Result<URL, Error>) async {
+        generationFailed = false
+        switch result {
+        case .failure(let error):
+            fileError = error.localizedDescription
+        case .success(let url):
+            isReadingFile = true
+            defer { isReadingFile = false }
+            do {
+                let file = try await PDFTextExtractor.inspect(url)
+                PDFTextExtractor.removeCopy(picked)
+                picked = file
+                fileError = file.isTooLarge ? "File is too large. Choose a PDF under 25 MB." : nil
+            } catch {
+                PDFTextExtractor.removeCopy(picked)
+                picked = nil
+                fileError = error.localizedDescription
+            }
+        }
+    }
+
+    func removeFile() {
+        PDFTextExtractor.removeCopy(picked)
+        picked = nil
+        fileError = nil
+        generationFailed = false
+    }
+
+    func toggle(_ kind: ContentKind) {
+        if selectedKinds.contains(kind) { selectedKinds.remove(kind) } else { selectedKinds.insert(kind) }
+    }
+
+    // MARK: - Generate
+
+    /// Reads the PDF, makes the material and saves the lesson. Returns the lesson id.
+    func generate(using store: CoursesStore) async -> String? {
+        guard canGenerate, let picked, let url = picked.localURL else { return nil }
+        isGenerating = true
+        generationFailed = false
+        defer { isGenerating = false }
+
+        do {
+            let text = try await PDFTextExtractor.extractText(from: url)
+            let title = (lessonTitle?.isEmpty == false) ? lessonTitle! : picked.title
+            let content = try await ContentGeneration.current.generate(from: text, title: title, kinds: selectedKinds)
+
+            let lesson = LessonModel(courseId: courseId,
+                                     title: title,
+                                     fileName: picked.fileName,
+                                     pageCount: picked.pageCount,
+                                     sizeBytes: picked.sizeBytes,
+                                     notes: content.notes,
+                                     summary: content.summary,
+                                     flashcards: content.flashcards,
+                                     quiz: content.quiz,
+                                     progress: LessonProgress(),
+                                     isSampleContent: content.isSample)
+            let id = try await store.addLesson(lesson, sourceText: text)
+            PDFTextExtractor.removeCopy(picked)         // the PDF is never kept
+            self.picked = nil
+            return id
+        } catch let error as PDFTextExtractor.Failure {
+            fileError = error.localizedDescription
+            return nil
+        } catch {
+            generationFailed = true
+            return nil
+        }
+    }
+}

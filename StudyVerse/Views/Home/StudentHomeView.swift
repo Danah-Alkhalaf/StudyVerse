@@ -13,18 +13,24 @@
 import SwiftUI
 
 enum HomeRoute: Hashable {
-    case leaderboard, progress, notifications
+    case leaderboard, progress, notifications, profile
 }
 
 struct StudentHomeView: View {
     @StateObject private var viewModel: StudentHomeViewModel
     @Environment(\.dynamicTypeSize) private var typeSize
     var onOpenPlan: () -> Void = {}
+    var onLoggedOut: () -> Void = {}
+    var onPasswordChanged: () -> Void = {}
 
     init(viewModel: StudentHomeViewModel? = nil,
-         onOpenPlan: @escaping () -> Void = {}) {
+         onOpenPlan: @escaping () -> Void = {},
+         onLoggedOut: @escaping () -> Void = {},
+         onPasswordChanged: @escaping () -> Void = {}) {
         _viewModel = StateObject(wrappedValue: viewModel ?? StudentHomeViewModel())
         self.onOpenPlan = onOpenPlan
+        self.onLoggedOut = onLoggedOut
+        self.onPasswordChanged = onPasswordChanged
     }
 
     var body: some View {
@@ -51,6 +57,10 @@ struct StudentHomeView: View {
                 case .leaderboard:    LeaderboardView()
                 case .progress:       ProgressTrackingView()
                 case .notifications:  NotificationsView()
+                case .profile:        // Maira's Profile; Progress is a row inside it
+                    ProfileView(showsBack: true, onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged)
+                        .navigationBarBackButtonHidden(true)
+                        .toolbar(.hidden, for: .navigationBar)
                 }
             }
         }
@@ -106,7 +116,7 @@ struct StudentHomeView: View {
     // MARK: Profile / XP
 
     private var profileCard: some View {
-        NavigationLink(value: HomeRoute.progress) {
+        NavigationLink(value: HomeRoute.profile) {
             HStack(spacing: 14) {
                 Image(systemName: "person")
                     .font(.title2)
@@ -136,7 +146,7 @@ struct StudentHomeView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(viewModel.username), level \(viewModel.progress.xp.level)")
         .accessibilityValue("\(viewModel.progress.xp.totalXP) of \(viewModel.progress.xp.xpForNextLevel) XP")
-        .accessibilityHint("Opens your progress")
+        .accessibilityHint("Opens your profile")
         .accessibilityAddTraits(.isButton)
     }
 
