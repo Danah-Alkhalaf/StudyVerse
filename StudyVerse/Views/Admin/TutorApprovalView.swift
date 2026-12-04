@@ -15,6 +15,7 @@ struct TutorApprovalView: View {
     @Environment(AdminStore.self) private var store
     @Environment(AdminOverlayCenter.self) private var overlays
     @State private var viewModel = TutorApprovalViewModel()
+    @State private var previewTarget: DocumentPreviewTarget?
 
     private var selected: TutorApplication? {
         guard let id = viewModel.expandedID else { return nil }
@@ -29,7 +30,7 @@ struct TutorApprovalView: View {
                 AdminScreenHeader(title: "Tutor Approval")
                     .padding(.bottom, 1)
 
-                AdminContextTag("Sample data · \(store.pendingTutorCount) pending")
+                AdminContextTag("\(store.pendingTutorCount) pending")
                     .padding(.bottom, 12)
 
                 AdminSegmented(
@@ -61,6 +62,9 @@ struct TutorApprovalView: View {
                 actionBar
             }
         }
+        .fullScreenCover(item: $previewTarget) { target in
+            DocumentPreviewView(target: target)
+        }
     }
 
     // MARK: - Card
@@ -77,7 +81,11 @@ struct TutorApprovalView: View {
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 AdminLabeledValue("Qualification", value: application.qualification)
-                AdminLabeledValue("Experience", value: "\(application.yearsExperience) years teaching")
+                if application.yearsExperience > 0 {
+                    AdminLabeledValue("Experience", value: "\(application.yearsExperience) years teaching")
+                }
+                VerificationDetailsSection(uid: application.id)
+                AdminLabeledValue("Email", value: application.email)
                 AdminLabeledValue("Applied", value: application.appliedAt.adminLongDate)
                 if let decidedAt = application.decidedAt {
                     AdminLabeledValue("Decision", value: decidedAt.adminLongDate)
@@ -91,7 +99,7 @@ struct TutorApprovalView: View {
 
                 VStack(spacing: 4) {
                     ForEach(application.documents) { document in
-                        documentRow(document)
+                        documentRow(document, uid: application.id)
                     }
                 }
                 .padding(.top, 8)
@@ -122,7 +130,7 @@ struct TutorApprovalView: View {
     }
 
     // document row from Figma: icon, file name, size and a View button
-    private func documentRow(_ document: ApplicationDocument) -> some View {
+    private func documentRow(_ document: ApplicationDocument, uid: String) -> some View {
         HStack(spacing: 8) {
             AdminIcon(AdminIcons.document)
                 .frame(width: 24, height: 24)
@@ -139,7 +147,7 @@ struct TutorApprovalView: View {
             }
             Spacer(minLength: 8)
             Button {
-                showDocument(document)
+                previewTarget = DocumentPreviewTarget(uid: uid, fileName: document.fileName)
             } label: {
                 Text("View")
                     .font(AdminFont.caption)
@@ -216,30 +224,6 @@ struct TutorApprovalView: View {
             ) { message in
                 store.requestMoreInfo(application.id, message: message)
                 overlays.toast("Information request sent")
-            }
-        }
-    }
-
-    private func showDocument(_ document: ApplicationDocument) {
-        overlays.sheet(title: "Document") {
-            AdminInfoSheet {
-                HStack(spacing: 10) {
-                    AdminIcon(AdminIcons.document)
-                        .frame(width: 24, height: 24)
-                        .background(AdminTheme.blue, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(document.fileName)
-                            .font(AdminFont.subheadlineBold)
-                            .foregroundStyle(AdminTheme.text)
-                        Text(document.sizeText)
-                            .font(AdminFont.footnote)
-                            .foregroundStyle(AdminTheme.secondaryText)
-                        Text("The file preview appears here once documents are loaded from storage.")
-                            .font(AdminFont.footnote)
-                            .foregroundStyle(AdminTheme.secondaryText)
-                            .padding(.top, 4)
-                    }
-                }
             }
         }
     }

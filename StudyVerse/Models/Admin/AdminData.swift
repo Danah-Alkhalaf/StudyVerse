@@ -1,8 +1,10 @@
 import Foundation
+import FirebaseFirestore
 import Observation
 
 // All the admin data in one place: the models, the sample data and the store.
-// For now everything uses clearly labelled sample data (no Firebase yet).
+// The live data comes from Firestore through AdminService (AdminStore below).
+// The sample data is only kept for SwiftUI previews (see AdminStore.preview).
 
 // MARK: - Users
 
@@ -29,7 +31,7 @@ struct ManagedUser: Identifiable, Hashable, Sendable {
         case inactive = "Inactive"
     }
 
-    let id: UUID
+    let id: String
     var name: String
     var email: String
     var role: Role
@@ -39,7 +41,7 @@ struct ManagedUser: Identifiable, Hashable, Sendable {
     var enrolledCourses: Int
 
     init(
-        id: UUID = UUID(),
+        id: String = UUID().uuidString,
         name: String,
         email: String,
         role: Role,
@@ -65,8 +67,27 @@ struct ApplicationDocument: Identifiable, Hashable, Sendable {
     let id = UUID()
     let fileName: String
     let sizeMB: Double
+    var mimeType: String = ""
 
-    var sizeText: String { "PDF · \(sizeMB.formatted(.number.precision(.fractionLength(1)))) MB" }
+    init(fileName: String, sizeMB: Double, mimeType: String = "") {
+        self.fileName = fileName
+        self.sizeMB = sizeMB
+        self.mimeType = mimeType
+    }
+
+    // "PDF", "JPG", "PNG"... from the file extension, else from the MIME type, else "File"
+    var kindText: String {
+        let ext = (fileName as NSString).pathExtension
+        if !ext.isEmpty { return ext.uppercased() }
+        let mime = mimeType.lowercased()
+        if mime.contains("pdf") { return "PDF" }
+        if let subtype = mime.split(separator: "/").last, mime.contains("/"), !subtype.isEmpty {
+            return subtype.uppercased()
+        }
+        return "File"
+    }
+
+    var sizeText: String { "\(kindText) · \(sizeMB.formatted(.number.precision(.fractionLength(1)))) MB" }
 }
 
 struct TutorApplication: Identifiable, Hashable, Sendable {
@@ -76,7 +97,7 @@ struct TutorApplication: Identifiable, Hashable, Sendable {
         case rejected = "Rejected"
     }
 
-    let id: UUID
+    let id: String
     var name: String
     var email: String
     var subjects: [String]
@@ -90,7 +111,7 @@ struct TutorApplication: Identifiable, Hashable, Sendable {
     var decidedAt: Date?
 
     init(
-        id: UUID = UUID(),
+        id: String = UUID().uuidString,
         name: String,
         email: String,
         subjects: [String],
@@ -129,7 +150,7 @@ struct SupportTicket: Identifiable, Hashable, Sendable {
         case resolved = "Resolved"
     }
 
-    let id: UUID
+    let id: String
     var number: Int
     var title: String
     var message: String
@@ -146,7 +167,7 @@ struct SupportTicket: Identifiable, Hashable, Sendable {
     var code: String { "#SP-\(number)" }
 
     init(
-        id: UUID = UUID(),
+        id: String = UUID().uuidString,
         number: Int,
         title: String,
         message: String,
@@ -179,7 +200,7 @@ struct ContentReport: Identifiable, Hashable, Sendable {
         case closed = "Closed"
     }
 
-    let id: UUID
+    let id: String
     var title: String
     var quote: String
     var reporterName: String
@@ -191,7 +212,7 @@ struct ContentReport: Identifiable, Hashable, Sendable {
     var reportedAt: Date
 
     init(
-        id: UUID = UUID(),
+        id: String = UUID().uuidString,
         title: String,
         quote: String,
         reporterName: String,
@@ -217,7 +238,7 @@ struct ContentReport: Identifiable, Hashable, Sendable {
 
 // MARK: - Sample data
 
-// test data for the demo (later this can be loaded from Firebase instead)
+// test data for SwiftUI previews only (the app itself loads real data from Firebase)
 enum AdminSampleData {
     static var users: [ManagedUser] {
         [
@@ -345,7 +366,7 @@ enum AdminSampleData {
 // MARK: - Sample totals shown in the designs
 
 // The big numbers from the Figma designs (like "1,248 users" and "38 tickets").
-// They are sample numbers and always show next to a "Sample data" label.
+// No longer shown in the app (the screens use the real counts); kept for previews.
 // Each total = Figma number - sample records at the start + sample records now,
 // so the numbers still change when the admin does something
 // (for example resolving a ticket changes "14 open" to "13 open").
@@ -372,33 +393,121 @@ enum AdminSampleTotals {
     static let initialNewReports = AdminSampleData.reports.filter { $0.status == .new }.count
 }
 
+
 // MARK: - Admin store
 
 // All admin screens read from this one store, so when the admin does something
 // on one screen (like approving a tutor) the dashboard numbers update straight away.
-// It uses sample data for now. To connect Firebase later, load the arrays in init
-// and save the changes inside each method.
+//
+// The data is live from Firestore (through AdminService): startListening() attaches
+// the listeners when the admin side appears and stopListening() removes them.
+// Writes go to Firestore and the listeners bring the change back, so the arrays
+// below are only ever filled by the listeners (Firestore also fires the listener
+// straight away for the admin's own writes, so the screens still feel instant).
+//
+// AdminStore.preview is a store filled with sample data for SwiftUI previews.
 @MainActor
 @Observable
 final class AdminStore {
     var adminName: String
-    var users: [ManagedUser]
-    var applications: [TutorApplication]
-    var tickets: [SupportTicket]
-    var reports: [ContentReport]
+    private(set) var users: [ManagedUser] = []
+    private(set) var applications: [TutorApplication] = []
+    private(set) var tickets: [SupportTicket] = []
+    private(set) var reports: [ContentReport] = []
 
-    init(
-        adminName: String = "Layla Ahmed",
-        users: [ManagedUser] = AdminSampleData.users,
-        applications: [TutorApplication] = AdminSampleData.applications,
-        tickets: [SupportTicket] = AdminSampleData.tickets,
-        reports: [ContentReport] = AdminSampleData.reports
-    ) {
+    /// The last problem (loading or saving). AdminTabView shows it as a toast and clears it.
+    var errorMessage: String?
+
+    // raw Firestore documents, kept so the lists above can be rebuilt when any one changes
+    @ObservationIgnored private var userDocs: [AdminUserDoc] = []
+    @ObservationIgnored private var verificationDocs: [AdminVerificationDoc] = []
+    @ObservationIgnored private var reportDocs: [AdminReportDoc] = []
+    @ObservationIgnored private var listeners: [ListenerRegistration] = []
+    @ObservationIgnored private var enrollmentCounts: [String: Int] = [:]   // uid -> channels joined / taught
+    @ObservationIgnored private let isPreview: Bool
+
+    init(adminName: String = "Admin") {
         self.adminName = adminName
+        self.isPreview = false
+    }
+
+    // sample data, for SwiftUI previews only (no Firebase is touched)
+    private init(previewName: String,
+                 users: [ManagedUser],
+                 applications: [TutorApplication],
+                 tickets: [SupportTicket],
+                 reports: [ContentReport]) {
+        self.adminName = previewName
+        self.isPreview = true
         self.users = users
         self.applications = applications
         self.tickets = tickets
         self.reports = reports
+    }
+
+    static var preview: AdminStore {
+        AdminStore(previewName: "Layla Ahmed",
+                   users: AdminSampleData.users,
+                   applications: AdminSampleData.applications,
+                   tickets: AdminSampleData.tickets,
+                   reports: AdminSampleData.reports)
+    }
+
+    // MARK: - Live data
+
+    /// Call when the admin screens appear.
+    func startListening() {
+        guard !isPreview, listeners.isEmpty else { return }
+        let service = AdminService.shared
+        let onError: (Error) -> Void = { [weak self] _ in
+            self?.errorMessage = "Couldn't load the latest admin data. Check your connection and admin access."
+        }
+
+        listeners.append(service.listenToUsers(onChange: { [weak self] docs in
+            self?.userDocs = docs
+            self?.rebuild()
+        }, onError: onError))
+
+        listeners.append(service.listenToVerifications(onChange: { [weak self] docs in
+            self?.verificationDocs = docs
+            self?.rebuild()
+        }, onError: onError))
+
+        listeners.append(service.listenToReports(onChange: { [weak self] docs in
+            self?.reportDocs = docs
+            self?.rebuild()
+        }, onError: onError))
+
+        listeners.append(service.listenToEnrollmentCounts(onChange: { [weak self] counts in
+            self?.enrollmentCounts = counts
+            self?.rebuild()
+        }, onError: { _ in }))      // counts just stay 0 if the admin can't read channels
+    }
+
+    /// Call when the admin screens disappear (and before signing out).
+    func stopListening() {
+        listeners.forEach { $0.remove() }
+        listeners.removeAll()
+    }
+
+    // turns the raw documents into the models the screens use
+    private func rebuild() {
+        users = AdminService.applyingEnrollment(AdminService.managedUsers(from: userDocs), counts: enrollmentCounts)
+        applications = AdminService.applications(users: userDocs, verifications: verificationDocs)
+        tickets = AdminService.tickets(from: reportDocs, users: userDocs)
+        reports = AdminService.contentReports(from: reportDocs, users: userDocs)
+    }
+
+    // runs a Firestore write; a failure becomes errorMessage
+    private func perform(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !isPreview else { return }
+        Task {
+            do {
+                try await work()
+            } catch {
+                errorMessage = (error as? LocalizedError)?.errorDescription ?? "Something went wrong. Please try again."
+            }
+        }
     }
 
     // MARK: - Dashboard counts
@@ -434,91 +543,89 @@ final class AdminStore {
         return users.first { $0.id == id }
     }
 
-    func addUser(name: String, email: String, role: ManagedUser.Role) {
-        users.append(
-            ManagedUser(name: name, email: email, role: role, registeredAt: .now, lastActiveAt: .now)
-        )
-    }
-
+    // saves the name, role and status (the email is not saved: it is the login email, owned by Firebase Auth)
+    // The status is only written when the admin changed it: an "Inactive" pending or rejected
+    // tutor would otherwise be rewritten to "suspended" just by saving their name.
     func updateUser(_ user: ManagedUser) {
-        guard let index = users.firstIndex(where: { $0.id == user.id }) else { return }
-        users[index] = user
+        let original = self.user(withID: user.id)
+        let newStatus: AccountStatus? = original?.status == user.status
+            ? nil
+            : Self.accountStatus(for: user.status, role: user.role)
+        perform {
+            try await AdminService.shared.updateProfile(uid: user.id,
+                                                        fullName: user.name,
+                                                        role: user.role.userRole,
+                                                        status: newStatus)
+        }
     }
 
     func setStatus(_ status: ManagedUser.Status, forUser id: ManagedUser.ID) {
-        guard let index = users.firstIndex(where: { $0.id == id }) else { return }
-        users[index].status = status
+        guard let user = user(withID: id) else { return }
+        let newStatus = Self.accountStatus(for: status, role: user.role)
+        perform {
+            try await AdminService.shared.setAccountStatus(newStatus, forUser: id)
+        }
     }
 
     func setRole(_ role: ManagedUser.Role, forUser id: ManagedUser.ID) {
-        guard let index = users.firstIndex(where: { $0.id == id }) else { return }
-        users[index].role = role
+        perform {
+            try await AdminService.shared.setRole(role.userRole, forUser: id)
+        }
+    }
+
+    // sends the normal Firebase password reset email to the user
+    func sendPasswordReset(to user: ManagedUser) {
+        let email = user.email
+        perform {
+            try await AuthenticationService.shared.sendPasswordReset(to: email)
+        }
+    }
+
+    // Active -> active (tutors: approved). Inactive -> suspended, which the login check blocks.
+    private static func accountStatus(for status: ManagedUser.Status, role: ManagedUser.Role) -> AccountStatus {
+        switch status {
+        case .active:   return role == .tutor ? .approved : .active
+        case .inactive: return .suspended
+        }
     }
 
     // MARK: - Tutor approval workflow
 
-    // approves the application and gives the person an active tutor account
+    // approves the application and gives the person an approved tutor account
     func approveApplication(_ id: TutorApplication.ID) {
-        guard let index = applications.firstIndex(where: { $0.id == id }) else { return }
-        applications[index].status = .approved
-        applications[index].decidedAt = .now
-        applications[index].infoRequested = false
-
-        let application = applications[index]
-        if let userIndex = users.firstIndex(where: { $0.email.lowercased() == application.email.lowercased() }) {
-            users[userIndex].role = .tutor
-            users[userIndex].status = .active
-        } else {
-            users.append(
-                ManagedUser(name: application.name, email: application.email, role: .tutor,
-                            registeredAt: .now, lastActiveAt: .now)
-            )
-        }
+        perform { try await AdminService.shared.approveTutor(uid: id) }
     }
 
     func rejectApplication(_ id: TutorApplication.ID, reason: String?) {
-        guard let index = applications.firstIndex(where: { $0.id == id }) else { return }
-        applications[index].status = .rejected
-        applications[index].decidedAt = .now
-        applications[index].adminNote = reason
+        perform { try await AdminService.shared.rejectTutor(uid: id, reason: reason) }
     }
 
     func requestMoreInfo(_ id: TutorApplication.ID, message: String) {
-        guard let index = applications.firstIndex(where: { $0.id == id }) else { return }
-        applications[index].infoRequested = true
-        applications[index].adminNote = message
+        perform { try await AdminService.shared.requestMoreInfo(uid: id, message: message) }
     }
 
     // puts an approved or rejected application back to pending (undo)
     func reopenApplication(_ id: TutorApplication.ID) {
-        guard let index = applications.firstIndex(where: { $0.id == id }) else { return }
-        applications[index].status = .pending
-        applications[index].decidedAt = nil
+        perform { try await AdminService.shared.reopenTutor(uid: id) }
     }
 
     // MARK: - Ticket status management
 
     func setTicketStatus(_ status: SupportTicket.Status, ticket id: SupportTicket.ID) {
-        guard let index = tickets.firstIndex(where: { $0.id == id }) else { return }
-        tickets[index].status = status
+        perform { try await AdminService.shared.setTicketStatus(status, ticketId: id) }
     }
 
     func assignTicket(_ id: SupportTicket.ID, to adminName: String) {
-        guard let index = tickets.firstIndex(where: { $0.id == id }) else { return }
-        tickets[index].assignee = adminName
+        perform { try await AdminService.shared.assignTicket(id, to: adminName) }
     }
 
     func addNote(_ note: String, toTicket id: SupportTicket.ID) {
-        guard let index = tickets.firstIndex(where: { $0.id == id }) else { return }
-        tickets[index].notes.append(note)
+        perform { try await AdminService.shared.addNote(note, toTicket: id) }
     }
 
     // sends a reply; an open ticket becomes "Pending" while we wait for the user
     func reply(_ message: String, toTicket id: SupportTicket.ID) {
-        guard let index = tickets.firstIndex(where: { $0.id == id }) else { return }
-        tickets[index].replies.append(message)
-        if tickets[index].status == .open {
-            tickets[index].status = .pending
-        }
+        let shouldMarkPending = tickets.first(where: { $0.id == id })?.status == .open
+        perform { try await AdminService.shared.reply(message, toTicket: id, markPending: shouldMarkPending) }
     }
 }
