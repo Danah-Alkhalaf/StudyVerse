@@ -1,9 +1,17 @@
 import SwiftUI
+import PhotosUI
 
 /// One conversation (1-to-1 or group), styled like the StudyVerse design.
 struct DirectMessageView: View {
     @State private var viewModel: ChatViewModel
     @Environment(\.dismiss) private var dismiss
+
+    // Attachment pickers
+    @State private var showsPhotoPicker = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showsCamera = false
+    @State private var showsDocumentPicker = false
+    @State private var showsQuizComingSoon = false
 
     init(chat: ChatModel) {
         _viewModel = State(initialValue: ChatViewModel(chat: chat, currentUserId: CurrentUser.id))
@@ -82,7 +90,8 @@ struct DirectMessageView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            AvatarView(name: viewModel.title, isGroup: viewModel.chat.isGroup, size: AvatarSize.small)
+            AvatarView(name: viewModel.title, isGroup: viewModel.chat.isGroup, size: AvatarSize.small,
+                       photo: viewModel.chat.groupPhoto)
             VStack(alignment: .leading, spacing: 0) {
                 Text(viewModel.title)
                     .font(.svRowTitle)
@@ -152,9 +161,51 @@ struct DirectMessageView: View {
     // MARK: - Input
 
     private var inputBar: some View {
+        VStack(spacing: 8) {
+            if let pending = viewModel.pendingAttachment {
+                AttachmentPreviewBar(attachment: pending) { viewModel.removeAttachment() }
+            } else if viewModel.isPreparingAttachment {
+                ProgressView("Preparing your file…")
+                    .font(.caption)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            inputRow
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(Color(.systemBackground))
+        .overlay(alignment: .top) { Divider() }
+        .photosPicker(isPresented: $showsPhotoPicker, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            photoItem = nil
+            Task { await viewModel.attachPhoto(item) }
+        }
+        .fullScreenCover(isPresented: $showsCamera) {
+            CameraPicker(onCapture: { image in
+                Task { await viewModel.attachCameraPhoto(image) }
+            }, onClose: { showsCamera = false })
+            .ignoresSafeArea()
+        }
+        .fileImporter(isPresented: $showsDocumentPicker, allowedContentTypes: [.pdf]) { result in
+            Task { await viewModel.attachDocument(result) }
+        }
+        .alert("Sharing quizzes is coming soon", isPresented: $showsQuizComingSoon) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Soon you'll be able to send a practice quiz from Courses to this chat.")
+        }
+    }
+
+    /// + menu, message box and Send button.
+    private var inputRow: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            Button {
-                // TODO (30 Nov task): attachments sheet — Photo, Camera, Document, Quiz
+            Menu {
+                Button { showsPhotoPicker = true } label: { Label("Photo", systemImage: "photo") }
+                Button { showsCamera = true } label: { Label("Camera", systemImage: "camera") }
+                    .disabled(!CameraPicker.isAvailable)        // no camera in the Simulator
+                Button { showsDocumentPicker = true } label: { Label("Document (PDF)", systemImage: "doc") }
+                Button { showsQuizComingSoon = true } label: { Label("Quiz", systemImage: "checklist") }
             } label: {
                 Image(systemName: "plus")
                     .font(.headline)
@@ -162,10 +213,11 @@ struct DirectMessageView: View {
                     .background(Color.svTeal, in: RoundedRectangle(cornerRadius: 12))
             }
             .foregroundStyle(Color.svPurple)
-            .disabled(true)
+            .disabled(viewModel.isSending || viewModel.isPreparingAttachment)
             .accessibilityLabel("Add attachment")
 
-            TextField("Type a message…", text: $viewModel.newMessageText, axis: .vertical)
+            TextField(viewModel.pendingAttachment == nil ? "Type a message…" : "Add a caption…",
+                      text: $viewModel.newMessageText, axis: .vertical)
                 .lineLimit(1...5)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -174,20 +226,22 @@ struct DirectMessageView: View {
             Button {
                 viewModel.send()
             } label: {
-                Image(systemName: "paperplane.fill")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(viewModel.canSend ? Color.svPurple : Color.svPurple.opacity(0.4),
-                                in: RoundedRectangle(cornerRadius: 12))
+                Group {
+                    if viewModel.isSending {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "paperplane.fill")
+                            .font(.headline)
+                    }
+                }
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(viewModel.canSend || viewModel.isSending ? Color.svPurple : Color.svPurple.opacity(0.4),
+                            in: RoundedRectangle(cornerRadius: 12))
             }
             .disabled(!viewModel.canSend)
-            .accessibilityLabel("Send message")
+            .accessibilityLabel(viewModel.isSending ? "Sending" : "Send message")
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(Color(.systemBackground))
-        .overlay(alignment: .top) { Divider() }
     }
 }
 
@@ -248,12 +302,21 @@ struct MessageBubble: View {
                     .foregroundStyle(Color.svPurple)
                 }
 
-                Text(message.text)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .foregroundStyle(isMine ? Color.white : Color.svPurple)
-                    .background(isMine ? Color.svPurple : Color.svTeal,
-                                in: RoundedRectangle(cornerRadius: 16))
+                VStack(alignment: .leading, spacing: 8) {
+                    if let attachment = message.attachment {
+                        MessageAttachmentView(attachment: attachment,
+                                              messageId: message.id ?? UUID().uuidString,
+                                              isMine: isMine)
+                    }
+                    if !message.text.isEmpty {
+                        Text(message.text)
+                    }
+                }
+                .padding(.horizontal, message.attachment == nil ? 14 : 6)
+                .padding(.vertical, message.attachment == nil ? 10 : 6)
+                .foregroundStyle(isMine ? Color.white : Color.svPurple)
+                .background(isMine ? Color.svPurple : Color.svTeal,
+                            in: RoundedRectangle(cornerRadius: 16))
 
                 if let time = message.timestamp {
                     Text(time.formatted(date: .omitted, time: .shortened))

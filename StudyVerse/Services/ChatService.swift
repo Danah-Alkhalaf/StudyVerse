@@ -73,6 +73,7 @@ final class ChatService {
 
     /// Saves the message AND updates the chat preview + unread counts in one batch.
     func sendMessage(_ text: String,
+                     attachment: ChatAttachment? = nil,
                      from senderId: String,
                      in chat: ChatModel,
                      onError: @escaping (Error) -> Void) {
@@ -82,15 +83,26 @@ final class ChatService {
 
         // 1. The new message
         let messageRef = messagesCollection(in: chatId).document()
-        batch.setData([
+        var messageData: [String: Any] = [
             "senderId": senderId,
             "text": text,
             "timestamp": FieldValue.serverTimestamp()
-        ], forDocument: messageRef)
+        ]
+        if let attachment, let encoded = try? Firestore.Encoder().encode(attachment) {
+            messageData["attachment"] = encoded
+        }
+        batch.setData(messageData, forDocument: messageRef)
 
         // 2. Chat preview + 1 unread for everyone except the sender
+        //    ("📷 Photo", "📄 notes.pdf", or "📷 caption" when there's text too)
+        let preview: String
+        if let attachment {
+            preview = text.isEmpty ? attachment.previewText : "\(attachment.icon) \(text)"
+        } else {
+            preview = text
+        }
         var chatUpdates: [String: Any] = [
-            "lastMessage": text,
+            "lastMessage": preview,
             "lastSenderId": senderId,
             "lastMessageTime": FieldValue.serverTimestamp()
         ]
@@ -165,13 +177,14 @@ final class ChatService {
     func createGroup(name: String,
                      createdBy creator: String,
                      members: [String],
-                     tutorsOnly: Bool) async throws -> ChatModel {
+                     tutorsOnly: Bool,
+                     photo: String? = nil) async throws -> ChatModel {
         let participants = [creator] + members.filter { $0 != creator }
         var unreadCounts: [String: Int] = [:]
         for id in participants { unreadCounts[id] = 0 }
 
         let newGroup = chatsCollection.document()
-        try await newGroup.setData([
+        var data: [String: Any] = [
             "participants": participants,
             "isGroup": true,
             "groupName": name,
@@ -181,8 +194,16 @@ final class ChatService {
             "lastMessage": "",
             "lastMessageTime": FieldValue.serverTimestamp(),
             "unreadCounts": unreadCounts
-        ])
+        ]
+        if let photo { data["groupPhoto"] = photo }
+        try await newGroup.setData(data)
         return try await newGroup.getDocument(as: ChatModel.self)
+    }
+
+    /// Sets the group photo, or removes it when `photo` is nil.
+    func updateGroupPhoto(chatId: String, photo: String?) async throws {
+        let value: Any = photo.map { $0 as Any } ?? FieldValue.delete()
+        try await chatsCollection.document(chatId).updateData(["groupPhoto": value])
     }
 
     /// Adds people to an existing group (each starts with 0 unread).

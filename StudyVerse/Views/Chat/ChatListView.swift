@@ -96,7 +96,8 @@ struct ChatsListView: View {
                                         preview: viewModel.preview(for: chat),
                                         time: chat.lastMessageTime,
                                         unreadCount: viewModel.unreadCount(in: chat),
-                                        isGroup: chat.isGroup
+                                        isGroup: chat.isGroup,
+                                        photo: chat.groupPhoto
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -215,10 +216,11 @@ struct ChatRow: View {
     let time: Date?
     let unreadCount: Int
     let isGroup: Bool
+    var photo: String? = nil
 
     var body: some View {
         HStack(spacing: 12) {
-            AvatarView(name: title, isGroup: isGroup, size: AvatarSize.medium)
+            AvatarView(name: title, isGroup: isGroup, size: AvatarSize.medium, photo: photo)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {

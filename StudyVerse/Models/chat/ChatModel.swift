@@ -18,4 +18,5 @@ struct ChatModel: Identifiable, Codable {
     var createdBy: String?
     var admins: [String]?
     var tutorsOnly: Bool?
+    var groupPhoto: String?             // small base64 JPEG, see GroupPhoto.swift
 }

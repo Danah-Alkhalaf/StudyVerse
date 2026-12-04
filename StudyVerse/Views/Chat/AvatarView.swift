@@ -6,6 +6,7 @@ struct AvatarView: View {
     let name: String
     var isGroup = false
     var size: CGFloat = AvatarSize.medium
+    var photo: String? = nil            // group photo (base64), shown when set
 
     private var initials: String {
         let clean = name.replacingOccurrences(of: "@", with: "")
@@ -22,7 +23,11 @@ struct AvatarView: View {
         ZStack {
             Circle()
                 .fill(Color.svTeal)
-            if isGroup {
+            if let image = GroupPhoto.image(from: photo) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else if isGroup {
                 Image(systemName: "person.2")
                     .font(.system(size: size * 0.4))
             } else {
@@ -32,6 +37,7 @@ struct AvatarView: View {
         }
         .foregroundStyle(Color.svPurple)
         .frame(width: size, height: size)
+        .clipShape(Circle())
         .accessibilityHidden(true)   // the name next to it is already read out
     }
 }
