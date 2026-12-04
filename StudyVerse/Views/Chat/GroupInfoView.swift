@@ -22,11 +22,18 @@ struct GroupInfoView: View {
     @State private var showInfo = false
     @State private var showReport = false
     @State private var showAddMembers = false
+    @State private var isUpdatingPhoto = false
+    @State private var photoError: String?
 
     private var members: [String] { viewModel.sortedMemberIds }
     private var visibleMembers: [String] { showAllMembers ? members : Array(members.prefix(4)) }
 
     var body: some View {
+        screen.hidesFloatingTabBar()      // no navbar inside chats (like WhatsApp)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         ScrollView {
             VStack(spacing: 24) {
                 header
@@ -98,9 +105,36 @@ struct GroupInfoView: View {
 
     // MARK: - Header
 
+    /// Makes the new photo (or nil to remove it) and saves it to the group.
+    private func changePhoto(_ makePhoto: @escaping () async throws -> String?) {
+        Task {
+            isUpdatingPhoto = true
+            defer { isUpdatingPhoto = false }
+            do {
+                let photo = try await makePhoto()
+                try await viewModel.updateGroupPhoto(photo)
+                photoError = nil
+            } catch let error as GroupPhoto.Failure {
+                photoError = error.errorDescription
+            } catch {
+                photoError = "Couldn't update the group photo. Check your connection and try again."
+            }
+        }
+    }
+
     private var header: some View {
         VStack(spacing: 6) {
-            AvatarView(name: viewModel.title, isGroup: true, size: AvatarSize.large)
+            if viewModel.isCurrentUserAdmin {
+                // Admins can add, change or remove the group photo.
+                GroupPhotoPicker(photo: viewModel.chat.groupPhoto,
+                                 isLoading: isUpdatingPhoto,
+                                 error: photoError,
+                                 onPick: { item in changePhoto { try await GroupPhoto.make(from: item) } },
+                                 onRemove: { changePhoto { nil } })
+            } else {
+                AvatarView(name: viewModel.title, isGroup: true, size: AvatarSize.large,
+                           photo: viewModel.chat.groupPhoto)
+            }
             Text(viewModel.title)
                 .font(.svProfileName)
                 .multilineTextAlignment(.center)

@@ -17,6 +17,11 @@ struct ContactInfoView: View {
     }
 
     var body: some View {
+        screen.hidesFloatingTabBar()      // no navbar inside chats (like WhatsApp)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         Group {
             if viewModel.isLoading {
                 ProgressView()
@@ -151,7 +156,8 @@ struct ContactInfoView: View {
                     DirectMessageView(chat: group)
                 } label: {
                     HStack(spacing: 12) {
-                        AvatarView(name: group.groupName ?? "Group", isGroup: true, size: AvatarSize.medium)
+                        AvatarView(name: group.groupName ?? "Group", isGroup: true, size: AvatarSize.medium,
+                                   photo: group.groupPhoto)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(group.groupName ?? "Group chat")
                                 .font(.svRowTitle)

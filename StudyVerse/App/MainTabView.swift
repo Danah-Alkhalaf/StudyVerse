@@ -11,10 +11,16 @@
 //
 
 import SwiftUI
+import UIKit
+import Combine
 
 struct MainTabView: View {
     @State private var selection: StudyverseTab = .home
     @StateObject private var homeViewModel = StudentHomeViewModel()
+    /// Screens can hide the navbar (see FloatingTabBarVisibility.swift). Malak
+    @State private var tabBarState = FloatingTabBarState()
+    @State private var isKeyboardVisible = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The logged-in user (passed down from RootView).
     let user: UserModel
@@ -30,11 +36,27 @@ struct MainTabView: View {
             tab(.chats) { CommunicationTab(user: user) }
             tab(.plan) { StudyPlanView() }
         }
-        .preferredColorScheme(.light)
-        // Navbar floats above the content on every tab.
+        .preferredColorScheme(.light)       // the design is light only
+        .environment(tabBarState)
+        // Navbar floats above the content on every tab, except on screens that
+        // hide it (e.g. inside a chat) and while the keyboard is open.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            FloatingTabBar(selection: $selection)
+            if showsTabBar {
+                FloatingTabBar(selection: $selection)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: showsTabBar)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isKeyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isKeyboardVisible = false
+        }
+    }
+
+    private var showsTabBar: Bool {
+        !isKeyboardVisible && !tabBarState.isHidden(on: selection)
     }
 }
 
@@ -219,6 +241,7 @@ private extension MainTabView {
     func tab<Content: View>(_ tab: StudyverseTab, @ViewBuilder content: () -> Content) -> some View {
         let isSelected = selection == tab
         content()
+            .environment(\.floatingTabBarTab, tab)
             .opacity(isSelected ? 1 : 0)
             .allowsHitTesting(isSelected)
             .accessibilityHidden(!isSelected)
