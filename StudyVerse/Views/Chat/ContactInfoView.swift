@@ -17,6 +17,11 @@ struct ContactInfoView: View {
     }
 
     var body: some View {
+        screen.hidesFloatingTabBar()      // no navbar inside chats (like WhatsApp)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         Group {
             if viewModel.isLoading {
                 ProgressView()

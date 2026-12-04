@@ -7,6 +7,11 @@ struct NewMessageView: View {
     @State private var showChat = false
 
     var body: some View {
+        screen.hidesFloatingTabBar()      // no navbar inside chats (like WhatsApp)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         VStack(spacing: 12) {
             searchBar
             content

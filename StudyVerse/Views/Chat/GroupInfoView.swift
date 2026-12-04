@@ -27,6 +27,11 @@ struct GroupInfoView: View {
     private var visibleMembers: [String] { showAllMembers ? members : Array(members.prefix(4)) }
 
     var body: some View {
+        screen.hidesFloatingTabBar()      // no navbar inside chats (like WhatsApp)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         ScrollView {
             VStack(spacing: 24) {
                 header
