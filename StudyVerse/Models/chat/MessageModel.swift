@@ -15,4 +15,5 @@ struct MessageModel: Identifiable, Codable {
     var text: String
     @ServerTimestamp var timestamp: Date?
     var attachmentURL: String?
+    var attachment: ChatAttachment?     // photo or PDF (see ChatAttachment.swift)
 }

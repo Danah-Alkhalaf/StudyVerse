@@ -73,6 +73,7 @@ final class ChatService {
 
     /// Saves the message AND updates the chat preview + unread counts in one batch.
     func sendMessage(_ text: String,
+                     attachment: ChatAttachment? = nil,
                      from senderId: String,
                      in chat: ChatModel,
                      onError: @escaping (Error) -> Void) {
@@ -82,15 +83,26 @@ final class ChatService {
 
         // 1. The new message
         let messageRef = messagesCollection(in: chatId).document()
-        batch.setData([
+        var messageData: [String: Any] = [
             "senderId": senderId,
             "text": text,
             "timestamp": FieldValue.serverTimestamp()
-        ], forDocument: messageRef)
+        ]
+        if let attachment, let encoded = try? Firestore.Encoder().encode(attachment) {
+            messageData["attachment"] = encoded
+        }
+        batch.setData(messageData, forDocument: messageRef)
 
         // 2. Chat preview + 1 unread for everyone except the sender
+        //    ("📷 Photo", "📄 notes.pdf", or "📷 caption" when there's text too)
+        let preview: String
+        if let attachment {
+            preview = text.isEmpty ? attachment.previewText : "\(attachment.icon) \(text)"
+        } else {
+            preview = text
+        }
         var chatUpdates: [String: Any] = [
-            "lastMessage": text,
+            "lastMessage": preview,
             "lastSenderId": senderId,
             "lastMessageTime": FieldValue.serverTimestamp()
         ]

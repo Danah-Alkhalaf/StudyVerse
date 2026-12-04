@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import FirebaseFirestore
+import PhotosUI
+import SwiftUI
+import UIKit
 
 /// Holds the messages of ONE conversation and sends new ones.
 @MainActor
@@ -13,6 +16,11 @@ final class ChatViewModel {
     var users: [String: ChatUser] = [:]     // everyone in the chat
     var newMessageText = ""
     var errorMessage: String?
+
+    // Attachments (photo, camera, PDF)
+    var pendingAttachment: PendingAttachment?
+    var isPreparingAttachment = false
+    var isSending = false
 
     @ObservationIgnored private var listener: ListenerRegistration?
 
@@ -188,12 +196,17 @@ final class ChatViewModel {
     }
 
     var canSend: Bool {
-        !trimmedText.isEmpty
+        (!trimmedText.isEmpty || pendingAttachment != nil) && !isPreparingAttachment && !isSending
     }
 
     func send() {
         let text = trimmedText
-        guard !text.isEmpty else { return }
+        guard canSend else { return }
+
+        if let pending = pendingAttachment {
+            sendWithAttachment(pending, caption: text)
+            return
+        }
 
         newMessageText = ""
         errorMessage = nil
@@ -201,6 +214,68 @@ final class ChatViewModel {
         ChatService.shared.sendMessage(text, from: currentUserId, in: chat) { [weak self] _ in
             self?.errorMessage = "Your message wasn't sent. Check your connection and try again."
             self?.newMessageText = text
+        }
+    }
+
+    // MARK: - Attachments
+
+    private func sendWithAttachment(_ pending: PendingAttachment, caption: String) {
+        guard let chatId = chat.id else { return }
+        isSending = true
+        errorMessage = nil
+        Task {
+            defer { isSending = false }
+            do {
+                let attachment = try await ChatAttachments.store.store(pending, chatId: chatId)
+                pendingAttachment = nil
+                newMessageText = ""
+                ChatService.shared.sendMessage(caption, attachment: attachment, from: currentUserId, in: chat) { [weak self] _ in
+                    self?.errorMessage = "Your attachment wasn't sent. Check your connection and try again."
+                    self?.pendingAttachment = pending
+                    self?.newMessageText = caption
+                }
+            } catch {
+                errorMessage = "Your attachment wasn't sent. Check your connection and try again."
+            }
+        }
+    }
+
+    func attachPhoto(_ item: PhotosPickerItem) async {
+        await prepare {
+            guard let data = try await item.loadTransferable(type: Data.self) else { throw ChatAttachmentError.unreadable }
+            return try await ChatAttachments.photo(from: data)
+        }
+    }
+
+    func attachCameraPhoto(_ image: UIImage) async {
+        await prepare {
+            guard let data = image.jpegData(compressionQuality: 0.9) else { throw ChatAttachmentError.unreadable }
+            return try await ChatAttachments.photo(from: data)
+        }
+    }
+
+    func attachDocument(_ result: Result<URL, Error>) async {
+        await prepare {
+            try ChatAttachments.document(at: result.get())
+        }
+    }
+
+    func removeAttachment() {
+        pendingAttachment = nil
+    }
+
+    private func prepare(_ make: () async throws -> PendingAttachment) async {
+        isPreparingAttachment = true
+        defer { isPreparingAttachment = false }
+        do {
+            pendingAttachment = try await make()
+            errorMessage = nil
+        } catch let error as ChatAttachmentError {
+            errorMessage = error.errorDescription
+        } catch let error as ProofFileError {
+            errorMessage = error.errorDescription
+        } catch {
+            errorMessage = ChatAttachmentError.unreadable.errorDescription
         }
     }
 
