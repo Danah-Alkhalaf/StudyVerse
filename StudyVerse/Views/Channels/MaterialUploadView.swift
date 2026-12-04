@@ -4,8 +4,7 @@
 //
 //  Owner: Dana Alkhalaf
 //
-//  Tutor picks a file (PDF, image, slides, notes), gives it a title, and it
-//  is uploaded to Cloudinary. The link is saved in Firestore so students see it.
+//  Tutor selects a PDF. Its text is extracted locally; the original file is not saved.
 //
 
 import SwiftUI
@@ -20,15 +19,9 @@ struct MaterialUploadView: View {
     @State private var showsPicker = false
     @State private var showsErrors = false
 
-    private var allowedTypes: [UTType] {
-        [.pdf, .image, .plainText, .rtf, .presentation, .spreadsheet,
-         UTType(filenameExtension: "docx"), UTType(filenameExtension: "doc"),
-         UTType(filenameExtension: "pptx")].compactMap { $0 }
-    }
-
     var body: some View {
         VStack(spacing: 0) {
-            ChannelHeader(title: "Upload Material")
+            ChannelHeader(title: "Add PDF Material")
 
             ScrollView {
                 VStack(alignment: .leading, spacing: AppTheme.spacing) {
@@ -38,16 +31,16 @@ struct MaterialUploadView: View {
                     fileCard
 
                     if showsErrors && pickedURL == nil {
-                        Label("Choose a file to upload.", systemImage: "exclamationmark.circle.fill")
+                        Label("Choose a PDF to extract.", systemImage: "exclamationmark.circle.fill")
                             .font(.footnote)
                             .foregroundStyle(AppTheme.error)
                     }
 
-                    Text("PDF, images, slides, documents · up to 10 MB")
+                    Text("PDF only · up to 25 MB · the original file is not stored")
                         .font(.footnote)
                         .foregroundStyle(AppTheme.textSecondary)
 
-                    PrimaryButton(title: "Upload", isLoading: viewModel.isUploading) {
+                    PrimaryButton(title: "Extract PDF", isLoading: viewModel.isUploading) {
                         showsErrors = true
                         guard let pickedURL else { return }
                         Task {
@@ -65,7 +58,7 @@ struct MaterialUploadView: View {
         .feedbackBanner($viewModel.banner)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .fileImporter(isPresented: $showsPicker, allowedContentTypes: allowedTypes) { result in
+        .fileImporter(isPresented: $showsPicker, allowedContentTypes: [.pdf]) { result in
             switch result {
             case .success(let url):
                 pickedURL = url
@@ -91,12 +84,12 @@ struct MaterialUploadView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(pickedURL?.lastPathComponent ?? "Choose a file")
+                    Text(pickedURL?.lastPathComponent ?? "Choose a PDF")
                         .font(.headline)
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                    Text(pickedURL == nil ? "Tap to browse your files" : "Tap to choose a different file")
+                    Text(pickedURL == nil ? "Choose a PDF from your files" : "Tap to choose a different PDF")
                         .font(.subheadline)
                         .foregroundStyle(AppTheme.textSecondary)
                 }

@@ -12,7 +12,7 @@ import SwiftUI
 
 struct StudentChannelDashboardView: View {
     @State private var viewModel: ChannelDetailViewModel
-    @State private var browserItem: SafariItem?
+    @State private var selectedMaterial: MaterialModel?
     @State private var confirmsLeave = false
     @State private var tab = 0
     @State private var materialSearch = ""
@@ -53,8 +53,8 @@ struct StudentChannelDashboardView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { viewModel.startListening() }
         .onDisappear { viewModel.stopListening() }
-        .sheet(item: $browserItem) { item in
-            SafariView(url: item.url).ignoresSafeArea()
+        .sheet(item: $selectedMaterial) { material in
+            ExtractedPDFMaterialView(material: material)
         }
         .alert("Leave this channel?", isPresented: $confirmsLeave) {
             Button("Cancel", role: .cancel) {}
@@ -117,7 +117,7 @@ struct StudentChannelDashboardView: View {
             } else {
                 ForEach(filteredMaterials) { material in
                     MaterialRow(material: material) {
-                        if let url = URL(string: material.fileURL) { browserItem = SafariItem(url: url) }
+                        selectedMaterial = material
                     }
                 }
             }

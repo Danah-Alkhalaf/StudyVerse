@@ -12,7 +12,7 @@ import SwiftUI
 
 struct ChannelDashboardView: View {
     @State private var viewModel: ChannelDetailViewModel
-    @State private var browserItem: SafariItem?
+    @State private var selectedMaterial: MaterialModel?
     @State private var materialToDelete: MaterialModel?
     @State private var tab = 0
     @State private var materialSearch = ""
@@ -60,8 +60,8 @@ struct ChannelDashboardView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { viewModel.startListening() }
         .onDisappear { viewModel.stopListening() }
-        .sheet(item: $browserItem) { item in
-            SafariView(url: item.url).ignoresSafeArea()
+        .sheet(item: $selectedMaterial) { material in
+            ExtractedPDFMaterialView(material: material)
         }
         .confirmationDialog("Delete this material?",
                             isPresented: Binding(get: { materialToDelete != nil },
@@ -120,7 +120,7 @@ struct ChannelDashboardView: View {
                 ProgressView().tint(AppTheme.primary).padding()
             } else if viewModel.materials.isEmpty {
                 EmptyStateCard(systemImage: "tray", title: "No materials yet",
-                               message: "Upload a PDF, slides or notes for your students.")
+                               message: "Upload a PDF. StudyVerse will extract its text for future learning tools.")
             } else if filteredMaterials.isEmpty {
                 Text("No materials match your search.")
                     .font(.subheadline)
@@ -137,6 +137,6 @@ struct ChannelDashboardView: View {
     }
 
     private func open(_ material: MaterialModel) {
-        if let url = URL(string: material.fileURL) { browserItem = SafariItem(url: url) }
+        selectedMaterial = material
     }
 }
