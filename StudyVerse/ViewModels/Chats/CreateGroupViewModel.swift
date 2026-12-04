@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import PhotosUI
+import SwiftUI      // PhotosPickerItem needs both PhotosUI and SwiftUI
 
 /// Data for the 2-step Create Group flow: pick members, then name the group. (Task: 28 Nov)
 @MainActor
