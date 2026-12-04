@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // The admin Home dashboard (Figma frame "01 Admin Home Dashboard").
-// The numbers are sample totals that update when the admin does something.
+// The numbers are live counts from Firestore (they update when the data changes).
 struct AdminHomeView: View {
     @Environment(AdminStore.self) private var store
 
@@ -12,26 +12,10 @@ struct AdminHomeView: View {
     ]
 
     var body: some View {
-        let totalUsers = AdminSampleTotals.adjusted(
-            AdminSampleTotals.users,
-            initialRecords: AdminSampleTotals.initialUsers,
-            currentRecords: store.users.count
-        )
-        let activeThisWeek = AdminSampleTotals.adjusted(
-            AdminSampleTotals.activeThisWeek,
-            initialRecords: AdminSampleTotals.initialActiveThisWeek,
-            currentRecords: store.activeThisWeekCount
-        )
-        let openTickets = AdminSampleTotals.adjusted(
-            AdminSampleTotals.openTickets,
-            initialRecords: AdminSampleTotals.initialOpenTickets,
-            currentRecords: store.openTicketCount
-        )
-        let newReports = AdminSampleTotals.adjusted(
-            AdminSampleTotals.newReports,
-            initialRecords: AdminSampleTotals.initialNewReports,
-            currentRecords: store.newReportCount
-        )
+        let totalUsers = store.users.count
+        let activeThisWeek = store.activeThisWeekCount
+        let openTickets = store.openTicketCount
+        let newReports = store.newReportCount
         let pendingTutors = store.pendingTutorCount
 
         ScrollView {
@@ -69,7 +53,7 @@ struct AdminHomeView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    // mascot + "Hello, Layla" + sample data tag (no settings button, Settings is in More)
+    // mascot + "Hello, <name>" + data tag (no settings button, Settings is in More)
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 11) {
@@ -82,7 +66,7 @@ struct AdminHomeView: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
             }
-            AdminContextTag("Admin dashboard · Sample data")
+            AdminContextTag("Admin dashboard · Live data")
         }
         .padding(.top, 3)
         .padding(.bottom, 4)
