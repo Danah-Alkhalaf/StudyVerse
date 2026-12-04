@@ -22,18 +22,14 @@ struct UserManagementView: View {
 
     var body: some View {
         let users = viewModel.visibleUsers(from: store.users)
-        let totalUsers = AdminSampleTotals.adjusted(
-            AdminSampleTotals.users,
-            initialRecords: AdminSampleTotals.initialUsers,
-            currentRecords: store.users.count
-        )
+        let totalUsers = store.users.count
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 AdminScreenHeader(title: "User Management")
                     .padding(.bottom, 1)
 
-                AdminContextTag("Sample data · \(totalUsers.formatted()) users")
+                AdminContextTag("\(totalUsers.formatted()) users")
                     .padding(.bottom, 12)
 
                 AdminSegmented(
@@ -138,12 +134,15 @@ struct UserManagementView: View {
 
     // MARK: - Pop-ups
 
+    // Creates a real account (second Firebase app, so the admin stays signed in).
+    // The sheet stays open with a loading button until it works, errors show inside the sheet.
     private func showAddSheet() {
         overlays.sheet(title: "Add User") {
-            UserFormView(mode: .add) { name, email, role, _ in
-                store.addUser(name: name, email: email, role: role)
-                overlays.toast("User added")
-            }
+            UserFormView(mode: .add, onSave: { _, _, _, _ in }, onAdd: { name, email, role, status in
+                let error = await store.addUser(name: name, email: email, role: role, status: status)
+                if error == nil { overlays.toast("User added. A password email was sent.") }
+                return error
+            })
         }
     }
 
@@ -178,6 +177,7 @@ struct UserManagementView: View {
             message: "A password reset link will be sent to this user.",
             actionTitle: "Send link"
         ) {
+            store.sendPasswordReset(to: user)
             overlays.toast("Password reset link sent")
         }
     }
@@ -265,6 +265,8 @@ struct UserFormView: View {
 
     let mode: Mode
     let onSave: (_ name: String, _ email: String, _ role: ManagedUser.Role, _ status: ManagedUser.Status) -> Void
+    // add mode only: async create, returns nil on success or an error message
+    let onAdd: (@MainActor (_ name: String, _ email: String, _ role: ManagedUser.Role, _ status: ManagedUser.Status) async -> String?)?
 
     @Environment(AdminOverlayCenter.self) private var overlays
     @State private var name = ""
@@ -272,13 +274,17 @@ struct UserFormView: View {
     @State private var role: ManagedUser.Role = .student
     @State private var status: ManagedUser.Status = .active
     @State private var showErrors = false
+    @State private var isSaving = false
+    @State private var submitError: String?
 
     init(
         mode: Mode,
-        onSave: @escaping (_ name: String, _ email: String, _ role: ManagedUser.Role, _ status: ManagedUser.Status) -> Void
+        onSave: @escaping (_ name: String, _ email: String, _ role: ManagedUser.Role, _ status: ManagedUser.Status) -> Void,
+        onAdd: (@MainActor (_ name: String, _ email: String, _ role: ManagedUser.Role, _ status: ManagedUser.Status) async -> String?)? = nil
     ) {
         self.mode = mode
         self.onSave = onSave
+        self.onAdd = onAdd
         if case .edit(let user) = mode {
             _name = State(initialValue: user.name)
             _email = State(initialValue: user.email)
@@ -316,6 +322,14 @@ struct UserFormView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 AdminTextField(placeholder: "Email", text: $email, keyboard: .emailAddress, capitalization: .never)
+                    .disabled(isEditing)          // the login email can't be changed from here
+                    .opacity(isEditing ? 0.6 : 1)
+                if isEditing {
+                    Text("Email can only be changed by the user.")
+                        .font(AdminFont.footnote)
+                        .foregroundStyle(AdminTheme.secondaryText)
+                        .padding(.leading, 14)
+                }
                 if showErrors, let emailError {
                     errorText(emailError)
                 }
@@ -332,16 +346,14 @@ struct UserFormView: View {
                         }
                     }
                 }
-                if isEditing {
-                    Text("Status")
-                        .font(AdminFont.subheadlineBold)
-                        .foregroundStyle(AdminTheme.text)
-                        .padding(.top, 4)
-                    AdminFlowLayout {
-                        ForEach(ManagedUser.Status.allCases, id: \.self) { option in
-                            AdminFilterChip(title: option.rawValue, isSelected: status == option) {
-                                status = option
-                            }
+                Text("Status")
+                    .font(AdminFont.subheadlineBold)
+                    .foregroundStyle(AdminTheme.text)
+                    .padding(.top, 4)
+                AdminFlowLayout {
+                    ForEach(ManagedUser.Status.allCases, id: \.self) { option in
+                        AdminFilterChip(title: option.rawValue, isSelected: status == option) {
+                            status = option
                         }
                     }
                 }
@@ -353,9 +365,29 @@ struct UserFormView: View {
                     .foregroundStyle(AdminTheme.secondaryText)
             }
 
-            AdminSheetButtons(primaryTitle: isEditing ? "Save" : "Add User") {
+            if let submitError {
+                errorText(submitError)
+            }
+
+            AdminSheetButtons(primaryTitle: isSaving ? "Adding..." : (isEditing ? "Save" : "Add User"),
+                              isEnabled: !isSaving) {
                 guard nameError == nil, emailError == nil else {
                     withAnimation { showErrors = true }
+                    return
+                }
+                if let onAdd, !isEditing {
+                    isSaving = true
+                    submitError = nil
+                    let (n, e, r, st) = (trimmedName, trimmedEmail, role, status)
+                    Task {
+                        let error = await onAdd(n, e, r, st)
+                        isSaving = false
+                        if let error {
+                            submitError = error
+                        } else {
+                            overlays.dismiss()
+                        }
+                    }
                     return
                 }
                 overlays.dismiss()
