@@ -48,6 +48,7 @@ struct LessonView: View {
                 content(for: lesson)
             }
             .studyverseBackground()
+            .hidesFloatingTabBar()
             .onAppear {
                 if !lesson.has(tab), let first = lesson.availableKinds.first { tab = first }
                 store.updateProgress(of: lessonId) { $0.opened = true }

@@ -42,6 +42,7 @@ struct PracticeQuizView: View {
             }
         }
         .studyverseBackground()
+        .hidesFloatingTabBar()
         .onAppear { if viewModel == nil { restart() } }
         .onChange(of: viewModel?.isFinished ?? false) { _, finished in
             if finished { saveResult() }
