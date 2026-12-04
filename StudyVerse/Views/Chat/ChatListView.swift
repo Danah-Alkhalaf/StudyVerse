@@ -35,8 +35,11 @@ struct ChatsListView: View {
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.svSecondary)
+                .foregroundStyle(Color.svPurple.opacity(0.72))
             TextField("Search chats", text: $viewModel.searchText)
+                .font(.system(size: 16, weight: .regular))
+                .foregroundStyle(Color.svPurple)
+                .tint(Color.svPurple)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             if !viewModel.searchText.isEmpty {
@@ -49,9 +52,17 @@ struct ChatsListView: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Color.svTealLight, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Color.svPurple.opacity(0.14), lineWidth: 1)
+                }
+        }
+        .shadow(color: Color.svPurple.opacity(0.045), radius: 5, x: 0, y: 2)
         .padding(.horizontal)
     }
 
