@@ -33,6 +33,7 @@ enum AccountStatus: String, Codable {
     case pending
     case approved
     case rejected
+    case suspended
 
     /// Starting status for a brand new account.
     static func initial(for role: UserRole) -> AccountStatus {
