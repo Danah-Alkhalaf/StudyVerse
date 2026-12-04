@@ -80,68 +80,254 @@ struct JoinCodeCard: View {
     }
 }
 
+// MARK: - Back bar (back button only, used above the centered channel hero)
+
+struct ChannelBackBar<Trailing: View>: View {
+    let trailing: () -> Trailing
+    @Environment(\.dismiss) private var dismiss
+
+    init(@ViewBuilder trailing: @escaping () -> Trailing) {
+        self.trailing = trailing
+    }
+
+    var body: some View {
+        HStack {
+            HeaderCircleButton(systemImage: "chevron.left", label: "Back") { dismiss() }
+            Spacer()
+            trailing()
+        }
+        .padding(.horizontal, AppTheme.screenPadding)
+        .padding(.top, 25)
+        .padding(.bottom, 8)
+    }
+}
+
+extension ChannelBackBar where Trailing == EmptyView {
+    init() { self.init { EmptyView() } }
+}
+
+// MARK: - Hero (initials circle, name, "Course · 48 students")
+
+struct ChannelHero: View {
+    let channel: ChannelModel
+    let studentCount: Int
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ChannelInitialsCircle(text: channel.initials, size: 64)
+            Text(channel.name)
+                .font(.title2.bold())
+                .foregroundStyle(AppTheme.textPrimary)
+                .multilineTextAlignment(.center)
+            Text("\(channel.courseName) · \(studentCount) student\(studentCount == 1 ? "" : "s")")
+                .font(.footnote)
+                .foregroundStyle(AppTheme.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ChannelInitialsCircle: View {
+    let text: String
+    var size: CGFloat = 44
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: size * 0.34, weight: .bold))
+            .foregroundStyle(AppTheme.primary)
+            .frame(width: size, height: size)
+            .background(AppTheme.avatarFill, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+extension ChannelModel {
+    /// "Section A" -> "SA"
+    var initials: String {
+        let letters = name.split(separator: " ")
+            .compactMap { $0.first(where: { $0.isLetter || $0.isNumber }) }
+            .prefix(2)
+        let result = String(letters).uppercased()
+        return result.isEmpty ? "CH" : result
+    }
+}
+
+// MARK: - Segmented tabs (Overview | Materials | Members)
+
+struct ChannelTabBar: View {
+    let tabs: [String]
+    @Binding var selection: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(tabs.indices, id: \.self) { index in
+                let isSelected = selection == index
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { selection = index }
+                } label: {
+                    Text(tabs[index])
+                        .font(.footnote.weight(isSelected ? .bold : .semibold))
+                        .foregroundStyle(isSelected ? AppTheme.primary : AppTheme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background {
+                            if isSelected {
+                                Capsule().fill(Color.white)
+                                    .overlay(Capsule().strokeBorder(AppTheme.primary.opacity(0.25), lineWidth: 1))
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(AppTheme.card.opacity(0.7), in: Capsule())
+    }
+}
+
+// MARK: - Search field
+
+struct ChannelSearchField: View {
+    let placeholder: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.footnote)
+                .foregroundStyle(AppTheme.textSecondary)
+                .accessibilityHidden(true)
+            TextField(placeholder, text: $text)
+                .font(.subheadline)
+                .foregroundStyle(AppTheme.textPrimary)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: AppTheme.minTapSize)
+        .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+// MARK: - Stat tile and chip
+
+struct ChannelStatTile: View {
+    let value: String
+    let label: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.title2.bold())
+                .foregroundStyle(AppTheme.textPrimary)
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ChannelChip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(AppTheme.primary)
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Color.white.opacity(0.75), in: Capsule())
+    }
+}
+
 // MARK: - Rows
 
+/// Channel card: initials circle, name, "Course · 48 students", chevron and chips.
 struct ChannelRow: View {
     let channel: ChannelModel
     var showsTutor = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "bubble.left.and.text.bubble.right.fill")
-                .font(.title3)
-                .foregroundStyle(AppTheme.primary)
-                .frame(width: 44, height: 44)
-                .background(AppTheme.cardInner, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                ChannelInitialsCircle(text: channel.initials, size: 44)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(channel.name)
-                    .font(.headline)
-                    .foregroundStyle(AppTheme.textPrimary)
-                Text(showsTutor ? "Tutor: \(channel.tutorName)"
-                                : "\(channel.memberCount) student\(channel.memberCount == 1 ? "" : "s")")
-                    .font(.subheadline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(channel.name)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                    Text("\(channel.courseName) · \(channel.memberCount) student\(channel.memberCount == 1 ? "" : "s")")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(AppTheme.textSecondary)
+                    .accessibilityHidden(true)
             }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(AppTheme.textSecondary)
-                .accessibilityHidden(true)
+
+            HStack(spacing: 6) {
+                ChannelChip(text: "Code \(channel.joinCode)")
+                if showsTutor { ChannelChip(text: channel.tutorName) }
+            }
         }
         .padding(14)
-        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
+/// Material card: file icon, title, "Uploaded Oct 12 · 1.2 MB", type chip.
 struct MaterialRow: View {
     let material: MaterialModel
     var onOpen: () -> Void
     var onDelete: (() -> Void)? = nil     // only the tutor passes this
 
+    private var subtitle: String {
+        var parts: [String] = []
+        if let date = material.createdAt {
+            parts.append("Uploaded " + date.formatted(.dateTime.month(.abbreviated).day()))
+        }
+        parts.append(material.sizeText)
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Button(action: onOpen) {
                 HStack(spacing: 12) {
                     Image(systemName: material.kind.icon)
                         .font(.title3)
                         .foregroundStyle(AppTheme.primary)
-                        .frame(width: 44, height: 44)
-                        .background(AppTheme.cardInner, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .frame(width: 40, height: 40)
+                        .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .accessibilityHidden(true)
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 5) {
                         Text(material.title)
-                            .font(.headline)
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(AppTheme.textPrimary)
                             .multilineTextAlignment(.leading)
-                        Text("\(material.kind.label) · \(material.sizeText)")
-                            .font(.subheadline)
+                        Text(subtitle)
+                            .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
+                        ChannelChip(text: material.kind.label)
                     }
                     Spacer(minLength: 0)
+                    if onDelete == nil {
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .contentShape(Rectangle())
             }
@@ -158,7 +344,7 @@ struct MaterialRow: View {
             }
         }
         .padding(14)
-        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

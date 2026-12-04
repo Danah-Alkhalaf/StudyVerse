@@ -104,43 +104,11 @@ private struct CommunicationTab: View {
         }
     }
 
+    /// Same pill switch as the Courses tab (Courses | Group Quiz).
     private var communicationPicker: some View {
-        HStack(spacing: 6) {
-            ForEach(CommunicationSection.allCases) { section in
-                let isSelected = selectedSection == section
-
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        selectedSection = section
-                    }
-                } label: {
-                    Text(section.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(isSelected ? Color.white : AppTheme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .background {
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .fill(isSelected ? AppTheme.primary : Color.clear)
-                        }
-                        .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(5)
-        .background {
-            RoundedRectangle(cornerRadius: 17, style: .continuous)
-                .fill(Color.white.opacity(0.82))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 17, style: .continuous)
-                        .stroke(AppTheme.primary.opacity(0.10), lineWidth: 1)
-                }
-        }
-        .padding(.horizontal, AppTheme.screenPadding)
-        .padding(.top, 10)
-        .padding(.bottom, 16)
+        PillSwitch(options: CommunicationSection.allCases, selection: $selectedSection) { $0.title }
+            .padding(.horizontal, AppTheme.screenPadding)
+            .padding(.bottom, 8)
     }
 }
 
@@ -173,8 +141,8 @@ private struct StudentCommunicationJoinDestination: View {
 }
 
 private enum CommunicationSection: String, CaseIterable, Identifiable {
-    case channels
     case chats
+    case channels
 
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
