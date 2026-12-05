@@ -4,6 +4,9 @@
 //
 //  Owner: Malak
 //
+//  ⚠️ TEST VERSION (branch noor/test-data only, never merge):
+//  Group Quiz uses sample quizzes and 20 coins instead of the real lessons and balance.
+//
 //  The student's Courses tab:
 //   - header with + Add course (right); Profile is opened from Home
 //   - Courses | Group Quiz switch
@@ -41,8 +44,10 @@ struct StudentCoursesTab: View {
 
     // Noor's Group Quiz screens read these from the environment.
     @StateObject private var groupStore = GroupStore()
-    @StateObject private var libraryStore = LibraryStore()      // filled from the lessons' quizzes
-    @StateObject private var playerStore: PlayerStore           // real coins + XP once connected
+    // ⚠️ TEST DATA: sample quizzes instead of the lessons' quizzes
+    @StateObject private var libraryStore = LibraryStore(quizzes: [QuizModel.sample] + QuizModel.librarySamples)
+    // ⚠️ TEST DATA: 20 coins instead of the real balance
+    @StateObject private var playerStore: PlayerStore
     @StateObject private var historyStore: QuizHistoryStore     // finished quizzes, saved per account
 
     init(student: UserModel,
@@ -53,7 +58,7 @@ struct StudentCoursesTab: View {
         self.onPasswordChanged = onPasswordChanged
         _store = State(initialValue: CoursesStore(student: student))
         let name = student.username.isEmpty ? student.fullName : student.username
-        _playerStore = StateObject(wrappedValue: PlayerStore(name: name))
+        _playerStore = StateObject(wrappedValue: PlayerStore(name: name, coins: 20))
         _historyStore = StateObject(wrappedValue: QuizHistoryStore(userID: student.id))
     }
 
@@ -89,21 +94,9 @@ struct StudentCoursesTab: View {
         .environment(\.quizHistory, historyStore)
         .environment(\.exitQuizFlow, ExitQuizFlowAction({ path = NavigationPath() }))
         .feedbackBanner($store.banner)
-        .onAppear {
-            store.start()
-            playerStore.connectToAccount()
-        }
-        .onDisappear {
-            store.stop()
-            playerStore.disconnect()
-        }
-        // Keep the quiz library in step with the lessons' generated quizzes.
-        .onChange(of: store.lessons, initial: true) { _, lessons in
-            libraryStore.sync(with: lessons, courses: store.courses, createdBy: student.id ?? "")
-        }
-        .onChange(of: store.courses) { _, courses in
-            libraryStore.sync(with: store.lessons, courses: courses, createdBy: student.id ?? "")
-        }
+        .onAppear { store.start() }
+        .onDisappear { store.stop() }
+        // ⚠️ TEST DATA: no syncing from lessons and no real coins on this branch.
     }
 
     @ViewBuilder
