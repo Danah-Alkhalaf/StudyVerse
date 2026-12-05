@@ -10,6 +10,7 @@ import SwiftUI
 struct JoinGroupView: View {
     @StateObject private var viewModel: JoinGroupViewModel
     @EnvironmentObject private var store: GroupStore
+    @EnvironmentObject private var player: PlayerStore
     @State private var joinedGroup: GroupModel?
     @FocusState private var codeFocused: Bool
 
@@ -133,7 +134,7 @@ struct JoinGroupView: View {
             .buttonStyle(.primaryAction)
         } else {
             Button("Join") {
-                if let group = viewModel.join(using: store) {
+                if let group = viewModel.join(using: store, as: player.name) {
                     codeFocused = false
                     joinedGroup = group
                 }
@@ -180,10 +181,12 @@ struct CodeBox: View {
     NavigationStack { JoinGroupView() }
         .environmentObject(GroupStore(groups: GroupModel.samples))
         .environmentObject(LibraryStore(quizzes: QuizModel.librarySamples))
+        .environmentObject(PlayerStore())
 }
 
 #Preview("Invalid code") {
     NavigationStack { JoinGroupView(code: "ABC999", error: .notFound) }
         .environmentObject(GroupStore())
         .environmentObject(LibraryStore())
+        .environmentObject(PlayerStore())
 }

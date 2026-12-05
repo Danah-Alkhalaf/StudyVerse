@@ -73,9 +73,11 @@ final class JoinGroupViewModel: ObservableObject {
     }
 
     /// Returns the group if joining worked; otherwise shows the right error.
-    func join(using store: GroupStore) -> GroupModel? {
+    /// `playerName` must be the same name the lobby uses (PlayerStore.name),
+    /// or the player shows up twice.
+    func join(using store: GroupStore, as playerName: String) -> GroupModel? {
         guard isComplete else { return nil }
-        switch store.join(code: code) {
+        switch store.join(code: code, as: playerName) {
         case .joined(let group):
             return group
         case .notFound:
