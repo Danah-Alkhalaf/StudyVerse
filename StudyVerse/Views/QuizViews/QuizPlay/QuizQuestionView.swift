@@ -65,6 +65,7 @@ struct QuizQuestionView: View {
         }
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
+        .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
         .onAppear {
             // Daily and streak bonuses come from the history *before* this quiz.
             viewModel.bonusXP = { [history] in

@@ -63,6 +63,7 @@ struct QuizDetailsView: View {
         }
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
+        .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
         .task {
             // Tick every second so the countdown and the button stay up to date.
             while !Task.isCancelled {
