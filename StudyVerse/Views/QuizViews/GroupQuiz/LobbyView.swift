@@ -42,6 +42,7 @@ struct LobbyView: View {
         }
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
+        .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
         .onAppear(perform: joinIfNeeded)
         .confirmationDialog(
             isHost ? "Close this group?" : "Leave this group?",

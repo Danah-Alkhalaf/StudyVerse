@@ -58,6 +58,7 @@ struct QuizCreateGroupView: View {
         }
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
+        .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
         .onAppear { viewModel.prepare(library: library, groups: store) }
         .task(id: viewModel.inviteCode) {
             await revealCode()

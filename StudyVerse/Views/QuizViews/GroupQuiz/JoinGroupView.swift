@@ -44,6 +44,7 @@ struct JoinGroupView: View {
         }
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
+        .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
         .onAppear {
             if !viewModel.hasError { codeFocused = true }
         }
