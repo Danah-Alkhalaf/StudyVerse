@@ -13,6 +13,7 @@ import SwiftUI
 struct ChannelDashboardView: View {
     @State private var viewModel: ChannelDetailViewModel
     @State private var selectedMaterial: MaterialModel?
+    @State private var openedMaterialId: String?
     @State private var materialToDelete: MaterialModel?
     @State private var tab = 0
     @State private var materialSearch = ""
@@ -63,6 +64,9 @@ struct ChannelDashboardView: View {
         .sheet(item: $selectedMaterial) { material in
             ExtractedPDFMaterialView(material: material)
         }
+        .navigationDestination(item: $openedMaterialId) { id in
+            LessonMaterialView(channelVM: viewModel, material: viewModel.material(id: id))
+        }
         .confirmationDialog("Delete this material?",
                             isPresented: Binding(get: { materialToDelete != nil },
                                                  set: { if !$0 { materialToDelete = nil } }),
@@ -84,6 +88,7 @@ struct ChannelDashboardView: View {
             HStack(spacing: 10) {
                 ChannelStatTile(value: "\(studentCount)", label: "Members")
                 ChannelStatTile(value: "\(viewModel.materials.count)", label: "Materials")
+                ChannelStatTile(value: "\(viewModel.quizzes.count)", label: "Quizzes")
             }
 
             if !channel.description.isEmpty {
@@ -105,7 +110,7 @@ struct ChannelDashboardView: View {
                 ChannelSearchField(placeholder: "Search materials", text: $materialSearch)
 
                 NavigationLink {
-                    MaterialUploadView(viewModel: viewModel)
+                    LessonMaterialView(channelVM: viewModel)
                 } label: {
                     Image(systemName: "plus")
                         .font(.headline)
@@ -120,7 +125,7 @@ struct ChannelDashboardView: View {
                 ProgressView().tint(AppTheme.primary).padding()
             } else if viewModel.materials.isEmpty {
                 EmptyStateCard(systemImage: "tray", title: "No materials yet",
-                               message: "Upload a PDF. StudyVerse will extract its text for future learning tools.")
+                               message: "Upload a PDF and Gemini will turn it into notes, a summary, flashcards and a quiz.")
             } else if filteredMaterials.isEmpty {
                 Text("No materials match your search.")
                     .font(.subheadline)
@@ -136,7 +141,12 @@ struct ChannelDashboardView: View {
         }
     }
 
+    /// AI materials open the Upload · Generate · Assign screen; older ones show their text.
     private func open(_ material: MaterialModel) {
-        selectedMaterial = material
+        if material.isAIMaterial, let id = material.id {
+            openedMaterialId = id
+        } else {
+            selectedMaterial = material
+        }
     }
 }

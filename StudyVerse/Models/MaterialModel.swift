@@ -60,6 +60,20 @@ struct MaterialModel: Identifiable, Codable, Equatable {
     var uploadedByName: String
     @ServerTimestamp var createdAt: Date?
 
+    // MARK: AI-generated content (all optional so older materials still load)
+    var pageCount: Int? = nil
+    var notes: [NoteSection]? = nil
+    var summary: [SummarySection]? = nil
+    var flashcards: [Flashcard]? = nil
+    /// The generated quiz before it is assigned. Assigning copies it into
+    /// channels/{channelId}/quizzes/{quizId} as a QuizModel.
+    var quizQuestions: [QuestionModel]? = nil
+    var quizId: String? = nil
+    /// What students can see. nil = an older material (its text is visible).
+    var sharing: MaterialSharing? = nil
+    /// Students only see the material from this date on.
+    var visibleFrom: Date? = nil
+
     var sizeText: String {
         ByteCountFormatter.string(fromByteCount: Int64(sizeBytes), countStyle: .file)
     }
