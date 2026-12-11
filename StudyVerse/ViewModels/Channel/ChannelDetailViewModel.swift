@@ -21,6 +21,7 @@ final class ChannelDetailViewModel {
 
     var members: [ChannelMemberModel] = []
     var materials: [MaterialModel] = []
+    var quizzes: [QuizModel] = []
     var isLoadingMaterials = true
     var isLoadingMembers = true
     var isUploading = false
@@ -28,6 +29,7 @@ final class ChannelDetailViewModel {
 
     @ObservationIgnored private var memberListener: ListenerRegistration?
     @ObservationIgnored private var materialListener: ListenerRegistration?
+    @ObservationIgnored private var quizListener: ListenerRegistration?
 
     init(channel: ChannelModel, user: UserModel) {
         self.channel = channel
@@ -35,7 +37,23 @@ final class ChannelDetailViewModel {
         self.isTutor = (user.id == channel.tutorId)
     }
 
-    private var channelId: String { channel.id ?? "" }
+    var channelId: String { channel.id ?? "" }
+
+    /// What a student sees in the Materials tab (tutors see everything).
+    var visibleMaterials: [MaterialModel] {
+        isTutor ? materials : materials.filter { $0.isVisibleToStudents() }
+    }
+
+    func material(id: String?) -> MaterialModel? {
+        guard let id else { return nil }
+        return materials.first { $0.id == id }
+    }
+
+    /// The assigned quiz made from this material, if any.
+    func quiz(for material: MaterialModel?) -> QuizModel? {
+        guard let quizId = material?.quizId else { return nil }
+        return quizzes.first { $0.id.uuidString == quizId }
+    }
 
     // MARK: - Listening
 
@@ -50,6 +68,14 @@ final class ChannelDetailViewModel {
             } onError: { [weak self] error in
                 self?.isLoadingMaterials = false
                 self?.banner = .error("Couldn't load materials", error.localizedDescription)
+            }
+        }
+
+        if quizListener == nil {
+            quizListener = ChannelService.shared.listenToQuizzes(of: channelId) { [weak self] items in
+                self?.quizzes = items.sorted { $0.createdAt > $1.createdAt }
+            } onError: { [weak self] error in
+                self?.banner = .error("Couldn't load quizzes", error.localizedDescription)
             }
         }
 
@@ -69,6 +95,7 @@ final class ChannelDetailViewModel {
     func stopListening() {
         materialListener?.remove(); materialListener = nil
         memberListener?.remove(); memberListener = nil
+        quizListener?.remove(); quizListener = nil
     }
 
     // MARK: - Members
@@ -127,6 +154,9 @@ final class ChannelDetailViewModel {
     func delete(_ material: MaterialModel) async {
         guard isTutor, let id = material.id else { return }
         do {
+            if let quizId = material.quizId {
+                try? await ChannelService.shared.deleteQuiz(quizId, from: channelId)
+            }
             try await ChannelService.shared.deleteMaterial(id: id, from: channelId)
             banner = .success("Material removed")
         } catch {

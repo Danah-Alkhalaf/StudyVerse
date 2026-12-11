@@ -285,7 +285,8 @@ struct ChannelRow: View {
     }
 }
 
-/// Material card: file icon, title, "Uploaded Oct 12 · 1.2 MB", type chip.
+/// Material card: file icon, title, "Uploaded Oct 12 · 1.2 MB", and chips for
+/// what students get (PDF · Summary · Notes · Cards · Quiz).
 struct MaterialRow: View {
     let material: MaterialModel
     var onOpen: () -> Void
@@ -319,7 +320,13 @@ struct MaterialRow: View {
                         Text(subtitle)
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
-                        ChannelChip(text: material.kind.label)
+                        HStack(spacing: 6) {
+                            if material.sharedChips.isEmpty {
+                                ChannelChip(text: onDelete == nil ? material.kind.label : "Not assigned")
+                            } else {
+                                ForEach(material.sharedChips, id: \.self) { ChannelChip(text: $0) }
+                            }
+                        }
                     }
                     Spacer(minLength: 0)
                     if onDelete == nil {

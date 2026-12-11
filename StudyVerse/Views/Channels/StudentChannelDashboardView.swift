@@ -13,6 +13,7 @@ import SwiftUI
 struct StudentChannelDashboardView: View {
     @State private var viewModel: ChannelDetailViewModel
     @State private var selectedMaterial: MaterialModel?
+    @State private var openedMaterialId: String?
     @State private var confirmsLeave = false
     @State private var tab = 0
     @State private var materialSearch = ""
@@ -26,8 +27,8 @@ struct StudentChannelDashboardView: View {
 
     private var filteredMaterials: [MaterialModel] {
         let query = materialSearch.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return viewModel.materials }
-        return viewModel.materials.filter { $0.title.localizedCaseInsensitiveContains(query) }
+        guard !query.isEmpty else { return viewModel.visibleMaterials }
+        return viewModel.visibleMaterials.filter { $0.title.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -56,6 +57,9 @@ struct StudentChannelDashboardView: View {
         .sheet(item: $selectedMaterial) { material in
             ExtractedPDFMaterialView(material: material)
         }
+        .navigationDestination(item: $openedMaterialId) { id in
+            StudentMaterialView(viewModel: viewModel, materialId: id)
+        }
         .alert("Leave this channel?", isPresented: $confirmsLeave) {
             Button("Cancel", role: .cancel) {}
             Button("Leave", role: .destructive) {
@@ -72,7 +76,7 @@ struct StudentChannelDashboardView: View {
         VStack(spacing: AppTheme.spacing) {
             HStack(spacing: 10) {
                 ChannelStatTile(value: "\(channel.memberCount)", label: "Members")
-                ChannelStatTile(value: "\(viewModel.materials.count)", label: "Materials")
+                ChannelStatTile(value: "\(viewModel.visibleMaterials.count)", label: "Materials")
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -106,7 +110,7 @@ struct StudentChannelDashboardView: View {
 
             if viewModel.isLoadingMaterials {
                 ProgressView().tint(AppTheme.primary).padding()
-            } else if viewModel.materials.isEmpty {
+            } else if viewModel.visibleMaterials.isEmpty {
                 EmptyStateCard(systemImage: "tray", title: "Nothing here yet",
                                message: "Your tutor hasn't shared any material in this channel.")
             } else if filteredMaterials.isEmpty {
@@ -117,7 +121,13 @@ struct StudentChannelDashboardView: View {
             } else {
                 ForEach(filteredMaterials) { material in
                     MaterialRow(material: material) {
-                        selectedMaterial = material
+                        // AI materials open Notes | Summary | Cards | Quiz.
+                        // Older materials (text only) still open the extracted text.
+                        if material.isAIMaterial, let id = material.id {
+                            openedMaterialId = id
+                        } else {
+                            selectedMaterial = material
+                        }
                     }
                 }
             }
