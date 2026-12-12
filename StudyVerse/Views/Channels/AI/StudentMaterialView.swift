@@ -16,13 +16,10 @@ struct StudentMaterialView: View {
     @State private var tab: ContentKind = .notes
     @State private var showsText = false
     @State private var showsQuiz = false
-    @StateObject private var playerStore: PlayerStore
 
     init(viewModel: ChannelDetailViewModel, materialId: String) {
         self.viewModel = viewModel
         self.materialId = materialId
-        let student = viewModel.user
-        _playerStore = StateObject(wrappedValue: PlayerStore(name: student.username.isEmpty ? student.fullName : student.username))
     }
 
     private var material: MaterialModel? { viewModel.material(id: materialId) }
@@ -84,17 +81,13 @@ struct StudentMaterialView: View {
         .sheet(isPresented: $showsText) {
             if let material { ExtractedPDFMaterialView(material: material) }
         }
-        // The quiz runs in its own full-screen NavigationStack, so every quiz
-        // screen (details, questions, results) gets the PlayerStore it needs.
+        // The quiz runs full screen in Noor's ChannelQuizFlow: real coins and XP,
+        // one attempt, and the result is saved for the tutor.
         .fullScreenCover(isPresented: $showsQuiz) {
             if let quiz {
-                NavigationStack {
-                    QuizDetailsView(quiz: quiz, channelName: viewModel.channel.name, tutorName: viewModel.channel.tutorName)
-                        .navigationBarBackButtonHidden(true)
-                        .toolbar(.hidden, for: .navigationBar)
+                ChannelQuizFlow(quiz: quiz, channel: viewModel.channel, student: viewModel.user) {
+                    showsQuiz = false
                 }
-                .environmentObject(playerStore)
-                .environment(\.exitQuizFlow, ExitQuizFlowAction { showsQuiz = false })
             }
         }
     }
