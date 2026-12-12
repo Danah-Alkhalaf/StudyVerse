@@ -23,6 +23,7 @@ enum CoursesRoute: Hashable {
     case upload(courseId: String, lessonTitle: String?)
     case lesson(String, ContentKind)                     // lesson id, tab to open
     case practiceQuiz(String)                            // lesson id
+    case quizReview(String)                              // lesson id: last attempt, read-only
 }
 
 struct StudentCoursesTab: View {
@@ -121,6 +122,8 @@ struct StudentCoursesTab: View {
             LessonView(lessonId: id, startTab: tab, path: $path)
         case .practiceQuiz(let id):
             PracticeQuizView(lessonId: id)
+        case .quizReview(let id):
+            QuizReviewView(lessonId: id, path: $path)
         }
     }
 

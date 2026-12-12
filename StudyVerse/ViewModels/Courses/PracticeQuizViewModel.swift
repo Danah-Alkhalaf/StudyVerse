@@ -42,6 +42,37 @@ final class PracticeQuizViewModel {
         remainingSeconds = max(quiz.minutes, 1) * 60
     }
 
+    /// Opens a saved attempt read-only, straight on the results screen.
+    init(reviewing attempt: PracticeAttempt, quiz: PracticeQuiz, lessonTitle: String) {
+        self.quiz = quiz
+        self.lessonTitle = lessonTitle
+        answers = quiz.questions.map { attempt.answers[$0.id] }
+        // Only the total number of hints is kept, so it's stored on the first question.
+        var hints = Array(repeating: 0, count: quiz.questions.count)
+        if !hints.isEmpty { hints[0] = attempt.hintsUsed }
+        hintsShown = hints
+        remainingSeconds = 0
+        timedOut = attempt.timedOut
+        isFinished = true
+    }
+
+    /// This attempt, ready to save with the lesson's progress.
+    func makeAttempt() -> PracticeAttempt {
+        var picked: [String: Int] = [:]
+        for (question, answer) in zip(quiz.questions, answers) {
+            if let answer { picked[question.id] = answer }
+        }
+        return PracticeAttempt(answers: picked,
+                           questionIds: quiz.questions.map(\.id),
+                           correctCount: correctCount,
+                           questionCount: questionCount,
+                           scorePercent: scorePercent,
+                           hintsUsed: hintsUsed,
+                           xpEarned: xpEarned,
+                           timedOut: timedOut,
+                           finishedAt: .now)
+    }
+
     // MARK: - Current question
 
     var question: PracticeQuestion { quiz.questions[index] }
