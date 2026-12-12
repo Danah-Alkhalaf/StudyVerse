@@ -14,17 +14,27 @@ enum GroupQuizRoute: Hashable {
     case lobby(GroupModel)
 }
 
+/// The Group Quiz home: create or join a group, and see open groups.
+///
+/// `showsHeader: false` when it sits inside another screen that already has its
+/// own title and background (like the Courses tab's "Group Quiz" switch).
 struct GroupQuizView: View {
+    var showsHeader = true
+
     @EnvironmentObject private var store: GroupStore
     @State private var isRefreshing = false
 
     var body: some View {
         ZStack {
-            AppBackground()
+            if showsHeader {
+                AppBackground()
+            }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    QuizScreenHeader(title: "Group Quiz")
+                    if showsHeader {
+                        QuizScreenHeader(title: "Group Quiz")
+                    }
                     introCard
                     actionButtons
                     groupsSection
@@ -114,8 +124,18 @@ struct GroupQuizView: View {
 }
 
 // MARK: - One group in the list
+/// Your own group (or one you're already in) says "Open"; others say "Join" or "Full".
 struct GroupRow: View {
     let group: GroupModel
+    @EnvironmentObject private var player: PlayerStore
+
+    private var isMine: Bool { group.memberNames.contains(player.name) }
+    private var isBlocked: Bool { group.isFull && !isMine }
+
+    private var buttonTitle: String {
+        if isMine { return "Open" }
+        return group.isFull ? "Full" : "Join"
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -132,15 +152,15 @@ struct GroupRow: View {
             Spacer(minLength: 8)
 
             NavigationLink(value: GroupQuizRoute.lobby(group)) {
-                Text(group.isFull ? "Full" : "Join")
+                Text(buttonTitle)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .frame(height: 36)
-                    .background(group.isFull ? Theme.disabledText : Theme.indigo, in: Capsule())
+                    .background(isBlocked ? Theme.disabledText : Theme.indigo, in: Capsule())
             }
-            .disabled(group.isFull)
-            .accessibilityLabel(group.isFull ? "\(group.name) is full" : "Join \(group.name)")
+            .disabled(isBlocked)
+            .accessibilityLabel(isBlocked ? "\(group.name) is full" : "\(buttonTitle) \(group.name)")
         }
         .card(padding: 12)
     }
@@ -212,10 +232,19 @@ struct ComingSoonView: View {
     NavigationStack { GroupQuizView() }
         .environmentObject(GroupStore(groups: GroupModel.samples))
         .environmentObject(LibraryStore(quizzes: QuizModel.librarySamples))
+        .environmentObject(PlayerStore(name: "Noor"))
 }
 
 #Preview("No groups") {
     NavigationStack { GroupQuizView() }
         .environmentObject(GroupStore())
         .environmentObject(LibraryStore())
+        .environmentObject(PlayerStore())
+}
+
+#Preview("Inside another screen") {
+    NavigationStack { GroupQuizView(showsHeader: false) }
+        .environmentObject(GroupStore(groups: GroupModel.samples))
+        .environmentObject(LibraryStore(quizzes: QuizModel.librarySamples))
+        .environmentObject(PlayerStore(name: "Noor"))
 }

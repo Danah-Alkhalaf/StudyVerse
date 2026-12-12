@@ -41,8 +41,10 @@ final class QuizHistoryStore: ObservableObject {
     private let fileURL: URL?
 
     /// The real store: loads what was saved before.
-    init() {
-        let url = URL.applicationSupportDirectory.appending(path: "quiz-history.json")
+    /// Pass the signed-in user's ID so each account on the phone keeps its own history.
+    init(userID: String? = nil) {
+        let fileName = userID.map { "quiz-history-\($0).json" } ?? "quiz-history.json"
+        let url = URL.applicationSupportDirectory.appending(path: fileName)
         self.fileURL = url
         self.attempts = Self.load(from: url)
     }

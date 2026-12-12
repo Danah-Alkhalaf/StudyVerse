@@ -76,6 +76,7 @@ struct QuizResultsView: View {
         }
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
+        .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
         .navigationBarBackButtonHidden(true)
         .onAppear {
             withAnimation(.easeOut(duration: isReview ? 0.5 : 0.9).delay(0.15)) {
