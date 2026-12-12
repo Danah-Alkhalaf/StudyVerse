@@ -1,12 +1,14 @@
 //
 //  LobbyView.swift
-//  QuizTest
+//  StudyVerse
+//
+//  Created by Noori on 22/11/2026.
 //
 
 import SwiftUI
 
 /// Screen 8: the waiting room before a group quiz starts.
-/// The host sees "Start". Everyone else waits for the host.
+/// Members show up live on every phone. When the host taps Start, everyone's quiz opens.
 struct LobbyView: View {
     let groupID: UUID
 
@@ -17,18 +19,24 @@ struct LobbyView: View {
 
     @State private var showLeaveConfirmation = false
     @State private var startQuiz = false
+    @State private var showRanking = false
+    @State private var isStarting = false
+    @State private var startError: String?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
 
-    /// Always read the latest version of the group from the store.
+    /// Always the latest version of the group (live from Firestore).
     private var group: GroupModel? { store.group(id: groupID) }
 
+    /// The copy saved in the group, or the library's copy for older groups.
     private var quiz: QuizModel? {
+        if let quiz = group?.quiz { return quiz }
         guard let quizID = group?.quizID else { return nil }
         return library.quizzes.first { $0.id == quizID }
     }
 
-    private var isHost: Bool { group?.hostName == player.name }
+    private var isHost: Bool { group.map { store.isHost(of: $0) } ?? false }
+    private var hasFinished: Bool { store.myResult(in: groupID) != nil }
 
     var body: some View {
         ZStack {
@@ -43,26 +51,50 @@ struct LobbyView: View {
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
         .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
-        .onAppear(perform: joinIfNeeded)
+        .onAppear { store.listenToResults(of: groupID) }
+        // The host just tapped Start: open the quiz on this phone too.
+        // (Opening a group that already started shows "Play now" instead.)
+        .onChange(of: group?.status) { oldStatus, newStatus in
+            if oldStatus == .waiting, newStatus == .playing, !hasFinished, !startQuiz, quiz != nil {
+                startQuiz = true
+            }
+        }
         .confirmationDialog(
             isHost ? "Close this group?" : "Leave this group?",
             isPresented: $showLeaveConfirmation,
             titleVisibility: .visible
         ) {
             Button(isHost ? "Close group" : "Leave group", role: .destructive) {
-                store.leave(groupID: groupID, as: player.name)
-                dismiss()
+                Task {
+                    await store.leave(groupID: groupID)
+                    dismiss()
+                }
             }
             Button("Stay", role: .cancel) {}
         } message: {
             Text(isHost
                  ? "You're the host, so the group will close for everyone."
-                 : "You can join again with the invite code.")
+                 : "You can join again with the invite code before the quiz starts.")
+        }
+        .alert("Couldn't start the quiz", isPresented: Binding(
+            get: { startError != nil },
+            set: { if !$0 { startError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(startError ?? "")
         }
         .navigationDestination(isPresented: $startQuiz) {
             if let quiz {
-                QuizQuestionView(quiz: quiz)
+                QuizQuestionView(quiz: quiz, groupID: groupID)
+                    // When the quiz ends, send the result to the group's ranking.
+                    .environment(\.submitQuizResult, SubmitQuizResultAction { [store, player, groupID] result in
+                        await store.submit(result, groupID: groupID, playerName: player.name)
+                    })
             }
+        }
+        .navigationDestination(isPresented: $showRanking) {
+            GroupRankingView(groupID: groupID)
         }
     }
 
@@ -78,13 +110,16 @@ struct LobbyView: View {
                     titleBlock(for: group)
                     playersCard(for: group)
                     quizCard
+                    if group.hasStarted {
+                        GroupRankingCard(groupID: groupID)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
                 .padding(.bottom, 24)
             }
 
-            startButton
+            startButton(for: group)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
         }
@@ -129,7 +164,9 @@ struct LobbyView: View {
                 InfoChip(systemImage: "person.2.fill",
                          text: "\(group.memberCount)/\(group.maxMembers)")
                     .accessibilityLabel("\(group.memberCount) of \(group.maxMembers) players")
-                if isHost {
+                if group.hasStarted {
+                    InfoChip(systemImage: "play.fill", text: "Started", highlighted: true)
+                } else if isHost {
                     InfoChip(systemImage: "crown.fill", text: "You're the host", highlighted: true)
                 }
             }
@@ -139,25 +176,35 @@ struct LobbyView: View {
     // MARK: - Players grid (3 × 2)
     private func playersCard(for group: GroupModel) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("PLAYERS")
-                .font(.system(size: 13, weight: .bold))
-                .tracking(0.6)
+            HStack {
+                Text("PLAYERS")
+                    .font(.system(size: 13, weight: .bold))
+                    .tracking(0.6)
+                Spacer()
+                if !group.hasStarted {
+                    Label("Live", systemImage: "dot.radiowaves.left.and.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
 
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(0..<group.maxMembers, id: \.self) { slot in
-                    if group.memberNames.indices.contains(slot) {
-                        let name = group.memberNames[slot]
+                    if group.members.indices.contains(slot) {
+                        let member = group.members[slot]
+                        let isMe = member.id == store.userID
                         PlayerSlot(
-                            name: name == player.name ? "You" : name,
-                            initials: name == player.name ? player.initials : Self.initials(for: name),
-                            isHost: name == group.hostName,
-                            isMe: name == player.name
+                            name: isMe ? "You" : member.name,
+                            initials: isMe ? player.initials : Self.initials(for: member.name),
+                            isHost: group.isHost(member.id),
+                            isMe: isMe
                         )
                     } else {
                         WaitingSlot()
                     }
                 }
             }
+            .animation(.easeOut(duration: 0.2), value: group.memberIDs)
         }
         .card(padding: 18)
     }
@@ -184,19 +231,28 @@ struct LobbyView: View {
             .card(padding: 14)
             .accessibilityElement(children: .combine)
         } else {
-            Text("This group's quiz isn't in the library anymore.")
+            Text("This group's quiz isn't available anymore.")
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.muted)
         }
     }
 
-    // MARK: - Start (host) / Waiting (players)
+    // MARK: - Start (host) / Waiting / Play / Ranking
     @ViewBuilder
-    private var startButton: some View {
-        if isHost {
-            Button("Start quiz") { startQuiz = true }
+    private func startButton(for group: GroupModel) -> some View {
+        if group.hasStarted {
+            if hasFinished {
+                Button("See ranking") { showRanking = true }
+                    .buttonStyle(.primaryAction)
+            } else {
+                Button("Play now") { startQuiz = true }
+                    .buttonStyle(.primaryAction)
+                    .disabled(quiz == nil)
+            }
+        } else if isHost {
+            Button(isStarting ? "Starting…" : "Start quiz") { start() }
                 .buttonStyle(.primaryAction)
-                .disabled(quiz == nil || quiz?.questionCount == 0)
+                .disabled(quiz == nil || quiz?.questionCount == 0 || isStarting)
         } else {
             Button("Waiting for the host…") {}
                 .buttonStyle(.primaryAction)
@@ -210,7 +266,7 @@ struct LobbyView: View {
             MascotImage(size: 96)
             Text("This group has closed")
                 .font(.system(size: 22, weight: .bold))
-            Text("The host left, so the group isn't available anymore.")
+            Text("The host closed it, so it isn't available anymore.")
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
@@ -222,10 +278,17 @@ struct LobbyView: View {
     }
 
     // MARK: - Helpers
-    /// Adds you to the group if you aren't in it yet (e.g. after joining with a code).
-    private func joinIfNeeded() {
-        guard let group, !group.memberNames.contains(player.name) else { return }
-        _ = store.join(code: group.inviteCode, as: player.name)
+    /// Tells every phone to start. The status change then opens the quiz here too.
+    private func start() {
+        isStarting = true
+        Task {
+            do {
+                try await store.start(groupID: groupID)
+            } catch {
+                startError = error.localizedDescription
+            }
+            isStarting = false
+        }
     }
 
     /// "Sara Ahmed" → "SA"
@@ -310,43 +373,24 @@ struct WaitingSlot: View {
 
 // MARK: - Previews (sample data only shows here, never in the app)
 #Preview("Host") {
-    let quiz = QuizModel.sample
-    let group = GroupModel(
-        name: "Bio Squad",
-        hostName: "You",
-        inviteCode: "K7P2QX",
-        quizID: quiz.id,
-        memberNames: ["You", "Sara Ahmed", "Omar Ali"]
-    )
-    let store: GroupStore = {
-        let store = GroupStore()
-        store.add(group)
-        return store
-    }()
-
+    let group = GroupModel.samples[1]   // "preview-user" is the host
     return NavigationStack { LobbyView(groupID: group.id) }
-        .environmentObject(store)
-        .environmentObject(LibraryStore(quizzes: [quiz]))
-        .environmentObject(PlayerStore())
+        .environmentObject(GroupStore(groups: [group]))
+        .environmentObject(LibraryStore())
+        .environmentObject(PlayerStore(name: "Noor"))
 }
 
 #Preview("Player") {
-    let quiz = QuizModel.sample
-    let group = GroupModel(
-        name: "Bio Squad",
-        hostName: "Sara Ahmed",
-        inviteCode: "K7P2QX",
-        quizID: quiz.id,
-        memberNames: ["Sara Ahmed", "Omar Ali", "You"]
-    )
-    let store: GroupStore = {
-        let store = GroupStore()
-        store.add(group)
-        return store
-    }()
-
+    let group = GroupModel.samples[0]   // someone else is the host
     return NavigationStack { LobbyView(groupID: group.id) }
-        .environmentObject(store)
-        .environmentObject(LibraryStore(quizzes: [quiz]))
-        .environmentObject(PlayerStore())
+        .environmentObject(GroupStore(groups: [group]))
+        .environmentObject(LibraryStore())
+        .environmentObject(PlayerStore(name: "Noor"))
+}
+
+#Preview("Closed") {
+    NavigationStack { LobbyView(groupID: UUID()) }
+        .environmentObject(GroupStore())
+        .environmentObject(LibraryStore())
+        .environmentObject(PlayerStore(name: "Noor"))
 }

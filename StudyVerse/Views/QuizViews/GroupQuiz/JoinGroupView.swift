@@ -1,6 +1,6 @@
 //
 //  JoinGroupView.swift
-//  QuizTest
+//  StudyVerse
 //
 //  Created by Noori on 22/11/2026.
 //
@@ -134,14 +134,16 @@ struct JoinGroupView: View {
             }
             .buttonStyle(.primaryAction)
         } else {
-            Button("Join") {
-                if let group = viewModel.join(using: store, as: player.name) {
-                    codeFocused = false
-                    joinedGroup = group
+            Button(viewModel.isJoining ? "Joining…" : "Join") {
+                Task {
+                    if let group = await viewModel.join(using: store, as: player.name) {
+                        codeFocused = false
+                        joinedGroup = group
+                    }
                 }
             }
             .buttonStyle(.primaryAction)
-            .disabled(!viewModel.isComplete)
+            .disabled(!viewModel.isComplete || viewModel.isJoining)
         }
     }
 }

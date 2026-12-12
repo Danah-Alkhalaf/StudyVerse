@@ -1,6 +1,6 @@
 //
 //  QuizQuestionView.swift
-//  QuizTest
+//  StudyVerse
 //
 
 import SwiftUI
@@ -12,19 +12,45 @@ struct QuizAssignmentInfo: Hashable {
     var dueDate: Date?
 }
 
+// MARK: - Sending a finished result somewhere else
+/// Also sends the finished result online: to the group's ranking (set by LobbyView)
+/// or to the tutor's channel (set by the channel quiz flow).
+/// Wrapped in a struct, like `ExitQuizFlowAction`, so it can live in the environment.
+struct SubmitQuizResultAction {
+    private let action: @MainActor (QuizResultModel) async -> Void
+
+    init(_ action: @escaping @MainActor (QuizResultModel) async -> Void) {
+        self.action = action
+    }
+
+    @MainActor
+    func callAsFunction(_ result: QuizResultModel) async {
+        await action(result)
+    }
+}
+
+extension EnvironmentValues {
+    /// nil = the result is only kept on this phone (history, coins and XP).
+    @Entry var submitQuizResult: SubmitQuizResultAction? = nil
+}
+
 /// Screens 9 and 12: answering quiz questions.
-/// Group quizzes: no `assignment`. Channel quizzes: pass `assignment` to show the banner, ✕ exit and the deadline.
+/// Group quizzes: pass `groupID` so the results screen shows the group's ranking.
+/// Channel quizzes: pass `assignment` to show the banner, ✕ exit and the deadline.
 struct QuizQuestionView: View {
     @StateObject private var viewModel: QuizPlayerViewModel
     @EnvironmentObject private var player: PlayerStore
     @Environment(\.quizHistory) private var history
+    @Environment(\.submitQuizResult) private var submitResult
     @Environment(\.dismiss) private var dismiss
     @State private var showExitConfirmation = false
     private let assignment: QuizAssignmentInfo?
+    private let groupID: UUID?
 
-    init(quiz: QuizModel, assignment: QuizAssignmentInfo? = nil) {
+    init(quiz: QuizModel, assignment: QuizAssignmentInfo? = nil, groupID: UUID? = nil) {
         _viewModel = StateObject(wrappedValue: QuizPlayerViewModel(quiz: quiz, deadline: assignment?.dueDate))
         self.assignment = assignment
+        self.groupID = groupID
     }
 
     var body: some View {
@@ -94,6 +120,11 @@ struct QuizQuestionView: View {
                 mode: assignment == nil ? .group : .channel,
                 channelName: assignment?.channelName
             ))
+
+            // Send it online too (group ranking or the tutor's channel), if this flow wants that.
+            if let submitResult {
+                Task { await submitResult(result) }
+            }
         }
         .confirmationDialog("Leave the quiz?", isPresented: $showExitConfirmation, titleVisibility: .visible) {
             Button("Leave quiz", role: .destructive) { dismiss() }
@@ -110,7 +141,8 @@ struct QuizQuestionView: View {
             QuizResultsView(
                 quiz: viewModel.quiz,
                 result: result,
-                kind: assignment == nil ? .group : .channel
+                kind: assignment == nil ? .group : .channel,
+                groupID: groupID
             )
         }
     }

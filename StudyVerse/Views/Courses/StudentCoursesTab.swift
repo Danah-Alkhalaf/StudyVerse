@@ -40,7 +40,7 @@ struct StudentCoursesTab: View {
     @State private var section: Section = .courses
 
     // Noor's Group Quiz screens read these from the environment.
-    @StateObject private var groupStore = GroupStore()
+    @StateObject private var groupStore = GroupStore()          // live groups once connected
     @StateObject private var libraryStore = LibraryStore()      // filled from the lessons' quizzes
     @StateObject private var playerStore: PlayerStore           // real coins + XP once connected
     @StateObject private var historyStore: QuizHistoryStore     // finished quizzes, saved per account
@@ -92,10 +92,12 @@ struct StudentCoursesTab: View {
         .onAppear {
             store.start()
             playerStore.connectToAccount()
+            groupStore.connect()
         }
         .onDisappear {
             store.stop()
             playerStore.disconnect()
+            groupStore.disconnect()
         }
         // Keep the quiz library in step with the lessons' generated quizzes.
         .onChange(of: store.lessons, initial: true) { _, lessons in

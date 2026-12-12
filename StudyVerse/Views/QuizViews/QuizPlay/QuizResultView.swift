@@ -1,6 +1,6 @@
 //
 //  QuizResultsView.swift
-//  QuizTest
+//  StudyVerse
 //
 
 import SwiftUI
@@ -39,6 +39,8 @@ struct QuizResultsView: View {
     let kind: Kind
     /// true when opened from Quiz history (just goes back, no celebration).
     var isReview = false
+    /// Group quizzes: shows the group's live ranking.
+    var groupID: UUID? = nil
 
     @EnvironmentObject private var player: PlayerStore
     @Environment(\.dismiss) private var dismiss
@@ -57,6 +59,9 @@ struct QuizResultsView: View {
                         header
                         scoreCard
                         statsGrid
+                        if let groupID, !isReview {
+                            GroupRankingCard(groupID: groupID)
+                        }
                         rewardsCard
                         if !isReview {
                             levelCard

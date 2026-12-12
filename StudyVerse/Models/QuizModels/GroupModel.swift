@@ -1,43 +1,91 @@
 //
 //  GroupModel.swift
-//  QuizTest
+//  StudyVerse
 //
 //  Created by Noori on 22/11/2026.
+//
+//  Firestore layout
+//    quizGroups/{groupId}                  -> GroupModel (groupId = id.uuidString)
+//    quizGroups/{groupId}/results/{uid}    -> GroupPlayerResult (one per player)
 //
 
 import Foundation
 
 /// A group that students create or join to play a quiz together.
+/// Saved in Firestore, so everyone in the lobby sees the same members and the host's Start.
 struct GroupModel: Identifiable, Codable, Hashable {
+    enum Status: String, Codable {
+        case waiting   // in the lobby, people can still join
+        case playing   // the host started the quiz
+    }
+
     let id: UUID
     var name: String
+    var hostID: String
     var hostName: String
     var inviteCode: String
     var quizID: UUID?
+    /// A copy of the quiz, so players who don't have it in their own library can still play it.
+    var quiz: QuizModel?
+    /// Player user IDs, in the order they joined (the host is first).
+    var memberIDs: [String]
+    /// Player names, in the same order as `memberIDs`.
     var memberNames: [String]
     var maxMembers: Int
+    var status: Status
+    var startedAt: Date?
+    var createdAt: Date
 
     init(
         id: UUID = UUID(),
         name: String,
+        hostID: String,
         hostName: String,
         inviteCode: String,
-        quizID: UUID? = nil,
+        quiz: QuizModel? = nil,
+        memberIDs: [String] = [],
         memberNames: [String] = [],
-        maxMembers: Int = 6
+        maxMembers: Int = 6,
+        status: Status = .waiting,
+        startedAt: Date? = nil,
+        createdAt: Date = Date()
     ) {
         self.id = id
         self.name = name
+        self.hostID = hostID
         self.hostName = hostName
         self.inviteCode = inviteCode
-        self.quizID = quizID
+        self.quizID = quiz?.id
+        self.quiz = quiz
+        self.memberIDs = memberIDs
         self.memberNames = memberNames
         self.maxMembers = maxMembers
+        self.status = status
+        self.startedAt = startedAt
+        self.createdAt = createdAt
     }
 
-    var memberCount: Int { memberNames.count }
+    var memberCount: Int { memberIDs.count }
 
     var isFull: Bool { memberCount >= maxMembers }
+
+    var hasStarted: Bool { status == .playing }
+
+    func isHost(_ userID: String) -> Bool { hostID == userID }
+
+    func contains(_ userID: String) -> Bool { memberIDs.contains(userID) }
+
+    /// The name saved for this player, if they're in the group.
+    func name(of userID: String) -> String? {
+        guard let index = memberIDs.firstIndex(of: userID),
+              memberNames.indices.contains(index) else { return nil }
+        return memberNames[index]
+    }
+
+    /// Every player as (id, name), in join order.
+    var members: [(id: String, name: String)] {
+        zip(memberIDs, memberNames).map { (id: $0, name: $1) }
+    }
 
     /// First letters of the first two words, e.g. "Bio Night Cram" → "BN".
     var initials: String {
@@ -50,14 +98,30 @@ struct GroupModel: Identifiable, Codable, Hashable {
     }
 }
 
-// MARK: - Sample data
+/// One player's finished quiz in a group (for the live ranking).
+struct GroupPlayerResult: Identifiable, Codable, Hashable {
+    var id: String { playerID }
+
+    let playerID: String
+    let playerName: String
+    let result: QuizResultModel
+}
+
+// MARK: - Sample data (previews only)
 extension GroupModel {
     static let samples: [GroupModel] = [
-        GroupModel(name: "Joins Practice", hostName: "Ahmed", inviteCode: "ABC123",
-                   memberNames: ["Ahmed", "Lina", "Omar"]),
-        GroupModel(name: "Bio Night Cram", hostName: "Lina", inviteCode: "BIO456",
-                   memberNames: ["Lina", "Sara", "Fatima", "Omar", "Ali"]),
-        GroupModel(name: "Calc Crew", hostName: "Omar", inviteCode: "CAL789",
-                   memberNames: ["Omar", "Noor"])
+        GroupModel(name: "Joins Practice", hostID: "u-ahmed", hostName: "Ahmed", inviteCode: "ABC123",
+                   quiz: QuizModel.sample,
+                   memberIDs: ["u-ahmed", "u-lina", "preview-user"],
+                   memberNames: ["Ahmed", "Lina", "Noor"]),
+        GroupModel(name: "Bio Night Cram", hostID: "preview-user", hostName: "Noor", inviteCode: "BIO456",
+                   quiz: QuizModel.sample,
+                   memberIDs: ["preview-user", "u-sara", "u-fatima"],
+                   memberNames: ["Noor", "Sara", "Fatima"]),
+        GroupModel(name: "Calc Crew", hostID: "u-omar", hostName: "Omar", inviteCode: "CAL789",
+                   quiz: QuizModel.sample,
+                   memberIDs: ["u-omar", "preview-user"],
+                   memberNames: ["Omar", "Noor"],
+                   status: .playing)
     ]
 }

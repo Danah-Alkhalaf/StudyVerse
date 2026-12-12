@@ -1,6 +1,6 @@
 //
 //  QuizCreateGroupView.swift
-//  QuizTest
+//  StudyVerse
 //
 
 import SwiftUI
@@ -14,6 +14,8 @@ struct QuizCreateGroupView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var createdGroup: GroupModel?
+    @State private var isCreating = false
+    @State private var createError: String?
     /// How many letters of the code have "arrived" (for the fill-in animation).
     @State private var revealedCount = 0
     @FocusState private var nameFocused: Bool
@@ -49,9 +51,9 @@ struct QuizCreateGroupView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
 
-                Button("Create") { create() }
+                Button(isCreating ? "Creating…" : "Create") { create() }
                     .buttonStyle(.primaryAction)
-                    .disabled(!viewModel.canCreate || !isCodeReady)
+                    .disabled(!viewModel.canCreate || !isCodeReady || isCreating)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 12)
             }
@@ -65,6 +67,14 @@ struct QuizCreateGroupView: View {
         }
         .navigationDestination(item: $createdGroup) { group in
             LobbyView(groupID: group.id)
+        }
+        .alert("Couldn't create the group", isPresented: Binding(
+            get: { createError != nil },
+            set: { if !$0 { createError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(createError ?? "")
         }
     }
 
@@ -208,11 +218,21 @@ struct QuizCreateGroupView: View {
     }
 
     // MARK: - Create
+    /// Saves the group online, then opens its lobby.
     private func create() {
         nameFocused = false
-        guard let group = viewModel.createGroup(hostName: player.name) else { return }
-        store.add(group)
-        createdGroup = group
+        guard let group = viewModel.createGroup(hostID: store.userID,
+                                                hostName: player.name,
+                                                library: library) else { return }
+        isCreating = true
+        Task {
+            do {
+                createdGroup = try await store.create(group)
+            } catch {
+                createError = error.localizedDescription
+            }
+            isCreating = false
+        }
     }
 }
 
