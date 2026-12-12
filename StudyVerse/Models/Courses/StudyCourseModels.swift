@@ -108,6 +108,28 @@ struct LessonProgress: Codable, Equatable {
     var flashcardsSeen = 0          // highest card reached in the deck
     var quizAnswered = 0            // most questions answered in one attempt
     var bestScore: Int? = nil       // best quiz score, in percent
+    var lastAttempt: PracticeAttempt? = nil   // for "Review last attempt"
+}
+
+/// A finished practice quiz, saved so the student can look back at it
+/// without retaking it.
+struct PracticeAttempt: Codable, Equatable {
+    /// Question id -> the option the student picked (unanswered ones are missing).
+    var answers: [String: Int]
+    var questionIds: [String]           // the quiz this attempt belongs to
+    var correctCount: Int
+    var questionCount: Int
+    var scorePercent: Int
+    var hintsUsed: Int
+    var xpEarned: Int
+    var timedOut: Bool
+    var finishedAt: Date
+
+    /// Only reviewable while the lesson still has the same quiz
+    /// (after "Create more" makes a new quiz, the old answers no longer fit).
+    func matches(_ quiz: PracticeQuiz) -> Bool {
+        questionIds == quiz.questions.map(\.id)
+    }
 }
 
 // MARK: - Generated material
