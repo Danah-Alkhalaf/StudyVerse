@@ -6,13 +6,12 @@
 //
 //  Turns a PDF's text into notes, a summary, flashcards and a quiz.
 //
-//  The AI service will be added later. Until then the app uses
-//  PlaceholderContentGenerator, which builds simple material straight from
-//  the PDF's sentences (fill-in-the-blank cards and questions), so every
-//  screen can be built and tested with real data.
-//
-//  To switch to the AI later: write an `AIContentGenerator` that conforms to
-//  `StudyContentGenerator`, and change `ContentGeneration.current`.
+//  - GeminiContentGenerator: the real one. Uses Dana's AIService (Gemini) to
+//    write notes, a summary, flashcards and a practice quiz.
+//  - PlaceholderContentGenerator: used only when there is no Gemini key on
+//    this Mac (Secrets.plist), so teammates without a key can still test.
+//    It builds simple material from the PDF's own sentences, and lessons
+//    made with it show a "Sample material" note.
 //
 
 import Foundation
@@ -23,6 +22,8 @@ struct GeneratedContent {
     var flashcards: [Flashcard] = []
     var quiz: PracticeQuiz?
     var isSample = false
+    /// Parts that couldn't be made, with the reason (e.g. Gemini was busy).
+    var failures: [ContentKind: String] = [:]
 
     var isEmpty: Bool {
         notes.isEmpty && summary.isEmpty && flashcards.isEmpty && (quiz?.questions.isEmpty ?? true)
@@ -30,12 +31,122 @@ struct GeneratedContent {
 }
 
 protocol StudyContentGenerator {
-    func generate(from text: String, title: String, kinds: Set<ContentKind>) async throws -> GeneratedContent
+    /// `onStep` is called as each part starts (for "Creating notes… 1 of 4").
+    func generate(from text: String, title: String, kinds: Set<ContentKind>,
+                  onStep: @escaping (ContentKind) -> Void) async throws -> GeneratedContent
 }
 
 enum ContentGeneration {
-    /// The generator the app uses. Swap this for the AI one later.
-    static let current: StudyContentGenerator = PlaceholderContentGenerator()
+    /// Gemini when a key is set up, otherwise the sample generator.
+    static var current: StudyContentGenerator {
+        GeminiConfig.apiKey == nil ? PlaceholderContentGenerator() : GeminiContentGenerator()
+    }
+
+    static var usesAI: Bool { GeminiConfig.apiKey != nil }
+}
+
+// MARK: - Gemini (Dana's AIService)
+
+struct GeminiContentGenerator: StudyContentGenerator {
+    var questionCount = 10
+    var flashcardCount = 15
+
+    /// Makes the chosen parts ONE AFTER ANOTHER (the free Gemini plan only
+    /// allows a few requests a minute), retrying when Gemini is busy. Parts
+    /// that still fail are listed in `failures`; it only throws when nothing
+    /// could be made at all.
+    func generate(from text: String, title: String, kinds: Set<ContentKind>,
+                  onStep: @escaping (ContentKind) -> Void) async throws -> GeneratedContent {
+        let ai = AIService.shared
+        var content = GeneratedContent(isSample: false)
+        var firstError: Error?
+
+        for kind in ContentKind.allCases where kinds.contains(kind) {
+            onStep(kind)
+            do {
+                switch kind {
+                case .notes:
+                    content.notes = try await withRetry { try await ai.generateNotes(from: text, title: title) }
+                case .summary:
+                    content.summary = try await withRetry { try await ai.generateSummary(from: text, title: title) }
+                case .flashcards:
+                    content.flashcards = try await withRetry {
+                        try await ai.generateFlashcards(from: text, title: title, count: flashcardCount)
+                    }
+                case .quiz:
+                    let questions = try await withRetry {
+                        try await ai.generateQuiz(from: text, title: title, questionCount: questionCount)
+                    }
+                    guard let quiz = Self.practiceQuiz(from: questions) else { throw AIServiceError.invalidResponse }
+                    content.quiz = quiz
+                }
+            } catch {
+                print("❌ Couldn't generate \(kind.title):", error.localizedDescription)
+                firstError = firstError ?? error
+                content.failures[kind] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+        }
+
+        if content.isEmpty {
+            throw firstError ?? ContentGenerationError.notEnoughText
+        }
+        return content
+    }
+
+    /// Tries again (after 8 s, then 16 s) when Gemini is busy, overloaded or slow.
+    private func withRetry<T>(_ work: () async throws -> T) async throws -> T {
+        var attempt = 1
+        while true {
+            do {
+                return try await work()
+            } catch let error as AIServiceError {
+                guard attempt < 3, Self.isWorthRetrying(error) else { throw error }
+                try await Task.sleep(for: .seconds(8 * attempt))
+                attempt += 1
+            }
+        }
+    }
+
+    private static func isWorthRetrying(_ error: AIServiceError) -> Bool {
+        switch error {
+        case .rateLimited, .emptyResponse, .invalidResponse: return true
+        case .server(let code, _):                           return code >= 500
+        case .network(let message):                          return message.contains("too long")
+        default:                                             return false
+        }
+    }
+
+    /// Turns Gemini's questions (quiz team's QuestionModel) into the lesson's
+    /// practice quiz. Each question gets two hints: Gemini's hint, then a
+    /// second clue; each one crosses out a wrong option.
+    static func practiceQuiz(from questions: [QuestionModel]) -> PracticeQuiz? {
+        let items = questions.compactMap { question -> PracticeQuestion? in
+            guard question.options.count >= 2,
+                  question.options.indices.contains(question.correctAnswerIndex) else { return nil }
+            let wrong = question.options.indices
+                .filter { $0 != question.correctAnswerIndex }
+                .shuffled()
+            var hints: [QuizHint] = []
+            if let first = wrong.first {
+                hints.append(QuizHint(text: question.hasHint ? question.hint! : "I crossed out one wrong answer.",
+                                      rulesOutIndex: first))
+            }
+            if wrong.count > 2 {
+                hints.append(QuizHint(text: "Here's another one: I crossed out a second wrong answer.",
+                                      rulesOutIndex: wrong[1]))
+            }
+            return PracticeQuestion(prompt: question.text,
+                                    code: nil,
+                                    options: question.options,
+                                    correctIndex: question.correctAnswerIndex,
+                                    difficulty: .unrated,
+                                    hints: hints)
+        }
+        guard !items.isEmpty else { return nil }
+        return PracticeQuiz(minutes: max(2, Int((Double(items.count) * 0.8).rounded(.up))),
+                            xpReward: 100,
+                            questions: items)
+    }
 }
 
 enum ContentGenerationError: LocalizedError {
@@ -49,7 +160,8 @@ enum ContentGenerationError: LocalizedError {
 
 struct PlaceholderContentGenerator: StudyContentGenerator {
 
-    func generate(from text: String, title: String, kinds: Set<ContentKind>) async throws -> GeneratedContent {
+    func generate(from text: String, title: String, kinds: Set<ContentKind>,
+                  onStep: @escaping (ContentKind) -> Void) async throws -> GeneratedContent {
         try? await Task.sleep(for: .milliseconds(700))       // feels like real generation
 
         let sentences = Self.sentences(in: text)

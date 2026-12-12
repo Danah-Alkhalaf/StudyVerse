@@ -58,6 +58,7 @@ struct AddCourseView: View {
                 .padding(.bottom, AppTheme.spacing)
         }
         .studyverseBackground()
+        .hidesFloatingTabBar()          // the Add button sits at the bottom
         .onChange(of: name) { _, _ in saveError = nil }
     }
 

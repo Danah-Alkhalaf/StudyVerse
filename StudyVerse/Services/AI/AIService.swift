@@ -439,7 +439,10 @@ private extension String {
 //
 
 struct AIContentGenerator: StudyContentGenerator {
-    func generate(from text: String, title: String, kinds: Set<ContentKind>) async throws -> GeneratedContent {
+    // Not used by the app: Courses uses GeminiContentGenerator (StudyContentGenerator.swift),
+    // which goes one part at a time and retries. `onStep` added so this still compiles.
+    func generate(from text: String, title: String, kinds: Set<ContentKind>,
+                  onStep: @escaping (ContentKind) -> Void) async throws -> GeneratedContent {
         let ai = AIService.shared
         async let notes: [NoteSection] = kinds.contains(.notes) ? ai.generateNotes(from: text, title: title) : []
         async let summary: [SummarySection] = kinds.contains(.summary) ? ai.generateSummary(from: text, title: title) : []

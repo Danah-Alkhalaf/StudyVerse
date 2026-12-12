@@ -83,6 +83,11 @@ private struct QuizPlayContent: View {
     let viewModel: PracticeQuizViewModel
     var onClose: () -> Void
 
+    /// The mascot explains hints and the timer once, the first time this
+    /// student starts a practice quiz (remembered on this device).
+    @State private var showsFirstTimeTip = !UserDefaults.standard.bool(forKey: QuizPlayContent.tipKey)
+    private static var tipKey: String { "practiceQuizTipSeen.\(CurrentUser.id)" }
+
     private let letters = ["A", "B", "C", "D", "E", "F"]
 
     var body: some View {
@@ -166,8 +171,10 @@ private struct QuizPlayContent: View {
     private var questionCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                CourseInfoChip(text: viewModel.question.difficulty.label,
-                               style: viewModel.hintsShownHere > 0 ? .dark : .plain)
+                if viewModel.question.difficulty != .unrated {
+                    CourseInfoChip(text: viewModel.question.difficulty.label,
+                                   style: viewModel.hintsShownHere > 0 ? .dark : .plain)
+                }
                 if viewModel.hintsShownHere > 0 {
                     CourseInfoChip(text: "Hint \(viewModel.hintsShownHere) used · −\(viewModel.hintsShownHere * PracticeQuiz.hintCost) XP")
                 }
@@ -255,7 +262,21 @@ private struct QuizPlayContent: View {
     @ViewBuilder
     private var mascot: some View {
         let question = viewModel.question
-        if viewModel.isHintPanelOpen, viewModel.hintsShownHere > 0 {
+        if showsFirstTimeTip {
+            mascotRow {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("FIRST QUIZ? QUICK TIP")
+                        .font(.caption2.bold())
+                        .tracking(0.6)
+                    Text("I can give you hints, but each one costs \(PracticeQuiz.hintCost) XP. The quiz ends when the timer runs out, so keep an eye on it. Good luck!")
+                        .font(.footnote)
+                    bubbleButton("Got it", filled: true) {
+                        UserDefaults.standard.set(true, forKey: Self.tipKey)
+                        withAnimation { showsFirstTimeTip = false }
+                    }
+                }
+            }
+        } else if viewModel.isHintPanelOpen, viewModel.hintsShownHere > 0 {
             let hint = question.hints[viewModel.hintsShownHere - 1]
             mascotRow {
                 VStack(alignment: .leading, spacing: 8) {

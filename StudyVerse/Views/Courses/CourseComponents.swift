@@ -9,12 +9,16 @@
 //
 
 import SwiftUI
+import UIKit
 
 // MARK: - Colors used only by Courses
 
 enum CourseColors {
     static let doneFill = Color(hex: "#FBEFC4")       // yellow "Done" / "My upload" chip
     static let codeFill = Color.white.opacity(0.75)   // code snippet box
+    /// Body text for reading (notes, summary): a darker, calmer shade than the
+    /// purple headings, so long text is easier on the eyes.
+    static let readingText = Color(hex: "#2E2C45")
 }
 
 // MARK: - Pill switch
@@ -238,4 +242,45 @@ struct ChipFlowLayout: Layout {
     }
     .padding(AppTheme.screenPadding)
     .studyverseBackground()
+}
+
+// MARK: - Justified text
+
+/// Reading text with both edges lined up (justified), for notes and summaries.
+/// SwiftUI's Text can't justify, so this wraps a UILabel. Long words may be
+/// hyphenated a little so lines don't get big gaps between words.
+/// Uses the Body text style, so it follows the user's text size setting.
+struct JustifiedText: UIViewRepresentable {
+    let text: String
+    var textStyle: UIFont.TextStyle = .body
+    var color: Color = CourseColors.readingText
+    var lineSpacing: CGFloat = 6
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.adjustsFontForContentSizeCategory = true
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .justified
+        paragraph.lineSpacing = lineSpacing
+        paragraph.hyphenationFactor = 0.3
+        label.attributedText = NSAttributedString(string: text, attributes: [
+            .font: UIFont.preferredFont(forTextStyle: textStyle),
+            .foregroundColor: UIColor(color),
+            .paragraphStyle: paragraph
+        ])
+    }
+
+    /// Takes the width SwiftUI offers and grows as tall as the text needs.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView label: UILabel, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        let fitted = label.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: ceil(fitted.height))
+    }
 }

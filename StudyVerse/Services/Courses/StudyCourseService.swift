@@ -11,6 +11,15 @@
 import Foundation
 import FirebaseFirestore
 
+/// Only the material fields of a lesson (progress and details stay as they are).
+private struct LessonContentPatch: Encodable {
+    var notes: [NoteSection]
+    var summary: [SummarySection]
+    var flashcards: [Flashcard]
+    var quiz: PracticeQuiz?
+    var isSampleContent: Bool
+}
+
 @MainActor
 final class StudyCourseService {
     static let shared = StudyCourseService()
@@ -75,6 +84,21 @@ final class StudyCourseService {
                       forDocument: ref.collection("source").document("text"))
         try await batch.commit()
         return ref.documentID
+    }
+
+    /// The PDF text saved with a lesson (used to create more material later).
+    func sourceText(lessonId: String, uid: String) async throws -> String {
+        let document = try await lessons(uid).document(lessonId).collection("source").document("text").getDocument()
+        return document.data()?["text"] as? String ?? ""
+    }
+
+    /// Saves a lesson's generated material (after "Create more").
+    func updateContent(of lesson: LessonModel, uid: String) async throws {
+        guard let id = lesson.id else { return }
+        let patch = LessonContentPatch(notes: lesson.notes, summary: lesson.summary,
+                                       flashcards: lesson.flashcards, quiz: lesson.quiz,
+                                       isSampleContent: lesson.isSampleContent)
+        try await lessons(uid).document(id).updateData(try Firestore.Encoder().encode(patch))
     }
 
     func updateProgress(_ progress: LessonProgress, lessonId: String, uid: String) async throws {

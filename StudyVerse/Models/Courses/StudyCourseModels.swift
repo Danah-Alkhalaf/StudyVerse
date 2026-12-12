@@ -140,12 +140,14 @@ struct PracticeQuiz: Codable, Equatable {
 
 enum QuestionDifficulty: String, Codable {
     case easy, medium, hard
+    case unrated            // AI questions: no difficulty chip is shown
 
     var label: String {
         switch self {
-        case .easy:   return "Easy"
-        case .medium: return "Medium"
-        case .hard:   return "Hard"
+        case .easy:    return "Easy"
+        case .medium:  return "Medium"
+        case .hard:    return "Hard"
+        case .unrated: return ""
         }
     }
 }
