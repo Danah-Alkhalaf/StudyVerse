@@ -59,9 +59,11 @@ struct PracticeQuizView: View {
         guard let viewModel else { return }
         let answered = viewModel.answeredCount
         let score = viewModel.scorePercent
+        let attempt = viewModel.makeAttempt()
         store.updateProgress(of: lessonId) { progress in
             progress.quizAnswered = max(progress.quizAnswered, answered)
             progress.bestScore = max(progress.bestScore ?? 0, score)
+            progress.lastAttempt = attempt                 // kept for "Review last attempt"
         }
 
         let xp = viewModel.xpEarned

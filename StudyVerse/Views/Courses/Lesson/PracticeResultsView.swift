@@ -13,6 +13,9 @@ import SwiftUI
 struct PracticeResultsView: View {
     let viewModel: PracticeQuizViewModel
     let xpMessage: String?
+    var title = "Results"
+    var subtitle: String? = nil         // e.g. "Your attempt on 12 Dec"
+    var doneTitle = "Back to lesson"
     var onRetry: () -> Void
     var onDone: () -> Void
 
@@ -20,7 +23,13 @@ struct PracticeResultsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(title: "Results")
+            ScreenHeader(title: title)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .padding(.bottom, 8)
+            }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: AppTheme.spacing) {
@@ -30,7 +39,7 @@ struct PracticeResultsView: View {
                         answerCard(i, question)
                     }
                     PrimaryButton(title: "Try again", action: onRetry)
-                    SecondaryButton(title: "Back to lesson", action: onDone)
+                    SecondaryButton(title: doneTitle, action: onDone)
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
                 .padding(.bottom, 24)
