@@ -229,11 +229,12 @@ struct DirectMessageView: View {
         .fileImporter(isPresented: $showsDocumentPicker, allowedContentTypes: [.pdf]) { result in
             Task { await viewModel.attachDocument(result) }
         }
-        .alert("Sharing quizzes is coming soon", isPresented: $showsQuizComingSoon) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Soon you'll be able to send a practice quiz from Courses to this chat.")
-        }
+        .studyPopup(isPresented: $showsQuizComingSoon,
+                    icon: "checklist",
+                    title: "Sharing quizzes is coming soon",
+                    message: "Soon you'll be able to send a practice quiz from Courses to this chat.",
+                    actionTitle: "OK",
+                    cancelTitle: nil)
     }
 
     /// + menu, message box and Send button.

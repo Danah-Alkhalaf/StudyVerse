@@ -31,11 +31,12 @@ struct NewMessageView: View {
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
             }
         }
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
+        .studyPopup(isPresented: errorBinding,
+                    icon: "exclamationmark.triangle",
+                    title: "Something went wrong",
+                    message: viewModel.errorMessage ?? "",
+                    actionTitle: "OK",
+                    cancelTitle: nil)
     }
 
     private var errorBinding: Binding<Bool> {

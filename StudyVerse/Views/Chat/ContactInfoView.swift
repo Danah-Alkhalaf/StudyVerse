@@ -70,11 +70,12 @@ struct ContactInfoView: View {
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
             }
         }
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
+        .studyPopup(isPresented: errorBinding,
+                    icon: "exclamationmark.triangle",
+                    title: "Something went wrong",
+                    message: viewModel.errorMessage ?? "",
+                    actionTitle: "OK",
+                    cancelTitle: nil)
     }
 
     // MARK: - Content
@@ -260,12 +261,11 @@ struct ContactInfoView: View {
                     .padding(.bottom, 8)
             }
         }
-        .confirmationDialog("Block \(user.handle)?", isPresented: $confirmBlock, titleVisibility: .visible) {
-            Button("Block", role: .destructive) { setBlocked(true, user: user) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your chat with them will be hidden and they won't appear when you start a new chat. They won't be told. You can unblock them here any time.")
-        }
+        .studyPopup(isPresented: $confirmBlock,
+                    icon: "nosign",
+                    title: "Block \(user.handle)?",
+                    message: "Your chat with them will be hidden and they won't appear when you start a new chat. They won't be told. You can unblock them any time.",
+                    actionTitle: "Block") { setBlocked(true, user: user) }
     }
 
     private func setBlocked(_ blocked: Bool, user: ChatUser) {
