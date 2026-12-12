@@ -59,6 +59,11 @@ final class ChatsListViewModel {
             .filter { chat in
                 searchText.isEmpty || title(for: chat).localizedCaseInsensitiveContains(searchText)
             }
+            .filter { chat in
+                // Your 1-to-1 chats with people you blocked are hidden
+                guard !chat.isGroup, let otherId = otherParticipant(in: chat) else { return true }
+                return !BlockList.shared.isBlocked(otherId)
+            }
     }
 
     /// Group name for groups, "@username" of the other person for 1-to-1 chats.
@@ -68,6 +73,12 @@ final class ChatsListViewModel {
         }
         guard let otherId = otherParticipant(in: chat) else { return "Chat" }
         return users[otherId]?.handle ?? "Loading…"
+    }
+
+    /// The other person's avatar in a 1-to-1 chat (nil for groups).
+    func avatar(for chat: ChatModel) -> AvatarConfig? {
+        guard !chat.isGroup, let otherId = otherParticipant(in: chat) else { return nil }
+        return users[otherId]?.avatar
     }
 
     /// The grey line under the title: "You: …", "@dana: …" (groups) or just the message.

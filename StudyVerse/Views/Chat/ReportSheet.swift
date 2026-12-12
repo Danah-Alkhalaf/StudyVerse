@@ -42,11 +42,12 @@ struct ReportSheet: View {
         .presentationCornerRadius(36)
         .presentationBackground(Color.svSheet)
         .interactiveDismissDisabled(isSending)
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        .studyPopup(isPresented: errorBinding,
+                    icon: "exclamationmark.triangle",
+                    title: "Something went wrong",
+                    message: errorMessage ?? "",
+                    actionTitle: "OK",
+                    cancelTitle: nil)
     }
 
     // MARK: - Form

@@ -46,19 +46,20 @@ struct GroupInfoView: View {
         .foregroundStyle(Color.svPurple)
         .navigationTitle("Group Info")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Leave \(viewModel.title)?", isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("Leave Group", role: .destructive) { Task { await leave() } }
-        } message: {
-            Text("You won't get messages from this group anymore.")
-        }
-        .confirmationDialog("Delete \(viewModel.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete Group", role: .destructive) { Task { await delete() } }
-        } message: {
-            Text("This removes the group and its messages for everyone. This can't be undone.")
-        }
+        .studyPopup(isPresented: $confirmLeave,
+                    icon: "rectangle.portrait.and.arrow.right",
+                    title: "Leave \(viewModel.title)?",
+                    message: "You won't get messages from this group anymore.",
+                    actionTitle: "Leave Group") { Task { await leave() } }
+        .studyPopup(isPresented: $confirmDelete,
+                    icon: "trash",
+                    title: "Delete \(viewModel.title)?",
+                    message: "This removes the group and its messages for everyone. This cannot be undone.",
+                    actionTitle: "Delete Group") { Task { await delete() } }
         .sheet(item: $selectedMember, onDismiss: runPendingAction) { member in
             MemberSheet(
                 handle: viewModel.handle(for: member.id),
+                avatar: viewModel.users[member.id]?.avatar,
                 fullName: viewModel.users[member.id]?.fullName ?? "",
                 role: viewModel.users[member.id]?.role ?? "",
                 isAdmin: viewModel.chat.isAdmin(member.id),
@@ -78,22 +79,19 @@ struct GroupInfoView: View {
                 ContactInfoView(userId: infoUserId)
             }
         }
-        .confirmationDialog(
-            "Remove \(viewModel.handle(for: removeTarget ?? ""))?",
-            isPresented: removeBinding,
-            titleVisibility: .visible
-        ) {
-            Button("Remove from group", role: .destructive) {
-                if let id = removeTarget { Task { await remove(id) } }
-            }
-        } message: {
-            Text("They won't see this group or its messages anymore.")
+        .studyPopup(isPresented: removeBinding,
+                    icon: "person.badge.minus",
+                    title: "Remove \(viewModel.handle(for: removeTarget ?? ""))?",
+                    message: "They won't see this group or its messages anymore.",
+                    actionTitle: "Remove") {
+            if let id = removeTarget { Task { await remove(id) } }
         }
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        .studyPopup(isPresented: errorBinding,
+                    icon: "exclamationmark.triangle",
+                    title: "Something went wrong",
+                    message: errorMessage ?? "",
+                    actionTitle: "OK",
+                    cancelTitle: nil)
         .overlay {
             if isWorking {
                 ProgressView()
@@ -203,7 +201,8 @@ struct GroupInfoView: View {
                     title: id == viewModel.currentUserId ? "You" : viewModel.handle(for: id),
                     avatarName: viewModel.handle(for: id),
                     isTutor: viewModel.isTutor(id),
-                    isAdmin: viewModel.chat.isAdmin(id)
+                    isAdmin: viewModel.chat.isAdmin(id),
+                    avatar: viewModel.users[id]?.avatar
                 )
                 if id == viewModel.currentUserId {
                     row
@@ -384,6 +383,7 @@ enum MemberAction {
 /// Sized to its content (no empty space) and styled like the app's other sheets.
 struct MemberSheet: View {
     let handle: String
+    var avatar: AvatarConfig? = nil
     let fullName: String
     let role: String
     let isAdmin: Bool
@@ -412,7 +412,7 @@ struct MemberSheet: View {
                 .padding(.top, 10)
                 .padding(.bottom, 20)
 
-            AvatarView(name: handle, size: AvatarSize.large)
+            AvatarView(name: handle, size: AvatarSize.large, avatar: avatar)
                 .padding(.bottom, 16)
 
             Text(handle)

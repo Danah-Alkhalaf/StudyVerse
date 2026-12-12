@@ -71,11 +71,14 @@ struct MessageAttachmentView: View {
 
     @State private var showsPhoto = false
     @State private var previewURL: URL?
+    @State private var downloadedImage: UIImage?
+    @State private var isDownloading = false
+    @State private var downloadFailed = false
 
     var body: some View {
         switch attachment.kind {
         case .photo:
-            if let image = ChatAttachments.image(for: attachment, key: messageId) {
+            if let image = downloadedImage ?? ChatAttachments.image(for: attachment, key: messageId) {
                 Button { showsPhoto = true } label: {
                     Image(uiImage: image)
                         .resizable()
@@ -89,6 +92,14 @@ struct MessageAttachmentView: View {
                 .fullScreenCover(isPresented: $showsPhoto) {
                     PhotoViewer(image: image)
                 }
+            } else if attachment.url != nil && !downloadFailed {
+                // Uploaded photo: download it once
+                ProgressView()
+                    .frame(width: 220, height: 160)
+                    .task(id: messageId) {
+                        downloadedImage = await ChatAttachments.downloadImage(for: attachment, key: messageId)
+                        downloadFailed = downloadedImage == nil
+                    }
             } else {
                 unavailable
             }
@@ -96,8 +107,12 @@ struct MessageAttachmentView: View {
         case .document:
             Button(action: openDocument) {
                 HStack(spacing: 10) {
-                    Image(systemName: "doc.richtext.fill")
-                        .font(.title2)
+                    if isDownloading {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "doc.richtext.fill")
+                            .font(.title2)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(attachment.fileName)
                             .font(.subheadline.weight(.semibold))
@@ -128,15 +143,22 @@ struct MessageAttachmentView: View {
             .foregroundStyle(isMine ? Color.white : Color.svSecondary)
     }
 
-    /// Writes the PDF to a temporary file so Quick Look can show it.
+    /// Saves the PDF to a temporary file (downloading it first if it was uploaded)
+    /// so Quick Look can show it.
     private func openDocument() {
-        guard let data = attachment.fileData else { return }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(messageId)-\(attachment.fileName)")
-        if !FileManager.default.fileExists(atPath: url.path) {
-            try? data.write(to: url)
+        if FileManager.default.fileExists(atPath: url.path) {
+            previewURL = url
+            return
         }
-        previewURL = url
+        Task {
+            isDownloading = true
+            defer { isDownloading = false }
+            guard let data = await ChatAttachments.fileData(for: attachment),
+                  (try? data.write(to: url)) != nil else { return }
+            previewURL = url
+        }
     }
 }
 

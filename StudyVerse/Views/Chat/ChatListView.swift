@@ -13,7 +13,10 @@ struct ChatsListView: View {
             searchBar
             content
         }
-        .onAppear { viewModel.startListening() }
+        .onAppear {
+            viewModel.startListening()
+            BlockList.shared.start()
+        }
         .onDisappear { viewModel.stopListening() }
         .sheet(isPresented: $showCreateGroup, onDismiss: {
             // After the sheet closes, open the group that was just created
@@ -97,7 +100,8 @@ struct ChatsListView: View {
                                         time: chat.lastMessageTime,
                                         unreadCount: viewModel.unreadCount(in: chat),
                                         isGroup: chat.isGroup,
-                                        photo: chat.groupPhoto
+                                        photo: chat.groupPhoto,
+                                        avatar: viewModel.avatar(for: chat)
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -217,10 +221,11 @@ struct ChatRow: View {
     let unreadCount: Int
     let isGroup: Bool
     var photo: String? = nil
+    var avatar: AvatarConfig? = nil
 
     var body: some View {
         HStack(spacing: 12) {
-            AvatarView(name: title, isGroup: isGroup, size: AvatarSize.medium, photo: photo)
+            AvatarView(name: title, isGroup: isGroup, size: AvatarSize.medium, photo: photo, avatar: avatar)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {

@@ -31,11 +31,12 @@ struct NewMessageView: View {
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
             }
         }
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
+        .studyPopup(isPresented: errorBinding,
+                    icon: "exclamationmark.triangle",
+                    title: "Something went wrong",
+                    message: viewModel.errorMessage ?? "",
+                    actionTitle: "OK",
+                    cancelTitle: nil)
     }
 
     private var errorBinding: Binding<Bool> {
@@ -140,7 +141,7 @@ struct StudentRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                AvatarView(name: user.handle, size: AvatarSize.medium)
+                AvatarView(name: user.handle, size: AvatarSize.medium, avatar: user.avatar)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(user.handle)
                         .font(.svRowTitle)

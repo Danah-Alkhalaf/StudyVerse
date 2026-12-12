@@ -9,6 +9,10 @@ struct ContactInfoView: View {
     @State private var openedChat: ChatModel?
     @State private var showChat = false
     @State private var showReport = false
+    @State private var showProfile = false
+    @State private var confirmBlock = false
+    @State private var isBlocking = false
+    @State private var blockError: String?
     @Environment(\.dismiss) private var dismiss
 
     init(userId: String, isInsideChat: Bool = false) {
@@ -45,11 +49,19 @@ struct ContactInfoView: View {
         .background(Color.white)
         .navigationTitle("Contact Info")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await viewModel.load() }
+        .task {
+            BlockList.shared.start()
+            await viewModel.load()
+        }
         .navigationDestination(isPresented: $showChat) {
             if let openedChat {
                 DirectMessageView(chat: openedChat)
             }
+        }
+        .navigationDestination(isPresented: $showProfile) {
+            // Maira's read-only profile (avatar, level, XP, badges, courses)
+            UserProfileView(userId: viewModel.userId)
+                .hidesFloatingTabBar()
         }
         .overlay {
             if viewModel.isOpening {
@@ -58,11 +70,12 @@ struct ContactInfoView: View {
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
             }
         }
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
+        .studyPopup(isPresented: errorBinding,
+                    icon: "exclamationmark.triangle",
+                    title: "Something went wrong",
+                    message: viewModel.errorMessage ?? "",
+                    actionTitle: "OK",
+                    cancelTitle: nil)
     }
 
     // MARK: - Content
@@ -82,7 +95,11 @@ struct ContactInfoView: View {
 
     private func header(for user: ChatUser) -> some View {
         VStack(spacing: 6) {
-            AvatarView(name: user.handle, size: AvatarSize.large)
+            Button { showProfile = true } label: {
+                AvatarView(name: user.handle, size: AvatarSize.large, avatar: user.avatar)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("View \(user.handle)'s profile")
             Text(user.handle)
                 .font(.svProfileName)
                 .padding(.top, 6)
@@ -100,13 +117,15 @@ struct ContactInfoView: View {
             .joined(separator: " · ")
     }
 
-    // Message works; View Profile and Mute are shown like the design but not built yet
+    // Message and View Profile work; Mute is shown like the design but not built yet
     private var actionButtons: some View {
         HStack(spacing: 10) {
             actionButton("Message", icon: "bubble.left", filled: true, enabled: true) {
                 message()
             }
-            actionButton("View Profile", icon: "person", filled: false, enabled: false) {}
+            actionButton("View Profile", icon: "person", filled: false, enabled: true) {
+                showProfile = true
+            }
             actionButton("Mute", icon: "bell", filled: false, enabled: false) {}
         }
     }
@@ -188,7 +207,7 @@ struct ContactInfoView: View {
                 .font(.svSectionTitle)
                 .padding(.bottom, 4)
             Divider()
-            comingSoonRow("Block \(user.handle)", icon: "nosign")
+            blockRow(for: user)
             Divider()
                 .padding(.leading, 36)
             Button {
@@ -209,6 +228,60 @@ struct ContactInfoView: View {
         }
         .sheet(isPresented: $showReport) {
             ReportSheet(kind: .user, targetId: user.id, targetName: user.handle)
+        }
+    }
+
+    // MARK: - Block / Unblock
+
+    private func blockRow(for user: ChatUser) -> some View {
+        let isBlocked = BlockList.shared.isBlocked(user.id)
+        return VStack(alignment: .leading, spacing: 4) {
+            Button {
+                if isBlocked { setBlocked(false, user: user) } else { confirmBlock = true }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: isBlocked ? "checkmark.circle" : "nosign")
+                        .frame(width: 24)
+                    Text(isBlocked ? "Unblock \(user.handle)" : "Block \(user.handle)")
+                        .font(.svAction)
+                    Spacer()
+                    if isBlocking { ProgressView() }
+                }
+                .foregroundStyle(isBlocked ? Color.svPurple : Color.red)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(isBlocking)
+
+            if let blockError {
+                Text(blockError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .padding(.bottom, 8)
+            }
+        }
+        .studyPopup(isPresented: $confirmBlock,
+                    icon: "nosign",
+                    title: "Block \(user.handle)?",
+                    message: "Your chat with them will be hidden and they won't appear when you start a new chat. They won't be told. You can unblock them any time.",
+                    actionTitle: "Block") { setBlocked(true, user: user) }
+    }
+
+    private func setBlocked(_ blocked: Bool, user: ChatUser) {
+        Task {
+            isBlocking = true
+            defer { isBlocking = false }
+            do {
+                if blocked {
+                    try await BlockList.shared.block(user.id)
+                } else {
+                    try await BlockList.shared.unblock(user.id)
+                }
+                blockError = nil
+            } catch {
+                blockError = "Couldn't \(blocked ? "block" : "unblock") \(user.handle). Check your connection and try again."
+            }
         }
     }
 
