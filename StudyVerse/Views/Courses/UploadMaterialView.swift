@@ -64,7 +64,9 @@ struct UploadMaterialView: View {
                     .disabled(!viewModel.canGenerate)
 
                     if viewModel.isGenerating {
-                        Text("Reading your PDF and creating your material…")
+                        Text(viewModel.stepText ?? (ContentGeneration.usesAI
+                             ? "Gemini is reading your PDF. This can take a minute or two."
+                             : "Reading your PDF and creating your material…"))
                             .font(.footnote)
                             .foregroundStyle(AppTheme.textSecondary)
                             .frame(maxWidth: .infinity)
@@ -75,6 +77,7 @@ struct UploadMaterialView: View {
             }
         }
         .studyverseBackground()
+        .hidesFloatingTabBar()          // keeps Generate Content clear of the navbar
         .fileImporter(isPresented: $showsPicker, allowedContentTypes: [.pdf]) { result in
             Task { await viewModel.pick(result) }
         }
@@ -214,7 +217,7 @@ struct UploadMaterialView: View {
                 Text("Couldn't generate content")
                     .font(.subheadline.bold())
                     .foregroundStyle(AppTheme.error)
-                Text("Something went wrong while reading your PDF. Please try again.")
+                Text(viewModel.generationError ?? "Something went wrong while reading your PDF. Please try again.")
                     .font(.footnote)
                     .foregroundStyle(AppTheme.textSecondary)
             }
@@ -235,7 +238,13 @@ struct UploadMaterialView: View {
         Task {
             guard let id = await viewModel.generate(using: store) else { return }
             let first = store.lesson(id: id)?.availableKinds.first ?? .notes
-            store.banner = .success("Lesson created", store.lesson(id: id)?.title)
+            if viewModel.lastFailures.isEmpty {
+                store.banner = .success("Lesson created", store.lesson(id: id)?.title)
+            } else {
+                let missing = ContentKind.allCases.filter { viewModel.lastFailures[$0] != nil }.map(\.title)
+                store.banner = .error("Lesson created, but \(missing.joined(separator: " and ")) couldn't be made",
+                                      "Open the lesson and tap them under “Create more” to try again.")
+            }
             // Replace Upload Material with the new lesson.
             path.removeLast()
             path.append(CoursesRoute.lesson(id, first))

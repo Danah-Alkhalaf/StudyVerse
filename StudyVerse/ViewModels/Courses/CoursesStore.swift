@@ -118,6 +118,37 @@ final class CoursesStore {
         return id
     }
 
+    /// Creates more material for an existing lesson from its saved PDF text
+    /// (e.g. the quiz, if it couldn't be made the first time).
+    func createMore(_ kind: ContentKind, for lessonId: String) async throws {
+        guard let uid, var lesson = self.lesson(id: lessonId) else { throw StoreError.notLoggedIn }
+        let text = try await service.sourceText(lessonId: lessonId, uid: uid)
+        let content = try await ContentGeneration.current.generate(from: text, title: lesson.title,
+                                                                    kinds: [kind]) { _ in }
+        if let reason = content.failures[kind] { throw CreateMoreError.failed(reason) }
+
+        switch kind {
+        case .notes:      lesson.notes = content.notes
+        case .summary:    lesson.summary = content.summary
+        case .flashcards: lesson.flashcards = content.flashcards
+        case .quiz:       lesson.quiz = content.quiz
+        }
+        if !content.isSample { lesson.isSampleContent = false }
+
+        try await service.updateContent(of: lesson, uid: uid)
+        if let index = lessons.firstIndex(where: { $0.id == lessonId }) {
+            lessons[index] = lesson
+        }
+    }
+
+    enum CreateMoreError: LocalizedError {
+        case failed(String)
+        var errorDescription: String? {
+            if case .failed(let reason) = self { return reason }
+            return nil
+        }
+    }
+
     /// Changes a lesson's progress, updates the screen at once, and saves it.
     /// Only saves when something actually changed.
     func updateProgress(of lessonId: String, _ change: (inout LessonProgress) -> Void) {

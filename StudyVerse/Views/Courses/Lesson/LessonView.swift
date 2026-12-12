@@ -19,6 +19,8 @@ struct LessonView: View {
     let lessonId: String
     @Binding var path: NavigationPath
     @State private var tab: ContentKind
+    @State private var creating: ContentKind?
+    @State private var createError: String?
 
     init(lessonId: String, startTab: ContentKind, path: Binding<NavigationPath>) {
         self.lessonId = lessonId
@@ -36,6 +38,8 @@ struct LessonView: View {
                         .padding(.horizontal, AppTheme.screenPadding)
                         .padding(.bottom, 10)
                 }
+
+                createMoreRow(for: lesson)
 
                 if lesson.isSampleContent {
                     Label("Sample material. AI-generated material is coming soon.", systemImage: "info.circle")
@@ -58,6 +62,73 @@ struct LessonView: View {
                 .tint(AppTheme.primary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .studyverseBackground()
+        }
+    }
+
+    // MARK: - Create more
+
+    /// "Create more: [Summary] [Quiz]" for parts the lesson doesn't have yet.
+    @ViewBuilder
+    private func createMoreRow(for lesson: LessonModel) -> some View {
+        let missing = ContentKind.allCases.filter { !lesson.has($0) }
+        if !missing.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text("Create more:")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+                    ForEach(missing) { kind in
+                        Button {
+                            createMore(kind)
+                        } label: {
+                            HStack(spacing: 4) {
+                                if creating == kind {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: "plus").font(.caption2.bold())
+                                }
+                                Text(kind.title)
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 32)
+                            .background(Color.white, in: Capsule())
+                            .overlay(Capsule().strokeBorder(AppTheme.primary.opacity(0.25)))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(creating != nil)
+                        .accessibilityLabel("Create \(kind.title)")
+                    }
+                    Spacer(minLength: 0)
+                }
+                if creating != nil {
+                    Text("Gemini is working on it. This can take up to a minute.")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                if let createError {
+                    Label(createError, systemImage: "exclamationmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.error)
+                }
+            }
+            .padding(.horizontal, AppTheme.screenPadding)
+            .padding(.bottom, 10)
+        }
+    }
+
+    private func createMore(_ kind: ContentKind) {
+        creating = kind
+        createError = nil
+        Task {
+            defer { creating = nil }
+            do {
+                try await store.createMore(kind, for: lessonId)
+                tab = kind                                  // open the new part
+            } catch {
+                createError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
         }
     }
 
@@ -141,34 +212,50 @@ private struct SummaryTab: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     CourseInfoChip(text: "Summary")
                     Spacer()
                     if lesson.progress.summaryDone { DoneMark() }
                 }
+                .padding(.bottom, 8)
 
-                ForEach(lesson.summary) { section in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(section.label.uppercased())
-                            .font(.caption.bold())
-                            .tracking(0.6)
-                            .foregroundStyle(AppTheme.textSecondary)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(section.text)
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.textPrimary)
+                ForEach(Array(lesson.summary.enumerated()), id: \.element.id) { index, section in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            Capsule()
+                                .fill(AppTheme.primary)
+                                .frame(width: 4, height: 16)
+                                .accessibilityHidden(true)
+                            Text(section.label.capitalized)
+                                .font(.headline)
+                                .foregroundStyle(AppTheme.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        JustifiedText(text: section.text)
                     }
-                    .padding(16)
+                    .padding(.vertical, 22)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(alignment: .bottom) {
+                        if index < lesson.summary.count - 1 { ReadingDivider() }
+                    }
                 }
 
                 EndOfContentMarker(onReached: onReachedEnd)
             }
             .padding(.horizontal, AppTheme.screenPadding)
-            .padding(.bottom, 24)
+            .padding(.bottom, 32)
         }
+    }
+}
+
+/// Thin line between topics.
+private struct ReadingDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(AppTheme.primary.opacity(0.1))
+            .frame(height: 1)
+            .accessibilityHidden(true)
     }
 }
 
@@ -204,10 +291,6 @@ private struct QuizOverviewTab: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 4)
-
-                    Text("Hints cost \(PracticeQuiz.hintCost) XP each. The quiz ends when the timer runs out.")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
                 }
                 .padding(16)
                 .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))

@@ -26,6 +26,10 @@ final class UploadMaterialViewModel {
     var selectedKinds: Set<ContentKind> = Set(ContentKind.allCases)
     var isGenerating = false
     var generationFailed = false
+    var generationError: String?        // e.g. "You're offline…", "Gemini is busy…"
+    var stepText: String?               // "Creating notes… (1 of 4)"
+    /// Parts that couldn't be made in the last run (the lesson keeps the rest).
+    var lastFailures: [ContentKind: String] = [:]
 
     init(courseId: String, lessonTitle: String?) {
         self.courseId = courseId
@@ -78,12 +82,20 @@ final class UploadMaterialViewModel {
         guard canGenerate, let picked, let url = picked.localURL else { return nil }
         isGenerating = true
         generationFailed = false
-        defer { isGenerating = false }
+        generationError = nil
+        lastFailures = [:]
+        stepText = nil
+        defer { isGenerating = false; stepText = nil }
 
         do {
             let text = try await PDFTextExtractor.extractText(from: url)
             let title = (lessonTitle?.isEmpty == false) ? lessonTitle! : picked.title
-            let content = try await ContentGeneration.current.generate(from: text, title: title, kinds: selectedKinds)
+            let order = ContentKind.allCases.filter { selectedKinds.contains($0) }
+            let content = try await ContentGeneration.current.generate(from: text, title: title, kinds: selectedKinds) { [weak self] kind in
+                let number = (order.firstIndex(of: kind) ?? 0) + 1
+                self?.stepText = "Creating \(kind.title.lowercased())… (\(number) of \(order.count))"
+            }
+            lastFailures = content.failures
 
             let lesson = LessonModel(courseId: courseId,
                                      title: title,
@@ -102,6 +114,10 @@ final class UploadMaterialViewModel {
             return id
         } catch let error as PDFTextExtractor.Failure {
             fileError = error.localizedDescription
+            return nil
+        } catch let error as AIServiceError {
+            generationFailed = true
+            generationError = error.errorDescription
             return nil
         } catch {
             generationFailed = true
