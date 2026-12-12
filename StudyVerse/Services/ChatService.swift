@@ -167,7 +167,10 @@ final class ChatService {
             fullName: data["fullName"] as? String ?? "",
             username: data["username"] as? String ?? "",
             email: data["email"] as? String ?? "",
-            role: data["role"] as? String ?? ""
+            role: data["role"] as? String ?? "",
+            avatar: (data["avatar"] as? [String: Any]).flatMap {
+                try? Firestore.Decoder().decode(AvatarConfig.self, from: $0)
+            }
         )
     }
 

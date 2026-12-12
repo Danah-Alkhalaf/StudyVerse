@@ -12,6 +12,7 @@ struct DirectMessageView: View {
     @State private var showsCamera = false
     @State private var showsDocumentPicker = false
     @State private var showsQuizComingSoon = false
+    @State private var profileUserId: String?      // group chats: tap a sender's avatar
 
     init(chat: ChatModel) {
         _viewModel = State(initialValue: ChatViewModel(chat: chat, currentUserId: CurrentUser.id))
@@ -34,7 +35,9 @@ struct DirectMessageView: View {
                     .padding(.top, 4)
             }
 
-            if viewModel.canPost {
+            if let blockedId = blockedOtherUserId {
+                blockedBar(blockedId)
+            } else if viewModel.canPost {
                 inputBar
             } else {
                 Label("Only tutors can send messages in this group", systemImage: "lock")
@@ -69,7 +72,14 @@ struct DirectMessageView: View {
                 .accessibilityLabel(viewModel.chat.isGroup ? "Group info" : "Contact info")
             }
         }
-        .task { await viewModel.loadUsers() }
+        .navigationDestination(item: $profileUserId) { userId in
+            UserProfileView(userId: userId)
+                .hidesFloatingTabBar()
+        }
+        .task {
+            BlockList.shared.start()
+            await viewModel.loadUsers()
+        }
         .onAppear { viewModel.startListening() }
         .onDisappear { viewModel.stopListening() }
     }
@@ -91,7 +101,8 @@ struct DirectMessageView: View {
     private var header: some View {
         HStack(spacing: 8) {
             AvatarView(name: viewModel.title, isGroup: viewModel.chat.isGroup, size: AvatarSize.small,
-                       photo: viewModel.chat.groupPhoto)
+                       photo: viewModel.chat.groupPhoto,
+                       avatar: viewModel.otherUserId.flatMap { viewModel.users[$0]?.avatar })
             VStack(alignment: .leading, spacing: 0) {
                 Text(viewModel.title)
                     .font(.svRowTitle)
@@ -133,7 +144,10 @@ struct DirectMessageView: View {
                             isMine: isMine,
                             showSender: viewModel.chat.isGroup && !isMine,
                             senderHandle: viewModel.handle(for: message.senderId),
-                            isTutor: viewModel.isTutor(message.senderId)
+                            isTutor: viewModel.isTutor(message.senderId),
+                            senderAvatar: viewModel.users[message.senderId]?.avatar,
+                            isFromBlockedUser: viewModel.chat.isGroup && BlockList.shared.isBlocked(message.senderId),
+                            onAvatarTap: { profileUserId = message.senderId }
                         )
                         .id(message.id)
                     }
@@ -156,6 +170,31 @@ struct DirectMessageView: View {
         let previous = viewModel.messages[index - 1].timestamp ?? .now
         let current = viewModel.messages[index].timestamp ?? .now
         return !Calendar.current.isDate(previous, inSameDayAs: current)
+    }
+
+    // MARK: - Blocked
+
+    /// The other person in a 1-to-1 chat, if you blocked them.
+    private var blockedOtherUserId: String? {
+        guard !viewModel.chat.isGroup, let otherId = viewModel.otherUserId,
+              BlockList.shared.isBlocked(otherId) else { return nil }
+        return otherId
+    }
+
+    private func blockedBar(_ userId: String) -> some View {
+        VStack(spacing: 8) {
+            Text("You blocked \(viewModel.handle(for: userId)).")
+                .font(.footnote)
+                .foregroundStyle(Color.svSecondary)
+            Button("Unblock") {
+                Task { try? await BlockList.shared.unblock(userId) }
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.svPurple)
+        }
+        .frame(maxWidth: .infinity)
+        .padding()
+        .overlay(alignment: .top) { Divider() }
     }
 
     // MARK: - Input
@@ -276,13 +315,21 @@ struct MessageBubble: View {
     let showSender: Bool        // groups: show who sent it
     let senderHandle: String
     let isTutor: Bool
+    var senderAvatar: AvatarConfig? = nil
+    var isFromBlockedUser = false
+    var onAvatarTap: (() -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             if isMine { Spacer(minLength: 60) }
 
             if showSender {
-                AvatarView(name: senderHandle, size: AvatarSize.tiny)
+                Button { onAvatarTap?() } label: {
+                    AvatarView(name: senderHandle, size: AvatarSize.tiny, avatar: senderAvatar)
+                }
+                .buttonStyle(.plain)
+                .disabled(onAvatarTap == nil)
+                .accessibilityLabel("View \(senderHandle)'s profile")
             }
 
             VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
@@ -303,17 +350,21 @@ struct MessageBubble: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    if let attachment = message.attachment {
+                    if isFromBlockedUser {
+                        Label("Message from a blocked user", systemImage: "nosign")
+                            .font(.footnote.italic())
+                            .opacity(0.8)
+                    } else if let attachment = message.attachment {
                         MessageAttachmentView(attachment: attachment,
                                               messageId: message.id ?? UUID().uuidString,
                                               isMine: isMine)
                     }
-                    if !message.text.isEmpty {
+                    if !message.text.isEmpty && !isFromBlockedUser {
                         Text(message.text)
                     }
                 }
-                .padding(.horizontal, message.attachment == nil ? 14 : 6)
-                .padding(.vertical, message.attachment == nil ? 10 : 6)
+                .padding(.horizontal, message.attachment == nil || isFromBlockedUser ? 14 : 6)
+                .padding(.vertical, message.attachment == nil || isFromBlockedUser ? 10 : 6)
                 .foregroundStyle(isMine ? Color.white : Color.svPurple)
                 .background(isMine ? Color.svPurple : Color.svTeal,
                             in: RoundedRectangle(cornerRadius: 16))

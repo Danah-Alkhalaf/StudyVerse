@@ -63,7 +63,8 @@ final class CreateGroupViewModel {
     var visibleEveryone: [ChatUser] { everyone.filter(matchesSearch) }
 
     private func matchesSearch(_ user: ChatUser) -> Bool {
-        searchText.isEmpty
+        guard !BlockList.shared.isBlocked(user.id) else { return false }   // blocked people are hidden
+        return searchText.isEmpty
             || user.handle.localizedCaseInsensitiveContains(searchText)
             || user.fullName.localizedCaseInsensitiveContains(searchText)
     }

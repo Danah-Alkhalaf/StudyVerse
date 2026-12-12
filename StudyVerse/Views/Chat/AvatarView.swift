@@ -7,6 +7,7 @@ struct AvatarView: View {
     var isGroup = false
     var size: CGFloat = AvatarSize.medium
     var photo: String? = nil            // group photo (base64), shown when set
+    var avatar: AvatarConfig? = nil     // a person's saved avatar (Maira's UserAvatarView)
 
     private var initials: String {
         let clean = name.replacingOccurrences(of: "@", with: "")
@@ -20,6 +21,14 @@ struct AvatarView: View {
     }
 
     var body: some View {
+        if !isGroup, let avatar, !avatar.isUnset {
+            UserAvatarView(name: name, avatar: avatar, size: size)
+        } else {
+            initialsOrGroup
+        }
+    }
+
+    private var initialsOrGroup: some View {
         ZStack {
             Circle()
                 .fill(Color.svTeal)

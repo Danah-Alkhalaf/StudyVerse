@@ -94,7 +94,7 @@ struct AddMembersStep: View {
             HStack(spacing: 8) {
                 ForEach(viewModel.selectedUsers) { user in
                     HStack(spacing: 6) {
-                        AvatarView(name: user.handle, size: AvatarSize.tiny)
+                        AvatarView(name: user.handle, size: AvatarSize.tiny, avatar: user.avatar)
                         Text(user.handle)
                             .font(.svMetaBold)
                         Button {
@@ -136,7 +136,7 @@ struct SelectableStudentRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                AvatarView(name: user.handle, size: AvatarSize.medium)
+                AvatarView(name: user.handle, size: AvatarSize.medium, avatar: user.avatar)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(user.handle)
                         .font(.svRowTitle)
@@ -207,10 +207,12 @@ struct GroupDetailsStep: View {
                         title: "You",
                         avatarName: viewModel.me?.handle ?? "Me",
                         isTutor: viewModel.currentUserIsTutor,
-                        isAdmin: true
+                        isAdmin: true,
+                        avatar: viewModel.me?.avatar
                     )
                     ForEach(viewModel.selectedUsers) { user in
-                        GroupMemberRow(title: user.handle, avatarName: user.handle, isTutor: user.isTutor, isAdmin: false)
+                        GroupMemberRow(title: user.handle, avatarName: user.handle, isTutor: user.isTutor, isAdmin: false,
+                                       avatar: user.avatar)
                     }
                 }
             }
@@ -286,10 +288,11 @@ struct GroupMemberRow: View {
     let avatarName: String
     let isTutor: Bool
     let isAdmin: Bool
+    var avatar: AvatarConfig? = nil
 
     var body: some View {
         HStack(spacing: 10) {
-            AvatarView(name: avatarName, size: AvatarSize.medium)
+            AvatarView(name: avatarName, size: AvatarSize.medium, avatar: avatar)
             Text(title)
                 .font(.svRowTitle)
             if isTutor {

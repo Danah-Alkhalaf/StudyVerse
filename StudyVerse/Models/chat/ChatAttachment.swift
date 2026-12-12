@@ -6,11 +6,13 @@
 //
 //  A photo or PDF sent in a chat.
 //
-//  STORAGE IS TEMPORARY: for now the file is saved inside the message itself
-//  (base64 in `data`), so it must be small: photos are shrunk to under 500 KB,
-//  PDFs must be under 700 KB (a Firestore document holds at most 1 MB).
-//  When real storage is chosen, write a new ChatAttachmentStore that uploads
-//  the file and fills `url` instead, and change ChatAttachments.store.
+//  STORAGE:
+//   - Cloudinary (when CloudinaryConfig is filled in): the file is uploaded and
+//     the message keeps its link (`url`). PDFs up to 10 MB.
+//   - Otherwise (fallback): the file is saved inside the message itself
+//     (base64 in `data`), so PDFs must be under 700 KB (a Firestore document
+//     holds at most 1 MB).
+//  Photos are always shrunk to under 500 KB first.
 //
 
 import Foundation
@@ -63,7 +65,9 @@ enum ChatAttachmentError: LocalizedError {
         switch self {
         case .unreadable:       return "Couldn't open that file. Try another one."
         case .notPDF:           return "Only PDF documents can be sent."
-        case .documentTooLarge: return "This PDF is too large to send for now (700 KB max)."
+        case .documentTooLarge:
+            let limit = ByteCountFormatter.string(fromByteCount: Int64(ChatAttachments.maxDocumentBytes), countStyle: .file)
+            return "This PDF is too large to send (\(limit) max)."
         }
     }
 }
@@ -85,9 +89,30 @@ struct InlineAttachmentStore: ChatAttachmentStore {
     }
 }
 
+/// Uploads the file to Cloudinary (Dana's CloudinaryService) and keeps only its link.
+struct CloudinaryAttachmentStore: ChatAttachmentStore {
+    func store(_ pending: PendingAttachment, chatId: String) async throws -> ChatAttachment {
+        let mimeType = pending.kind == .photo ? "image/jpeg" : "application/pdf"
+        let result = try await CloudinaryService.shared.upload(data: pending.data,
+                                                               fileName: pending.fileName,
+                                                               mimeType: mimeType)
+        return ChatAttachment(kind: pending.kind,
+                              fileName: pending.fileName,
+                              sizeBytes: pending.data.count,
+                              data: nil,
+                              url: result.url)
+    }
+}
+
 enum ChatAttachments {
-    static let store: ChatAttachmentStore = InlineAttachmentStore()
-    static let maxDocumentBytes = 700 * 1024
+    /// Cloudinary when it's set up, otherwise the small inline fallback.
+    static var store: ChatAttachmentStore {
+        CloudinaryConfig.isConfigured ? CloudinaryAttachmentStore() : InlineAttachmentStore()
+    }
+
+    static var maxDocumentBytes: Int {
+        CloudinaryConfig.isConfigured ? CloudinaryService.maxFileBytes : 700 * 1024
+    }
 
     // MARK: Making attachments
 
@@ -114,11 +139,29 @@ enum ChatAttachments {
 
     private static let imageCache = NSCache<NSString, UIImage>()
 
-    /// The photo in a message (decoded once, then kept in memory).
+    /// The photo in a message, if it's already available (inline or downloaded before).
     static func image(for attachment: ChatAttachment, key: String) -> UIImage? {
         if let cached = imageCache.object(forKey: key as NSString) { return cached }
         guard let data = attachment.fileData, let image = UIImage(data: data) else { return nil }
         imageCache.setObject(image, forKey: key as NSString)
         return image
+    }
+
+    /// Downloads an uploaded photo (Cloudinary link) once, then keeps it in memory.
+    static func downloadImage(for attachment: ChatAttachment, key: String) async -> UIImage? {
+        if let image = image(for: attachment, key: key) { return image }
+        guard let link = attachment.url, let url = URL(string: link),
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let image = UIImage(data: data) else { return nil }
+        imageCache.setObject(image, forKey: key as NSString)
+        return image
+    }
+
+    /// The file's bytes: inline, or downloaded from its link.
+    static func fileData(for attachment: ChatAttachment) async -> Data? {
+        if let data = attachment.fileData { return data }
+        guard let link = attachment.url, let url = URL(string: link),
+              let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        return data
     }
 }

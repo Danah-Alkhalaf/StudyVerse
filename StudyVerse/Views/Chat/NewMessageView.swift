@@ -140,7 +140,7 @@ struct StudentRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                AvatarView(name: user.handle, size: AvatarSize.medium)
+                AvatarView(name: user.handle, size: AvatarSize.medium, avatar: user.avatar)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(user.handle)
                         .font(.svRowTitle)

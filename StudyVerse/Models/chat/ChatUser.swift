@@ -7,6 +7,7 @@ struct ChatUser: Identifiable {
     let username: String
     let email: String
     let role: String
+    var avatar: AvatarConfig? = nil     // Maira's avatar (nil = initials)
 
     /// "@noori" if the user has a username, otherwise their full name.
     var handle: String {

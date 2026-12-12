@@ -59,6 +59,7 @@ struct GroupInfoView: View {
         .sheet(item: $selectedMember, onDismiss: runPendingAction) { member in
             MemberSheet(
                 handle: viewModel.handle(for: member.id),
+                avatar: viewModel.users[member.id]?.avatar,
                 fullName: viewModel.users[member.id]?.fullName ?? "",
                 role: viewModel.users[member.id]?.role ?? "",
                 isAdmin: viewModel.chat.isAdmin(member.id),
@@ -203,7 +204,8 @@ struct GroupInfoView: View {
                     title: id == viewModel.currentUserId ? "You" : viewModel.handle(for: id),
                     avatarName: viewModel.handle(for: id),
                     isTutor: viewModel.isTutor(id),
-                    isAdmin: viewModel.chat.isAdmin(id)
+                    isAdmin: viewModel.chat.isAdmin(id),
+                    avatar: viewModel.users[id]?.avatar
                 )
                 if id == viewModel.currentUserId {
                     row
@@ -384,6 +386,7 @@ enum MemberAction {
 /// Sized to its content (no empty space) and styled like the app's other sheets.
 struct MemberSheet: View {
     let handle: String
+    var avatar: AvatarConfig? = nil
     let fullName: String
     let role: String
     let isAdmin: Bool
@@ -412,7 +415,7 @@ struct MemberSheet: View {
                 .padding(.top, 10)
                 .padding(.bottom, 20)
 
-            AvatarView(name: handle, size: AvatarSize.large)
+            AvatarView(name: handle, size: AvatarSize.large, avatar: avatar)
                 .padding(.bottom, 16)
 
             Text(handle)
