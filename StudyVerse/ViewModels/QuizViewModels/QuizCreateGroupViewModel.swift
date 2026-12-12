@@ -1,6 +1,6 @@
 //
 //  QuizCreateGroupViewModel.swift
-//  QuizTest
+//  StudyVerse
 //
 
 import Foundation
@@ -84,18 +84,21 @@ final class QuizCreateGroupViewModel: ObservableObject {
     }
 
     /// Builds the group, or shows the name error and returns nil.
-    func createGroup(hostName: String) -> GroupModel? {
+    /// A copy of the chosen quiz goes inside the group, so friends can play it too.
+    func createGroup(hostID: String, hostName: String, library: LibraryStore) -> GroupModel? {
         guard !trimmedName.isEmpty else {
             showNameError = true
             return nil
         }
-        guard let quizID = selectedQuizID else { return nil }
+        guard let quiz = library.quizzes.first(where: { $0.id == selectedQuizID }) else { return nil }
 
         return GroupModel(
             name: trimmedName,
+            hostID: hostID,
             hostName: hostName,
             inviteCode: inviteCode,
-            quizID: quizID,
+            quiz: quiz,
+            memberIDs: [hostID],
             memberNames: [hostName]
         )
     }

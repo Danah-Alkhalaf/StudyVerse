@@ -1,13 +1,8 @@
 //
 //  QuizHistoryStore.swift
-//  QuizTest
+//  StudyVerse
 //
 //  Created by Noori on 25/11/2026.
-//
-
-//
-//  QuizHistoryStore.swift
-//  QuizTest
 //
 
 import SwiftUI
@@ -41,8 +36,10 @@ final class QuizHistoryStore: ObservableObject {
     private let fileURL: URL?
 
     /// The real store: loads what was saved before.
-    init() {
-        let url = URL.applicationSupportDirectory.appending(path: "quiz-history.json")
+    /// Pass the signed-in user's ID so each account on the phone keeps its own history.
+    init(userID: String? = nil) {
+        let fileName = userID.map { "quiz-history-\($0).json" } ?? "quiz-history.json"
+        let url = URL.applicationSupportDirectory.appending(path: fileName)
         self.fileURL = url
         self.attempts = Self.load(from: url)
     }
@@ -56,6 +53,12 @@ final class QuizHistoryStore: ObservableObject {
     var isEmpty: Bool { attempts.isEmpty }
 
     func add(_ attempt: QuizAttempt) {
+        // Re-read the file first: the channel quiz screens use their own copy of
+        // this store, so this keeps one copy from wiping out the other's attempts.
+        if let fileURL {
+            attempts = Self.load(from: fileURL)
+        }
+        attempts.removeAll { $0.id == attempt.id }
         attempts.insert(attempt, at: 0)
         save()
     }

@@ -23,6 +23,7 @@ struct AssignQuizView: View {
     @State private var confirmsRemove = false
     @State private var didLoad = false
     @State private var showsPreview = false
+    @State private var showsResults = false
 
     private var material: MaterialModel? { viewModel.material }
     private var quiz: QuizModel? { viewModel.quiz }
@@ -110,6 +111,13 @@ struct AssignQuizView: View {
                 }
             }
         }
+        // Noor's results screen: who submitted, scores and the hardest questions.
+        .navigationDestination(isPresented: $showsResults) {
+            if let quiz = viewModel.quiz {
+                ChannelQuizResultsView(quiz: quiz, channel: viewModel.channel,
+                                       members: viewModel.channelVM.members)
+            }
+        }
         .onAppear(perform: load)
         .onChange(of: start) { _, newStart in
             if end <= newStart { end = newStart.addingTimeInterval(86_400) }
@@ -162,15 +170,27 @@ struct AssignQuizView: View {
                     .foregroundStyle(AppTheme.textSecondary)
             }
             Spacer()
-            Button {
-                showsPreview = true
-            } label: {
-                Text("Preview as student")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 32)
-                    .background(AppTheme.primary, in: Capsule())
+            VStack(alignment: .trailing, spacing: 6) {
+                Button {
+                    showsResults = true
+                } label: {
+                    Text("Results")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 32)
+                        .background(AppTheme.primary, in: Capsule())
+                }
+                Button {
+                    showsPreview = true
+                } label: {
+                    Text("Preview as student")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(AppTheme.primary)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 32)
+                        .overlay(Capsule().stroke(AppTheme.primary, lineWidth: 1.5))
+                }
             }
         }
         .padding(14)

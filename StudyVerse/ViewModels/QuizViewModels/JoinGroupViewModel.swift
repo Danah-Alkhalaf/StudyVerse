@@ -1,6 +1,6 @@
 //
 //  JoinGroupViewModel.swift
-//  QuizTest
+//  StudyVerse
 //
 //  Created by Noori on 22/11/2026.
 //
@@ -12,9 +12,11 @@ import UIKit
 /// Logic for Join Group: cleans up the typed code and checks it.
 @MainActor
 final class JoinGroupViewModel: ObservableObject {
-    enum JoinError {
+    enum JoinError: Equatable {
         case notFound
         case full
+        case alreadyStarted
+        case network(String)
     }
 
     static let codeLength = 6
@@ -29,6 +31,8 @@ final class JoinGroupViewModel: ObservableObject {
         }
     }
     @Published private(set) var error: JoinError?
+    /// True while the code is being checked online.
+    @Published private(set) var isJoining = false
 
     init(code: String = "", error: JoinError? = nil) {
         self.code = JoinGroupViewModel.clean(code)
@@ -49,6 +53,8 @@ final class JoinGroupViewModel: ObservableObject {
         switch error {
         case .notFound: return "No group found with this code."
         case .full: return "This group is full."
+        case .alreadyStarted: return "This quiz already started."
+        case .network: return "Couldn't join right now."
         case nil: return ""
         }
     }
@@ -57,6 +63,8 @@ final class JoinGroupViewModel: ObservableObject {
         switch error {
         case .notFound: return "Double-check the code with your host and give it another go."
         case .full: return "Ask the host to make room, or join another group."
+        case .alreadyStarted: return "Ask the host to make a new group so you can play together."
+        case .network(let message): return message
         case nil: return ""
         }
     }
@@ -73,18 +81,27 @@ final class JoinGroupViewModel: ObservableObject {
     }
 
     /// Returns the group if joining worked; otherwise shows the right error.
-    func join(using store: GroupStore) -> GroupModel? {
-        guard isComplete else { return nil }
-        switch store.join(code: code) {
-        case .joined(let group):
-            return group
-        case .notFound:
-            error = .notFound
-            return nil
-        case .full:
-            error = .full
-            return nil
+    /// `playerName` is the name the lobby shows (PlayerStore.name).
+    func join(using store: GroupStore, as playerName: String) async -> GroupModel? {
+        guard isComplete, !isJoining else { return nil }
+        isJoining = true
+        defer { isJoining = false }
+
+        do {
+            switch try await store.join(code: code, name: playerName) {
+            case .joined(let group):
+                return group
+            case .notFound:
+                error = .notFound
+            case .full:
+                error = .full
+            case .alreadyStarted:
+                error = .alreadyStarted
+            }
+        } catch let failure {
+            error = .network(failure.localizedDescription)
         }
+        return nil
     }
 
     static func clean(_ text: String) -> String {

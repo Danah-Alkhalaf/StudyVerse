@@ -1,6 +1,6 @@
 //
 //  GroupQuizView.swift
-//  QuizTest
+//  StudyVerse
 //
 //  Created by Noori on 22/11/2026.
 //
@@ -11,20 +11,32 @@ import SwiftUI
 enum GroupQuizRoute: Hashable {
     case createGroup
     case joinGroup
-    case lobby(GroupModel)
+    case lobby(UUID)          // group id
 }
 
+/// The Group Quiz home: create or join a group, and see the groups you're in (live).
+///
+/// `showsHeader: false` when it sits inside another screen that already has its
+/// own title and background (like the Courses tab's "Group Quiz" switch).
 struct GroupQuizView: View {
+    var showsHeader = true
+
     @EnvironmentObject private var store: GroupStore
     @State private var isRefreshing = false
 
+    private var isBusy: Bool { isRefreshing || store.isLoading }
+
     var body: some View {
         ZStack {
-            AppBackground()
+            if showsHeader {
+                AppBackground()
+            }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    QuizScreenHeader(title: "Group Quiz")
+                    if showsHeader {
+                        QuizScreenHeader(title: "Group Quiz")
+                    }
                     introCard
                     actionButtons
                     groupsSection
@@ -43,16 +55,16 @@ struct GroupQuizView: View {
                 QuizCreateGroupView()
             case .joinGroup:
                 JoinGroupView()
-            case .lobby(let group):
-                LobbyView(groupID: group.id)
+            case .lobby(let groupID):
+                LobbyView(groupID: groupID)
             }
         }
     }
 
-    /// Pretend reload for now. Later this will fetch groups from the server.
+    /// The list is already live; this just reads it again once.
     private func refresh() async {
         isRefreshing = true
-        try? await Task.sleep(nanoseconds: 800_000_000)
+        await store.refresh()
         isRefreshing = false
     }
 
@@ -87,21 +99,27 @@ struct GroupQuizView: View {
         }
     }
 
-    // MARK: - Available groups
+    // MARK: - Your groups
     private var groupsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Available groups")
+                Text("Your groups")
                     .font(.system(size: 20, weight: .bold))
                 Spacer()
-                if isRefreshing {
+                if isBusy {
                     ProgressView().tint(Theme.indigo)
                 }
             }
             .padding(.top, 6)
 
+            if let message = store.errorMessage {
+                Label(message, systemImage: "exclamationmark.circle")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.error)
+            }
+
             if store.groups.isEmpty {
-                EmptyGroupsCard(isLoading: isRefreshing) {
+                EmptyGroupsCard(isLoading: isBusy) {
                     Task { await refresh() }
                 }
             } else {
@@ -114,8 +132,20 @@ struct GroupQuizView: View {
 }
 
 // MARK: - One group in the list
+/// Waiting groups say "Open". Started ones say "Play" (or "Results" once you finished).
 struct GroupRow: View {
     let group: GroupModel
+    @EnvironmentObject private var store: GroupStore
+
+    private var buttonTitle: String {
+        guard group.hasStarted else { return "Open" }
+        return store.myResult(in: group.id) == nil ? "Play" : "Results"
+    }
+
+    private var detail: String {
+        let status = group.hasStarted ? "Started" : "\(group.memberCount) / \(group.maxMembers) joined"
+        return store.isHost(of: group) ? "You're the host · \(status)" : "Host: \(group.hostName) · \(status)"
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -124,29 +154,32 @@ struct GroupRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.name)
                     .font(.system(size: 16, weight: .semibold))
-                Text("Host: \(group.hostName) · \(group.memberCount) / \(group.maxMembers) joined")
+                Text(detail)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.muted)
             }
 
             Spacer(minLength: 8)
 
-            NavigationLink(value: GroupQuizRoute.lobby(group)) {
-                Text(group.isFull ? "Full" : "Join")
+            NavigationLink(value: GroupQuizRoute.lobby(group.id)) {
+                Text(buttonTitle)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .frame(height: 36)
-                    .background(group.isFull ? Theme.disabledText : Theme.indigo, in: Capsule())
+                    .background(Theme.indigo, in: Capsule())
             }
-            .disabled(group.isFull)
-            .accessibilityLabel(group.isFull ? "\(group.name) is full" : "Join \(group.name)")
+            .accessibilityLabel("\(buttonTitle) \(group.name)")
         }
         .card(padding: 12)
+        .onAppear {
+            // So "Play" / "Results" is right for groups that already started.
+            if group.hasStarted { store.listenToResults(of: group.id) }
+        }
     }
 }
 
-// MARK: - Empty state ("No available groups")
+// MARK: - Empty state ("No groups yet")
 struct EmptyGroupsCard: View {
     let isLoading: Bool
     let onRefresh: () -> Void
@@ -158,10 +191,10 @@ struct EmptyGroupsCard: View {
                 .frame(width: 60, height: 60)
                 .background(Theme.mint, in: Circle())
 
-            Text("No available groups")
+            Text("No groups yet")
                 .font(.system(size: 18, weight: .bold))
 
-            Text("None of your friends have an open group right now. Create one and share the code to get started.")
+            Text("Create a group and share the code, or join one with a code from a friend. Your groups show up here.")
                 .font(Theme.serif(15))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
@@ -212,10 +245,19 @@ struct ComingSoonView: View {
     NavigationStack { GroupQuizView() }
         .environmentObject(GroupStore(groups: GroupModel.samples))
         .environmentObject(LibraryStore(quizzes: QuizModel.librarySamples))
+        .environmentObject(PlayerStore(name: "Noor"))
 }
 
 #Preview("No groups") {
     NavigationStack { GroupQuizView() }
         .environmentObject(GroupStore())
         .environmentObject(LibraryStore())
+        .environmentObject(PlayerStore())
+}
+
+#Preview("Inside another screen") {
+    NavigationStack { GroupQuizView(showsHeader: false) }
+        .environmentObject(GroupStore(groups: GroupModel.samples))
+        .environmentObject(LibraryStore(quizzes: QuizModel.librarySamples))
+        .environmentObject(PlayerStore(name: "Noor"))
 }

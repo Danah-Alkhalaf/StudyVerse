@@ -1,6 +1,6 @@
 //
 //  QuizDetailsView.swift
-//  QuizTest
+//  StudyVerse
 //
 
 import SwiftUI
@@ -15,6 +15,10 @@ struct QuizDetailsView: View {
     let tutorName: String
     /// false for tutors: they see what students see, but can't take it.
     var canStart = true
+    /// The attempt saved online (ChannelQuizFlow passes it). nil = not taken yet.
+    var submittedResult: QuizResultModel? = nil
+    /// true while ChannelQuizFlow is still checking for a saved attempt.
+    var isCheckingAttempt = false
 
     @Environment(\.quizHistory) private var history
     @State private var startQuiz = false
@@ -23,9 +27,10 @@ struct QuizDetailsView: View {
 
     private var status: QuizModel.Status { quiz.status(at: now) }
 
-    /// This student's attempt, if they already took it.
-    private var myAttempt: QuizAttempt? {
-        history?.attempts.first { $0.quiz.id == quiz.id }
+    /// This student's result, if they already took it: the one saved online first,
+    /// then the one saved on this phone.
+    private var myResult: QuizResultModel? {
+        submittedResult ?? history?.attempts.first { $0.quiz.id == quiz.id }?.result
     }
 
     var body: some View {
@@ -40,8 +45,8 @@ struct QuizDetailsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         titleBlock
-                        if canStart, let myAttempt {
-                            yourResultCard(myAttempt)
+                        if canStart, let myResult {
+                            yourResultCard(myResult)
                         } else {
                             countdownBanner
                         }
@@ -63,6 +68,7 @@ struct QuizDetailsView: View {
         }
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
+        .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
         .task {
             // Tick every second so the countdown and the button stay up to date.
             while !Task.isCancelled {
@@ -85,10 +91,10 @@ struct QuizDetailsView: View {
             )
         }
         .navigationDestination(isPresented: $showResults) {
-            if let myAttempt {
+            if let myResult {
                 QuizResultsView(
-                    quiz: myAttempt.quiz,
-                    result: myAttempt.result,
+                    quiz: quiz,
+                    result: myResult,
                     kind: .channel,
                     isReview: true
                 )
@@ -112,7 +118,7 @@ struct QuizDetailsView: View {
     }
 
     // MARK: - Already submitted
-    private func yourResultCard(_ attempt: QuizAttempt) -> some View {
+    private func yourResultCard(_ result: QuizResultModel) -> some View {
         HStack(spacing: 14) {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 20, weight: .semibold))
@@ -122,7 +128,7 @@ struct QuizDetailsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("You've submitted this quiz")
                     .font(.system(size: 15, weight: .bold))
-                Text("\(attempt.result.percentage)% · \(attempt.result.correctCount)/\(attempt.result.totalQuestions) correct · \(attempt.result.points) pts")
+                Text("\(result.percentage)% · \(result.correctCount)/\(result.totalQuestions) correct · \(result.points) pts")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.muted)
                     .monospacedDigit()
@@ -201,7 +207,11 @@ struct QuizDetailsView: View {
             Button("Students start the quiz here") {}
                 .buttonStyle(.primaryAction)
                 .disabled(true)
-        } else if myAttempt != nil {
+        } else if isCheckingAttempt {
+            Button("Checking…") {}
+                .buttonStyle(.primaryAction)
+                .disabled(true)
+        } else if myResult != nil {
             Button("See your results") { showResults = true }
                 .buttonStyle(.primaryAction)
         } else {

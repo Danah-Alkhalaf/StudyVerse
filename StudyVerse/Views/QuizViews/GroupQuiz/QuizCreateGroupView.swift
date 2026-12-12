@@ -1,6 +1,6 @@
 //
 //  QuizCreateGroupView.swift
-//  QuizTest
+//  StudyVerse
 //
 
 import SwiftUI
@@ -14,6 +14,8 @@ struct QuizCreateGroupView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var createdGroup: GroupModel?
+    @State private var isCreating = false
+    @State private var createError: String?
     /// How many letters of the code have "arrived" (for the fill-in animation).
     @State private var revealedCount = 0
     @FocusState private var nameFocused: Bool
@@ -49,21 +51,30 @@ struct QuizCreateGroupView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
 
-                Button("Create") { create() }
+                Button(isCreating ? "Creating…" : "Create") { create() }
                     .buttonStyle(.primaryAction)
-                    .disabled(!viewModel.canCreate || !isCodeReady)
+                    .disabled(!viewModel.canCreate || !isCodeReady || isCreating)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 12)
             }
         }
         .foregroundStyle(Theme.indigo)
         .toolbar(.hidden, for: .navigationBar)
+        .hidesFloatingTabBar()   // no navbar on this screen (team modifier)
         .onAppear { viewModel.prepare(library: library, groups: store) }
         .task(id: viewModel.inviteCode) {
             await revealCode()
         }
         .navigationDestination(item: $createdGroup) { group in
             LobbyView(groupID: group.id)
+        }
+        .alert("Couldn't create the group", isPresented: Binding(
+            get: { createError != nil },
+            set: { if !$0 { createError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(createError ?? "")
         }
     }
 
@@ -207,11 +218,21 @@ struct QuizCreateGroupView: View {
     }
 
     // MARK: - Create
+    /// Saves the group online, then opens its lobby.
     private func create() {
         nameFocused = false
-        guard let group = viewModel.createGroup(hostName: player.name) else { return }
-        store.add(group)
-        createdGroup = group
+        guard let group = viewModel.createGroup(hostID: store.userID,
+                                                hostName: player.name,
+                                                library: library) else { return }
+        isCreating = true
+        Task {
+            do {
+                createdGroup = try await store.create(group)
+            } catch {
+                createError = error.localizedDescription
+            }
+            isCreating = false
+        }
     }
 }
 
@@ -300,6 +321,7 @@ struct QuizChoiceRow: View {
 }
 
 // MARK: - Empty library (no card background)
+/// Quizzes come from the student's lessons, so this points them to the Courses tab.
 struct NoSavedQuizzesCard: View {
     var body: some View {
         VStack(spacing: 12) {
@@ -311,22 +333,10 @@ struct NoSavedQuizzesCard: View {
             Text("No saved quizzes")
                 .font(.system(size: 18, weight: .bold))
 
-            Text("Create a quiz and save it to your library first, then you can start a group quiz with it.")
+            Text("Upload a PDF to one of your courses in the Courses tab. The quiz made from it will show up here, ready for a group.")
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
-
-            NavigationLink {
-                ComingSoonView(title: "Create Quiz")
-            } label: {
-                Text("Create a quiz")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 20)
-                    .frame(height: 44)
-                    .background(Theme.indigo, in: Capsule())
-            }
-            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)
