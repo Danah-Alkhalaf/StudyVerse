@@ -10,10 +10,17 @@
 
 import Foundation
 import FirebaseFirestore
-import Combine
 
 enum AppNotificationKind: String, Codable {
     case quizReminder, taskReminder, streakAlert, weeklySummary
+    case chat                       // a new message (written by the chat feature, shown to tutors)
+    case unknown                    // any other kind: the notification still shows instead of disappearing
+
+    /// Never fails: an unrecognised kind string becomes `.unknown` ("message" counts as chat).
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = raw == "message" ? .chat : (AppNotificationKind(rawValue: raw) ?? .unknown)
+    }
 
     var systemImage: String {
         switch self {
@@ -21,6 +28,20 @@ enum AppNotificationKind: String, Codable {
         case .taskReminder: return "checklist"
         case .streakAlert:  return "flame"
         case .weeklySummary: return "chart.bar"
+        case .chat:         return "bubble.left"
+        case .unknown:      return "bell"
+        }
+    }
+
+    /// Small label on tutor notification cards.
+    var chipText: String {
+        switch self {
+        case .quizReminder:  return "Quiz"
+        case .taskReminder:  return "Task"
+        case .streakAlert:   return "Streak"
+        case .weeklySummary: return "Summary"
+        case .chat:          return "Chat"
+        case .unknown:       return "Notification"
         }
     }
 }

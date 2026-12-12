@@ -23,7 +23,7 @@ final class NotificationListViewModel: ObservableObject {
     @Published var feedback: FeedbackMessage?
 
     private var listener: ListenerRegistration?
-    private let db = Firestore.firestore()
+    private lazy var db = Firestore.firestore()      // created on first use, so previews never touch Firebase
     private let preview: Bool
 
     init(previewItems: [AppNotification]? = nil) {
