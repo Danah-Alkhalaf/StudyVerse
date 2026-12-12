@@ -53,7 +53,9 @@ struct StudentChannelDashboardView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { viewModel.startListening() }
-        .onDisappear { viewModel.stopListening() }
+        .onDisappear {
+            if openedMaterialId == nil { viewModel.stopListening() }
+        }
         .sheet(item: $selectedMaterial) { material in
             ExtractedPDFMaterialView(material: material)
         }

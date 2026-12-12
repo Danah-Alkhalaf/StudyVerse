@@ -131,6 +131,16 @@ final class LessonMaterialViewModel {
         return true
     }
 
+    /// Clears this screen so the tutor can upload another PDF.
+    /// The material just made stays saved in the channel.
+    func startNewMaterial() {
+        materialId = nil
+        jobs = [:]
+        sourceText = nil
+        pendingTitle = ""
+        banner = nil
+    }
+    
     // MARK: - 2 Generate
 
     /// Generates every part that isn't ready yet, all at the same time.
