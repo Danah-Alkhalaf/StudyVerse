@@ -13,6 +13,7 @@
 
 import Foundation
 import FirebaseFirestore
+import Combine
 
 struct StudentRank: Identifiable, Equatable {
     let id: String
