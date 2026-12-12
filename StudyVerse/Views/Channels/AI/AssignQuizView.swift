@@ -2,14 +2,6 @@
 //  AssignQuizView.swift
 //  StudyVerse
 //
-//  Created by Danah Alkhalaf on 11/12/2026.
-//
-
-
-//
-//  AssignQuizView.swift
-//  StudyVerse
-//
 //  Tutor: schedule the generated quiz for the channel. Saves a QuizModel to
 //  channels/{channelId}/quizzes/{quizId}; students open it from the material
 //  and play it with the quiz screens (QuizDetailsView and the rest).
@@ -30,6 +22,7 @@ struct AssignQuizView: View {
     @State private var notifyStudents = true
     @State private var confirmsRemove = false
     @State private var didLoad = false
+    @State private var showsPreview = false
 
     private var material: MaterialModel? { viewModel.material }
     private var quiz: QuizModel? { viewModel.quiz }
@@ -106,6 +99,17 @@ struct AssignQuizView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .hidesFloatingTabBar()
+        // The preview opens full screen, so the tab bar can't cover its button.
+        .fullScreenCover(isPresented: $showsPreview) {
+            if let quiz = viewModel.quiz {
+                NavigationStack {
+                    QuizDetailsView(quiz: quiz, channelName: viewModel.channel.name,
+                                    tutorName: viewModel.channel.tutorName, canStart: false)
+                        .navigationBarBackButtonHidden(true)
+                        .toolbar(.hidden, for: .navigationBar)
+                }
+            }
+        }
         .onAppear(perform: load)
         .onChange(of: start) { _, newStart in
             if end <= newStart { end = newStart.addingTimeInterval(86_400) }
@@ -158,11 +162,8 @@ struct AssignQuizView: View {
                     .foregroundStyle(AppTheme.textSecondary)
             }
             Spacer()
-            NavigationLink {
-                QuizDetailsView(quiz: quiz, channelName: viewModel.channel.name,
-                                tutorName: viewModel.channel.tutorName, canStart: false)
-                    .navigationBarBackButtonHidden(true)
-                    .toolbar(.hidden, for: .navigationBar)
+            Button {
+                showsPreview = true
             } label: {
                 Text("Preview as student")
                     .font(.caption.weight(.bold))

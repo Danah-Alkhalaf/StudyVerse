@@ -13,7 +13,14 @@ import SwiftUI
 struct ChannelDashboardView: View {
     @State private var viewModel: ChannelDetailViewModel
     @State private var selectedMaterial: MaterialModel?
-    @State private var openedMaterialId: String?
+    /// The material screen open on top of this one (one route, so SwiftUI
+    /// never mixes up "new material" and "open this material").
+    @State private var route: MaterialRoute?
+
+    enum MaterialRoute: Hashable {
+        case new(UUID)          // a fresh key each time, so + always opens an empty upload screen
+        case existing(String)   // material id
+    }
     @State private var materialToDelete: MaterialModel?
     @State private var tab = 0
     @State private var materialSearch = ""
@@ -60,12 +67,23 @@ struct ChannelDashboardView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { viewModel.startListening() }
-        .onDisappear { viewModel.stopListening() }
+        // Keep listening while a material screen is open on top of this one,
+        // so new uploads, generated content and quizzes keep showing up.
+        .onDisappear {
+            if route == nil { viewModel.stopListening() }
+        }
         .sheet(item: $selectedMaterial) { material in
             ExtractedPDFMaterialView(material: material)
         }
-        .navigationDestination(item: $openedMaterialId) { id in
-            LessonMaterialView(channelVM: viewModel, material: viewModel.material(id: id))
+        .navigationDestination(item: $route) { route in
+            switch route {
+            case .new(let key):
+                LessonMaterialView(channelVM: viewModel)
+                    .id(key)
+            case .existing(let id):
+                LessonMaterialView(channelVM: viewModel, material: viewModel.material(id: id))
+                    .id(id)
+            }
         }
         .confirmationDialog("Delete this material?",
                             isPresented: Binding(get: { materialToDelete != nil },
@@ -109,8 +127,8 @@ struct ChannelDashboardView: View {
             HStack(spacing: 10) {
                 ChannelSearchField(placeholder: "Search materials", text: $materialSearch)
 
-                NavigationLink {
-                    LessonMaterialView(channelVM: viewModel)
+                Button {
+                    route = .new(UUID())
                 } label: {
                     Image(systemName: "plus")
                         .font(.headline)
@@ -144,7 +162,7 @@ struct ChannelDashboardView: View {
     /// AI materials open the Upload · Generate · Assign screen; older ones show their text.
     private func open(_ material: MaterialModel) {
         if material.isAIMaterial, let id = material.id {
-            openedMaterialId = id
+            route = .existing(id)
         } else {
             selectedMaterial = material
         }

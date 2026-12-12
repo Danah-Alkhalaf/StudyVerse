@@ -2,14 +2,6 @@
 //  GeneratedMaterialView.swift
 //  StudyVerse
 //
-//  Created by Danah Alkhalaf on 11/12/2026.
-//
-
-
-//
-//  GeneratedMaterialView.swift
-//  StudyVerse
-//
 //  Tutor: review what Gemini made, in tabs (Notes | Summary | Cards | Quiz).
 //  Bottom bar: Edit · Save · Assign to Channel.
 //  Edits stay local until Save. The ⋯ menu regenerates the current tab.
@@ -23,6 +15,7 @@ struct GeneratedMaterialView: View {
     @State private var isEditing = false
     @State private var confirmsRegenerate = false
     @State private var goesToAssign = false
+    @State private var showsPreview = false
 
     // Local copies the tutor edits.
     @State private var notes: [NoteSection] = []
@@ -84,6 +77,17 @@ struct GeneratedMaterialView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .hidesFloatingTabBar()
+        // The preview opens full screen, so the tab bar can't cover its button.
+        .fullScreenCover(isPresented: $showsPreview) {
+            if let quiz = viewModel.quiz {
+                NavigationStack {
+                    QuizDetailsView(quiz: quiz, channelName: viewModel.channel.name,
+                                    tutorName: viewModel.channel.tutorName, canStart: false)
+                        .navigationBarBackButtonHidden(true)
+                        .toolbar(.hidden, for: .navigationBar)
+                }
+            }
+        }
         .onAppear(perform: loadDrafts)
         .onChange(of: material) { _, _ in
             if !isEditing { loadDrafts() }
@@ -192,11 +196,8 @@ struct GeneratedMaterialView: View {
                 }
             }
             Spacer()
-            NavigationLink {
-                QuizDetailsView(quiz: quiz, channelName: viewModel.channel.name,
-                                tutorName: viewModel.channel.tutorName, canStart: false)
-                    .navigationBarBackButtonHidden(true)
-                    .toolbar(.hidden, for: .navigationBar)
+            Button {
+                showsPreview = true
             } label: {
                 Text("Preview")
                     .font(.caption.weight(.bold))

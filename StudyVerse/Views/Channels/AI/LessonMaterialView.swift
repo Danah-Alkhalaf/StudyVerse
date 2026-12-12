@@ -56,6 +56,15 @@ struct LessonMaterialView: View {
                         fileSummary
                         generatedSection
                         assignSection
+
+                        SecondaryButton(title: "Upload Another PDF", isOutline: true) {
+                            title = ""
+                            pickedURL = nil
+                            showsErrors = false
+                            viewModel.startNewMaterial()
+                        }
+                        .disabled(viewModel.isGenerating)
+                        .padding(.top, 8)
                     } else {
                         uploadForm
                     }
