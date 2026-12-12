@@ -20,17 +20,27 @@ extension View {
     // screens that are not part of my tasks show "Coming soon" for now
     func adminRouteDestinations() -> some View {
         navigationDestination(for: AdminRoute.self) { route in
-            switch route {
-            case .userManagement: UserManagementView()
-            case .tutorApproval: TutorApprovalView()
-            case .support: SupportTicketsView()
-            case .filterUsers: AdminComingSoonView(title: "Filter Users")
-            case .reportedContent: AdminComingSoonView(title: "Reported Content")
-            case .performance: AdminComingSoonView(title: "Performance")
-            case .activity: AdminComingSoonView(title: "User Activity")
-            case .settings: AdminComingSoonView(title: "Settings")
+            Group {
+                switch route {
+                case .userManagement: UserManagementView()
+                case .tutorApproval: TutorApprovalView()
+                case .support: SupportTicketsView()
+                case .filterUsers: UserFilteringView()
+                case .reportedContent: ReportedContentView()
+                case .performance: PerformanceAnalyticsView()
+                case .activity: ActivityTrackingView()
+                case .settings: AdminComingSoonView(title: "Settings")
+                }
             }
+            .adminAboveNavbar()
         }
+    }
+
+    // Keeps a screen's content and its bottom action bar above the floating navbar.
+    // The navbar is drawn on top of the tabs (AdminTabView), so every tab root and every
+    // pushed screen gets this space at the bottom of its safe area.
+    func adminAboveNavbar() -> some View {
+        safeAreaPadding(.bottom, AdminTheme.navbarHeight + 4)
     }
 }
 
@@ -91,6 +101,7 @@ struct AdminTabView: View {
             ForEach(AdminTab.allCases) { tab in
                 NavigationStack {
                     root(for: tab)
+                        .adminAboveNavbar()
                         .adminRouteDestinations()
                 }
                 .opacity(navigator.selectedTab == tab ? 1 : 0)
@@ -98,7 +109,9 @@ struct AdminTabView: View {
                 .accessibilityHidden(navigator.selectedTab != tab)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // drawn on top of the tabs (not as a safe-area inset), so a screen's own bottom
+        // action bar sits above it instead of behind it (see adminAboveNavbar)
+        .overlay(alignment: .bottom) {
             AdminNavbar(
                 selection: navigator.selectedTab,
                 reportsBadge: store.newReportCount
@@ -107,7 +120,7 @@ struct AdminTabView: View {
             }
             .padding(.horizontal, AdminTheme.screenPadding)
             .padding(.bottom, 4)
-            .background(AdminTheme.white.ignoresSafeArea())
+            .background(AdminTheme.white.ignoresSafeArea(edges: .bottom))
         }
         .background(AdminTheme.white.ignoresSafeArea())
         .tint(AdminTheme.indigo)
@@ -145,7 +158,7 @@ struct AdminTabView: View {
         case .home: AdminHomeView()
         case .users: UserManagementView()
         case .support: SupportTicketsView()
-        case .reports: AdminComingSoonView(title: "Reported Content")
+        case .reports: ReportedContentView()
         case .more: AdminMoreView(onSignOut: signOut)
         }
     }
