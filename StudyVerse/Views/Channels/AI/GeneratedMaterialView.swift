@@ -145,38 +145,28 @@ struct GeneratedMaterialView: View {
             }
 
         case .ready:
-            HStack {
-                CourseInfoChip(text: "AI generated · \(countText)", style: .yellow)
-                Spacer()
-                if isEditing {
-                    CourseInfoChip(text: "Editing", style: .dark)
-                }
-            }
             readyContent
         }
     }
 
-    private var countText: String {
-        switch tab {
-        case .notes:      return "\(notes.count) note\(notes.count == 1 ? "" : "s")"
-        case .summary:    return "summary"
-        case .flashcards: return "\(cards.count) card\(cards.count == 1 ? "" : "s")"
-        case .quiz:       return "\(questions.count) question\(questions.count == 1 ? "" : "s")"
-        }
-    }
-
+    /// Sprint 3: each tab is its own view (GeneratedNotesView, GeneratedSummaryView,
+    /// GeneratedFlashcardsView, GeneratedQuizView), shared with the student screen.
     @ViewBuilder
     private var readyContent: some View {
         switch tab {
         case .notes:
-            if isEditing { NotesEditor(notes: $notes) } else { NotesListView(notes: notes) }
+            GeneratedNotesView(notes: $notes, isEditing: isEditing)
         case .summary:
-            if isEditing { SummaryEditor(summary: $summary) } else { SummaryListView(summary: summary) }
+            GeneratedSummaryView(summary: $summary, isEditing: isEditing)
         case .flashcards:
-            if isEditing { FlashcardsEditor(cards: $cards) } else { FlashcardDeckView(cards: cards) }
+            GeneratedFlashcardsView(cards: $cards, isEditing: isEditing)
         case .quiz:
             if let quiz = viewModel.quiz { assignedQuizBanner(quiz) }
-            if isEditing { QuizEditor(questions: $questions) } else { QuizQuestionsPreview(questions: questions) }
+            GeneratedQuizView(questions: $questions,
+                              isEditing: isEditing,
+                              questionCount: $viewModel.quizQuestionCount,
+                              level: $viewModel.quizLevel,
+                              onGenerate: { confirmsRegenerate = true })
         }
     }
 

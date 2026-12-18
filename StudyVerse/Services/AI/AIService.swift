@@ -157,16 +157,31 @@ final class AIService {
 
     // MARK: Quiz
 
+    /// How hard the generated quiz should be (chosen by the tutor in GeneratedQuizView).
+    enum QuizLevel: String, CaseIterable, Identifiable {
+        case easy, mixed, hard
+        var id: String { rawValue }
+        var title: String { rawValue.capitalized }
+
+        fileprivate var instruction: String {
+            switch self {
+            case .easy:  return "Keep the questions easy: definitions, key terms and facts stated directly in the material."
+            case .mixed: return "Mix easy, medium and hard questions."
+            case .hard:  return "Make the questions hard: applying ideas, comparing concepts and reasoning about examples from the material."
+            }
+        }
+    }
+
     /// Multiple-choice questions (4 options each) in the quiz team's QuestionModel format.
     func generateQuiz(from text: String, title: String, questionCount: Int = 10,
-                      sourceName: String? = nil) async throws -> [QuestionModel] {
+                      sourceName: String? = nil, level: QuizLevel = .mixed) async throws -> [QuestionModel] {
         let count = min(max(questionCount, 3), 25)
         let prompt = """
         Write a multiple-choice quiz with \(count) questions for the lesson "\(title)".
         - Each question has exactly 4 options and exactly one correct answer.
         - correctIndex is the 0-based position of the correct option (0 to 3).
         - Wrong options must be believable, from the same topic, and clearly wrong.
-        - Mix easy, medium and hard questions and cover the whole material.
+        - \(level.instruction) Cover the whole material, not only the beginning.
         - hint: one short sentence that helps without giving the answer away.
         - Don't use "All of the above" or "None of the above".
 
