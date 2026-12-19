@@ -212,8 +212,13 @@ struct GeneratedMaterialView: View {
 
             barButton("Save", style: .light, isLoading: viewModel.isSaving) {
                 Task {
-                    if await viewModel.saveEdits(notes: notes, summary: summary,
-                                                 flashcards: cards, questions: questions) {
+                    if let saved = await viewModel.saveEdits(notes: notes, summary: summary,
+                                                             flashcards: cards, questions: questions) {
+                        // Show exactly what was saved (empty cards, points and questions are removed).
+                        notes = saved.notes ?? notes
+                        summary = saved.summary ?? summary
+                        cards = saved.flashcards ?? cards
+                        questions = saved.quizQuestions ?? questions
                         isEditing = false
                     }
                 }
@@ -228,7 +233,6 @@ struct GeneratedMaterialView: View {
                 }
             }
             .disabled(tab == .quiz ? material?.has(.quiz) != true : material == nil)
-            .layoutPriority(1)
         }
         .padding(.horizontal, AppTheme.screenPadding)
         .padding(.top, 10)
@@ -254,7 +258,7 @@ private struct BarButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                Text(title).opacity(isLoading ? 0 : 1)
+                Text(title).fixedSize().opacity(isLoading ? 0 : 1)
                 if isLoading { ProgressView().tint(isDark ? .white : AppTheme.primary) }
             }
             .font(.subheadline.weight(.bold))

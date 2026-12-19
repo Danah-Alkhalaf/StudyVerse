@@ -199,11 +199,12 @@ final class LessonMaterialViewModel {
     // MARK: - Edit
 
     /// Saves the tutor's edits. If the quiz is assigned but hasn't opened yet,
-    /// its questions are updated too.
+    /// its questions are updated too. Returns what was saved (empty items removed),
+    /// or nil if saving failed.
     @discardableResult
     func saveEdits(notes: [NoteSection], summary: [SummarySection],
-                   flashcards: [Flashcard], questions: [QuestionModel]) async -> Bool {
-        guard let materialId, !isSaving else { return false }
+                   flashcards: [Flashcard], questions: [QuestionModel]) async -> MaterialPatch? {
+        guard let materialId, !isSaving else { return nil }
         isSaving = true
         defer { isSaving = false }
 
@@ -217,10 +218,10 @@ final class LessonMaterialViewModel {
                 try await ChannelService.shared.updateQuestions(updated, ofQuiz: quiz.id.uuidString, in: channelVM.channelId)
             }
             banner = .success("Changes saved")
-            return true
+            return patch
         } catch {
             banner = .error("Couldn't save your changes", error.localizedDescription)
-            return false
+            return nil
         }
     }
 
