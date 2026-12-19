@@ -79,9 +79,9 @@ struct PracticeQuizView: View {
     }
 }
 
-// MARK: - Playing
+// MARK: - Playing (also used by SharedQuizView, for quizzes shared in chat)
 
-private struct QuizPlayContent: View {
+struct QuizPlayContent: View {
     let viewModel: PracticeQuizViewModel
     var onClose: () -> Void
 

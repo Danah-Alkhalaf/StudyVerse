@@ -19,8 +19,12 @@ final class ChatViewModel {
 
     // Attachments (photo, camera, PDF)
     var pendingAttachment: PendingAttachment?
+    var pendingQuiz: SharedQuiz?            // picked in "Share a quiz", not sent yet
     var isPreparingAttachment = false
     var isSending = false
+
+    /// Message picked in Group Info → Search: the conversation scrolls to it.
+    var focusedMessageId: String?
 
     @ObservationIgnored private var listener: ListenerRegistration?
 
@@ -160,6 +164,39 @@ final class ChatViewModel {
         chat.groupPhoto = photo
     }
 
+    // MARK: - Mute
+
+    var isMuted: Bool { chat.isMuted(by: currentUserId) }
+
+    /// Changes the tile straight away, and puts it back if saving fails.
+    func toggleMute() async -> Bool {
+        guard let chatId = chat.id else { return false }
+        let previous = chat.mutedBy
+        let mute = !isMuted
+        chat.mutedBy = (previous ?? []).filter { $0 != currentUserId } + (mute ? [currentUserId] : [])
+        do {
+            try await ChatService.shared.setMuted(mute, chatId: chatId, userId: currentUserId)
+            return true
+        } catch {
+            print("❌ Couldn't change mute:", error.localizedDescription)
+            chat.mutedBy = previous
+            return false
+        }
+    }
+
+    // MARK: - Search
+
+    /// Messages whose text, PDF name or quiz title contains the search, newest first.
+    /// Messages from people you blocked are left out.
+    func searchMessages(_ query: String) -> [MessageModel] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return [] }
+        return messages.reversed().filter { message in
+            !BlockList.shared.isBlocked(message.senderId)
+                && message.searchableText.localizedStandardContains(query)
+        }
+    }
+
     /// Opens (or creates) your 1-to-1 chat with a group member.
     func openDirectChat(with userId: String) async -> ChatModel? {
         do {
@@ -196,7 +233,7 @@ final class ChatViewModel {
     }
 
     var canSend: Bool {
-        (!trimmedText.isEmpty || pendingAttachment != nil) && !isPreparingAttachment && !isSending
+        (!trimmedText.isEmpty || pendingAttachment != nil || pendingQuiz != nil) && !isPreparingAttachment && !isSending
     }
 
     func send() {
@@ -208,12 +245,16 @@ final class ChatViewModel {
             return
         }
 
+        let quiz = pendingQuiz
+        pendingQuiz = nil
+
         newMessageText = ""
         errorMessage = nil
 
-        ChatService.shared.sendMessage(text, from: currentUserId, in: chat) { [weak self] _ in
-            self?.errorMessage = "Your message wasn't sent. Check your connection and try again."
+        ChatService.shared.sendMessage(text, sharedQuiz: quiz, from: currentUserId, in: chat) { [weak self] _ in
+            self?.errorMessage = "Your \(quiz == nil ? "message" : "quiz") wasn't sent. Check your connection and try again."
             self?.newMessageText = text
+            self?.pendingQuiz = quiz
         }
     }
 
@@ -264,11 +305,19 @@ final class ChatViewModel {
         pendingAttachment = nil
     }
 
+    /// A message holds one thing at a time: a quiz replaces a picked photo or PDF.
+    func attachQuiz(_ quiz: SharedQuiz) {
+        pendingAttachment = nil
+        pendingQuiz = quiz
+        errorMessage = nil
+    }
+
     private func prepare(_ make: () async throws -> PendingAttachment) async {
         isPreparingAttachment = true
         defer { isPreparingAttachment = false }
         do {
             pendingAttachment = try await make()
+            pendingQuiz = nil
             errorMessage = nil
         } catch let error as ChatAttachmentError {
             errorMessage = error.errorDescription
