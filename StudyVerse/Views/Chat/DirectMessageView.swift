@@ -11,7 +11,8 @@ struct DirectMessageView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var showsCamera = false
     @State private var showsDocumentPicker = false
-    @State private var showsQuizComingSoon = false
+    @State private var showsQuizPicker = false
+    @State private var openedQuiz: OpenedQuiz?     // a shared quiz you tapped
     @State private var profileUserId: String?      // group chats: tap a sender's avatar
 
     init(chat: ChatModel) {
@@ -75,6 +76,10 @@ struct DirectMessageView: View {
         .navigationDestination(item: $profileUserId) { userId in
             UserProfileView(userId: userId)
                 .hidesFloatingTabBar()
+        }
+        .navigationDestination(item: $openedQuiz) { opened in
+            SharedQuizView(shared: opened.quiz,
+                           earnsXP: !viewModel.isTutor(viewModel.currentUserId))
         }
         .task {
             BlockList.shared.start()
@@ -147,8 +152,19 @@ struct DirectMessageView: View {
                             isTutor: viewModel.isTutor(message.senderId),
                             senderAvatar: viewModel.users[message.senderId]?.avatar,
                             isFromBlockedUser: viewModel.chat.isGroup && BlockList.shared.isBlocked(message.senderId),
-                            onAvatarTap: { profileUserId = message.senderId }
+                            onAvatarTap: { profileUserId = message.senderId },
+                            onOpenQuiz: { quiz in
+                                openedQuiz = OpenedQuiz(id: message.id ?? UUID().uuidString, quiz: quiz)
+                            }
                         )
+                        .background {
+                            // Search result: lit up for a moment
+                            if let focused = viewModel.focusedMessageId, focused == message.id {
+                                RoundedRectangle(cornerRadius: 16)
+                                    .fill(Color.svPurple.opacity(0.12))
+                                    .padding(-6)
+                            }
+                        }
                         .id(message.id)
                     }
                 }
@@ -157,11 +173,27 @@ struct DirectMessageView: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: viewModel.messages.count) {
-                if let lastId = viewModel.messages.last?.id {
+                if viewModel.focusedMessageId == nil, let lastId = viewModel.messages.last?.id {
                     withAnimation { proxy.scrollTo(lastId, anchor: .bottom) }
                 }
             }
+            .task(id: viewModel.focusedMessageId) { await showFocusedMessage(with: proxy) }
         }
+    }
+
+    /// Scrolls to the message picked in Group Info → Search, then clears the highlight.
+    private func showFocusedMessage(with proxy: ScrollViewProxy) async {
+        guard let focused = viewModel.focusedMessageId else { return }
+        let target: String? = focused           // same type as the rows' .id(message.id)
+        // Once while the screen slides back, and once more when the rows around it have loaded.
+        for _ in 0..<2 {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            withAnimation { proxy.scrollTo(target, anchor: .center) }
+        }
+        try? await Task.sleep(for: .seconds(2))
+        guard !Task.isCancelled else { return }
+        withAnimation { viewModel.focusedMessageId = nil }
     }
 
     /// Show "Today" / "Yesterday" / a date when the day changes.
@@ -203,6 +235,8 @@ struct DirectMessageView: View {
         VStack(spacing: 8) {
             if let pending = viewModel.pendingAttachment {
                 AttachmentPreviewBar(attachment: pending) { viewModel.removeAttachment() }
+            } else if let quiz = viewModel.pendingQuiz {
+                QuizPreviewBar(shared: quiz) { viewModel.pendingQuiz = nil }
             } else if viewModel.isPreparingAttachment {
                 ProgressView("Preparing your file…")
                     .font(.caption)
@@ -229,12 +263,9 @@ struct DirectMessageView: View {
         .fileImporter(isPresented: $showsDocumentPicker, allowedContentTypes: [.pdf]) { result in
             Task { await viewModel.attachDocument(result) }
         }
-        .studyPopup(isPresented: $showsQuizComingSoon,
-                    icon: "checklist",
-                    title: "Sharing quizzes is coming soon",
-                    message: "Soon you'll be able to send a practice quiz from Courses to this chat.",
-                    actionTitle: "OK",
-                    cancelTitle: nil)
+        .sheet(isPresented: $showsQuizPicker) {
+            QuizPickerSheet { viewModel.attachQuiz($0) }
+        }
     }
 
     /// + menu, message box and Send button.
@@ -245,7 +276,9 @@ struct DirectMessageView: View {
                 Button { showsCamera = true } label: { Label("Camera", systemImage: "camera") }
                     .disabled(!CameraPicker.isAvailable)        // no camera in the Simulator
                 Button { showsDocumentPicker = true } label: { Label("Document (PDF)", systemImage: "doc") }
-                Button { showsQuizComingSoon = true } label: { Label("Quiz", systemImage: "checklist") }
+                if !viewModel.isTutor(viewModel.currentUserId) {        // tutors have no Courses tab
+                    Button { showsQuizPicker = true } label: { Label("Quiz", systemImage: "checklist") }
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.headline)
@@ -256,7 +289,7 @@ struct DirectMessageView: View {
             .disabled(viewModel.isSending || viewModel.isPreparingAttachment)
             .accessibilityLabel("Add attachment")
 
-            TextField(viewModel.pendingAttachment == nil ? "Type a message…" : "Add a caption…",
+            TextField(viewModel.pendingAttachment == nil && viewModel.pendingQuiz == nil ? "Type a message…" : "Add a caption…",
                       text: $viewModel.newMessageText, axis: .vertical)
                 .lineLimit(1...5)
                 .padding(.horizontal, 14)
@@ -319,6 +352,12 @@ struct MessageBubble: View {
     var senderAvatar: AvatarConfig? = nil
     var isFromBlockedUser = false
     var onAvatarTap: (() -> Void)? = nil
+    var onOpenQuiz: (SharedQuiz) -> Void = { _ in }
+
+    /// A photo, PDF or quiz sits closer to the bubble's edge than plain text.
+    private var showsCard: Bool {
+        !isFromBlockedUser && (message.attachment != nil || message.sharedQuiz != nil)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -359,13 +398,15 @@ struct MessageBubble: View {
                         MessageAttachmentView(attachment: attachment,
                                               messageId: message.id ?? UUID().uuidString,
                                               isMine: isMine)
+                    } else if let quiz = message.sharedQuiz {
+                        SharedQuizCard(shared: quiz, isMine: isMine) { onOpenQuiz(quiz) }
                     }
                     if !message.text.isEmpty && !isFromBlockedUser {
                         Text(message.text)
                     }
                 }
-                .padding(.horizontal, message.attachment == nil || isFromBlockedUser ? 14 : 6)
-                .padding(.vertical, message.attachment == nil || isFromBlockedUser ? 10 : 6)
+                .padding(.horizontal, showsCard ? 6 : 14)
+                .padding(.vertical, showsCard ? 6 : 10)
                 .foregroundStyle(isMine ? Color.white : Color.svPurple)
                 .background(isMine ? Color.svPurple : Color.svTeal,
                             in: RoundedRectangle(cornerRadius: 16))

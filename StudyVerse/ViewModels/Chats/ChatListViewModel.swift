@@ -99,8 +99,13 @@ final class ChatsListViewModel {
         chat.unreadCounts[currentUserId] ?? 0
     }
 
+    func isMuted(_ chat: ChatModel) -> Bool {
+        chat.isMuted(by: currentUserId)
+    }
+
+    /// Muted chats don't count.
     var totalUnread: Int {
-        chats.reduce(0) { $0 + unreadCount(in: $1) }
+        chats.filter { !isMuted($0) }.reduce(0) { $0 + unreadCount(in: $1) }
     }
 
     // MARK: - Users

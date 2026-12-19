@@ -74,6 +74,7 @@ final class ChatService {
     /// Saves the message AND updates the chat preview + unread counts in one batch.
     func sendMessage(_ text: String,
                      attachment: ChatAttachment? = nil,
+                     sharedQuiz: SharedQuiz? = nil,
                      from senderId: String,
                      in chat: ChatModel,
                      onError: @escaping (Error) -> Void) {
@@ -91,6 +92,14 @@ final class ChatService {
         if let attachment, let encoded = try? Firestore.Encoder().encode(attachment) {
             messageData["attachment"] = encoded
         }
+        if let sharedQuiz {
+            do {
+                messageData["sharedQuiz"] = try Firestore.Encoder().encode(sharedQuiz)
+            } catch {
+                onError(error)      // never send an empty message instead of the quiz
+                return
+            }
+        }
         batch.setData(messageData, forDocument: messageRef)
 
         // 2. Chat preview + 1 unread for everyone except the sender
@@ -98,6 +107,8 @@ final class ChatService {
         let preview: String
         if let attachment {
             preview = text.isEmpty ? attachment.previewText : "\(attachment.icon) \(text)"
+        } else if let sharedQuiz {
+            preview = text.isEmpty ? sharedQuiz.previewText : "\(SharedQuiz.icon) \(text)"
         } else {
             preview = text
         }
@@ -129,6 +140,15 @@ final class ChatService {
                 print("❌ Mark as read failed:", error.localizedDescription)
             }
         }
+    }
+
+    // MARK: - Mute
+
+    /// Mutes or unmutes a chat for one person (nobody else is affected).
+    func setMuted(_ muted: Bool, chatId: String, userId: String) async throws {
+        try await chatsCollection.document(chatId).updateData([
+            "mutedBy": muted ? FieldValue.arrayUnion([userId]) : FieldValue.arrayRemove([userId])
+        ])
     }
 
     // MARK: - Users
@@ -223,6 +243,7 @@ final class ChatService {
         try await chatsCollection.document(chatId).updateData([
             "participants": FieldValue.arrayRemove([userId]),
             "admins": FieldValue.arrayRemove([userId]),
+            "mutedBy": FieldValue.arrayRemove([userId]),
             "unreadCounts.\(userId)": FieldValue.delete()
         ])
     }
@@ -296,16 +317,20 @@ final class ChatService {
         }
     }
 
+    /// Your existing 1-to-1 chat with this person, or nil if you don't have one yet.
+    func directChat(between me: String, and other: String) async throws -> ChatModel? {
+        try await chatsCollection
+            .whereField("participants", arrayContains: me)
+            .getDocuments()
+            .documents
+            .compactMap { try? $0.data(as: ChatModel.self) }
+            .first { !$0.isGroup && $0.participants.contains(other) }
+    }
+
     /// Returns your existing 1-to-1 chat with this person, or creates a new one.
     /// (Checking first stops you ending up with two chats with the same person.)
     func findOrCreateDirectChat(between me: String, and other: String) async throws -> ChatModel {
-        let snapshot = try await chatsCollection
-            .whereField("participants", arrayContains: me)
-            .getDocuments()
-
-        if let existing = snapshot.documents
-            .compactMap({ try? $0.data(as: ChatModel.self) })
-            .first(where: { !$0.isGroup && $0.participants.contains(other) }) {
+        if let existing = try await directChat(between: me, and: other) {
             return existing
         }
 
