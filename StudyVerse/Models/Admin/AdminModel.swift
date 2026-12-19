@@ -11,6 +11,8 @@
 //  Optional extra field on users/{uid}:
 //      adminPermissions: [String]   // raw values of AdminPermission
 //  If the field is missing, the admin has ALL permissions.
+//  AdminStore builds the logged-in admin (and the list on Admin Permissions) with
+//  init(doc:) below; the screens and AdminService check hasPermission(_:).
 //  Optional: lastActiveAt (Timestamp), written by the admin area if wanted.
 //
 
@@ -99,6 +101,32 @@ struct AdminModel: Identifiable, Codable, Equatable {
                   lastActiveAt: nil)
     }
 
+    /// The admin as the users listener reads them, with the saved adminPermissions
+    /// (all permissions when the field is missing). Returns nil unless the role is admin.
+    init?(doc: AdminUserDoc) {
+        guard doc.role == .admin else { return nil }
+        self.init(id: doc.id,
+                  fullName: doc.displayName,
+                  username: doc.username,
+                  email: doc.email,
+                  permissions: doc.adminPermissions ?? Set(AdminPermission.allCases),
+                  createdAt: doc.createdAt,
+                  lastActiveAt: doc.lastActiveAt)
+    }
+
+    /// Reads the raw adminPermissions value:
+    ///   - field missing                    -> nil (= all permissions, so existing admins keep access)
+    ///   - a list of names                  -> those permissions (unknown names are ignored)
+    ///   - anything else (null, wrong type,
+    ///     a list with non-text items)      -> no permissions, never all
+    static func permissions(fromField value: Any?) -> Set<AdminPermission>? {
+        guard let value else { return nil }
+        guard let raw = value as? [String] else { return [] }
+        return Set(raw.compactMap { AdminPermission(rawValue: $0) })
+    }
+
+    var hasAllPermissions: Bool { permissions.count == AdminPermission.allCases.count }
+
     func hasPermission(_ permission: AdminPermission) -> Bool {
         permissions.contains(permission)
     }
@@ -131,10 +159,15 @@ struct AdminModel: Identifiable, Codable, Equatable {
         avatar       = try c.decodeIfPresent(AvatarConfig.self, forKey: .avatar) ?? AvatarConfig()
         createdAt    = try c.decodeIfPresent(Date.self, forKey: .createdAt)
         lastActiveAt = try c.decodeIfPresent(Date.self, forKey: .lastActiveAt)
-        if let raw = try c.decodeIfPresent([String].self, forKey: .adminPermissions) {
-            permissions = Set(raw.compactMap { AdminPermission(rawValue: $0) })
-        } else {
+        // same rules as permissions(fromField:): missing -> all, null -> none,
+        // a list -> the recognized names; any other type throws (never all permissions)
+        if !c.contains(.adminPermissions) {
             permissions = Set(AdminPermission.allCases)
+        } else if try c.decodeNil(forKey: .adminPermissions) {
+            permissions = []
+        } else {
+            let raw = try c.decode([String].self, forKey: .adminPermissions)
+            permissions = Set(raw.compactMap { AdminPermission(rawValue: $0) })
         }
     }
 
