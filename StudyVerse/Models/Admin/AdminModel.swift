@@ -1,7 +1,3 @@
-//
-//  AdminModel.swift
-//  StudyVerse
-//
 //  Owner: Amnah Zuhair (Sprint 1: "Create AdminModel")
 //
 //  Admins are NOT a separate collection. An admin is a normal users/{uid}
@@ -11,10 +7,7 @@
 //  Optional extra field on users/{uid}:
 //      adminPermissions: [String]   // raw values of AdminPermission
 //  If the field is missing, the admin has ALL permissions.
-//  AdminStore builds the logged-in admin (and the list on Admin Permissions) with
-//  init(doc:) below; the screens and AdminService check hasPermission(_:).
 //  Optional: lastActiveAt (Timestamp), written by the admin area if wanted.
-//
 
 import Foundation
 import FirebaseFirestore
@@ -66,7 +59,6 @@ struct AdminModel: Identifiable, Codable, Equatable {
     var createdAt: Date?
     var lastActiveAt: Date?
 
-    /// Admins always have this role.
     var role: UserRole { .admin }
 
     init(id: String? = nil,
@@ -145,7 +137,6 @@ struct AdminModel: Identifiable, Codable, Equatable {
         case createdAt, lastActiveAt
     }
 
-    /// Fields to merge into users/{uid} when changing permissions.
     var permissionsUpdate: [String: Any] {
         ["adminPermissions": permissions.map { $0.rawValue }.sorted()]
     }
