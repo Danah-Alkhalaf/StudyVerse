@@ -2,15 +2,8 @@ import Foundation
 import Observation
 import SwiftUI
 
-// Everything for the User Management task in one file:
-// the screen, its view model, the user search and the add/edit user form.
-
 // MARK: - User Management screen
 
-// User Management (Figma frame "02 Admin User Management").
-// The admin can search users, switch between role tabs, open a user card,
-// edit a user, change their role, reset their password, deactivate/activate
-// them and add a new user. It uses the Figma pop-ups and toasts.
 struct UserManagementView: View {
     @Environment(AdminStore.self) private var store
     @Environment(AdminOverlayCenter.self) private var overlays
@@ -117,8 +110,7 @@ struct UserManagementView: View {
             Button(selectedUser?.status == .inactive ? "Activate" : "Deactivate") {
                 guard let user = selectedUser else { return }
                 if user.status == .inactive {
-                    store.setStatus(.active, forUser: user.id)
-                    overlays.toast("User activated")
+                    store.setStatus(.active, forUser: user.id, success: "User activated")
                 } else {
                     confirmDeactivate(user)
                 }
@@ -134,7 +126,7 @@ struct UserManagementView: View {
 
     // MARK: - Pop-ups
 
-    // Creates a real account (second Firebase app, so the admin stays signed in).
+    // Creates a real account (Firebase Auth REST API, so the admin stays signed in).
     // The sheet stays open with a loading button until it works, errors show inside the sheet.
     private func showAddSheet() {
         overlays.sheet(title: "Add User") {
@@ -154,8 +146,7 @@ struct UserManagementView: View {
                 updated.email = email
                 updated.role = role
                 updated.status = status
-                store.updateUser(updated)
-                overlays.toast("User updated")
+                store.updateUser(updated, success: "User updated")
             }
         }
     }
@@ -166,8 +157,7 @@ struct UserManagementView: View {
             selected: user.role.rawValue
         ) { choice in
             guard let role = ManagedUser.Role(rawValue: choice) else { return }
-            store.setRole(role, forUser: user.id)
-            overlays.toast("Role updated")
+            store.setRole(role, forUser: user.id, success: "Role updated")
         }
     }
 
@@ -177,8 +167,7 @@ struct UserManagementView: View {
             message: "A password reset link will be sent to this user.",
             actionTitle: "Send link"
         ) {
-            store.sendPasswordReset(to: user)
-            overlays.toast("Password reset link sent")
+            store.sendPasswordReset(to: user, success: "Password reset link sent")
         }
     }
 
@@ -188,15 +177,13 @@ struct UserManagementView: View {
             message: "They won't be able to sign in until the account is reactivated.",
             actionTitle: "Deactivate"
         ) {
-            store.setStatus(.inactive, forUser: user.id)
-            overlays.toast("User deactivated")
+            store.setStatus(.inactive, forUser: user.id, success: "User deactivated")
         }
     }
 }
 
 // MARK: - User search
 
-// checks if a user's name or email contains the search text (not case sensitive)
 enum UserSearch {
     static func matches(_ user: ManagedUser, query: String) -> Bool {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -208,7 +195,6 @@ enum UserSearch {
 
 // MARK: - View model
 
-// keeps the screen state: selected role tab, search text and which card is open
 @MainActor
 @Observable
 final class UserManagementViewModel {
@@ -233,7 +219,6 @@ final class UserManagementViewModel {
     var expandedUserID: ManagedUser.ID?
     var toast: String?
 
-    // sheets and dialogs
     var isAddingUser = false
     var editingUser: ManagedUser?
     var isChangingRole = false
@@ -255,7 +240,6 @@ final class UserManagementViewModel {
 
 // MARK: - Add / Edit user form
 
-// The content of the "Add User" and "Edit User" sheets from Figma.
 // It checks the name and email before saving and shows an error if they are wrong.
 struct UserFormView: View {
     enum Mode {

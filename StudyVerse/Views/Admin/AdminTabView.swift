@@ -1,9 +1,9 @@
 import Observation
 import SwiftUI
 
-// The structure of the admin side: routes, tabs, the custom navbar and the More screen.
+// Every tab and route is wrapped in AdminPermissionGate: an admin without the needed
+// permission sees "You don't have access" instead of the screen (see AdminModel.swift).
 
-// every admin screen that can be opened from Home or More
 enum AdminRoute: Hashable {
     case userManagement
     case filterUsers
@@ -13,14 +13,43 @@ enum AdminRoute: Hashable {
     case performance
     case activity
     case settings
+    case adminPermissions
+    case appPreferences
+
+    /// The permission needed to open this screen (nil = every admin).
+    var requiredPermission: AdminPermission? {
+        switch self {
+        case .userManagement, .filterUsers: .manageUsers
+        case .tutorApproval: .approveTutors
+        case .support: .manageTickets
+        case .reportedContent: .moderateContent
+        case .performance, .activity: .viewAnalytics
+        case .settings, .appPreferences: nil
+        case .adminPermissions: .manageSettings
+        }
+    }
+
+    /// Screen title, used by the "no access" screen.
+    var title: String {
+        switch self {
+        case .userManagement: "User Management"
+        case .filterUsers: "Filter Users"
+        case .tutorApproval: "Tutor Approval"
+        case .support: "Support Tickets"
+        case .reportedContent: "Reported Content"
+        case .performance: "Performance"
+        case .activity: "User Activity"
+        case .settings: "Settings"
+        case .adminPermissions: "Admin Permissions"
+        case .appPreferences: "App Preferences"
+        }
+    }
 }
 
 extension View {
-    // tells the navigation stack which screen to open for each route
-    // screens that are not part of my tasks show "Coming soon" for now
     func adminRouteDestinations() -> some View {
         navigationDestination(for: AdminRoute.self) { route in
-            Group {
+            AdminPermissionGate(permission: route.requiredPermission, title: route.title) {
                 switch route {
                 case .userManagement: UserManagementView()
                 case .tutorApproval: TutorApprovalView()
@@ -29,7 +58,9 @@ extension View {
                 case .reportedContent: ReportedContentView()
                 case .performance: PerformanceAnalyticsView()
                 case .activity: ActivityTrackingView()
-                case .settings: AdminComingSoonView(title: "Settings")
+                case .settings: AdminSettingsView()
+                case .adminPermissions: AdminPermissionsView()
+                case .appPreferences: SettingsView()        // the app's Settings screen (Maira), reused as it is
                 }
             }
             .adminAboveNavbar()
@@ -64,6 +95,16 @@ enum AdminTab: String, CaseIterable, Identifiable {
         case .more: AdminIcons.more
         }
     }
+
+    /// The permission needed for this tab (nil = every admin).
+    var requiredPermission: AdminPermission? {
+        switch self {
+        case .home, .more: nil
+        case .users: .manageUsers
+        case .support: .manageTickets
+        case .reports: .moderateContent
+        }
+    }
 }
 
 // which tab is open (the back arrow uses it to go back to Home)
@@ -72,6 +113,9 @@ enum AdminTab: String, CaseIterable, Identifiable {
 final class AdminNavigator {
     var selectedTab: AdminTab = .home
 
+    /// AdminTabView's sign out, so pushed screens (Settings) use the same one as More.
+    @ObservationIgnored var signOut: () -> Void = {}
+
     func select(_ tab: AdminTab) {
         selectedTab = tab
     }
@@ -79,7 +123,6 @@ final class AdminNavigator {
 
 // MARK: - Admin app root
 
-// The start of the admin side of StudyVerse.
 // RootView shows this after a user with role "admin" logs in:
 // AdminTabView(adminName: user.fullName, onLoggedOut: { ... })
 struct AdminTabView: View {
@@ -114,7 +157,7 @@ struct AdminTabView: View {
         .overlay(alignment: .bottom) {
             AdminNavbar(
                 selection: navigator.selectedTab,
-                reportsBadge: store.newReportCount
+                reportsBadge: store.can(.moderateContent) ? store.newReportCount : 0
             ) { tab in
                 navigator.select(tab)
             }
@@ -124,19 +167,29 @@ struct AdminTabView: View {
         }
         .background(AdminTheme.white.ignoresSafeArea())
         .tint(AdminTheme.indigo)
+        .preferredColorScheme(.light)       // the admin design is light only (same as MainTabView)
         // the pop-up host goes before .environment so the pop-ups can use the store too
         .adminOverlayHost(overlays)
         .environment(store)
         .environment(navigator)
         .environment(overlays)
         // live Firestore data: listen while the admin side is on screen
-        .onAppear { store.startListening() }
+        .onAppear {
+            navigator.signOut = signOut
+            store.startListening()
+        }
         .onDisappear { store.stopListening() }
         // loading / saving problems from the store show as a toast
         .onChange(of: store.errorMessage) { _, message in
             guard let message else { return }
             overlays.toast(message)
             store.errorMessage = nil
+        }
+        // success messages from the store appear only after the save worked
+        .onChange(of: store.successMessage) { _, message in
+            guard let message else { return }
+            overlays.toast(message)
+            store.successMessage = nil
         }
     }
 
@@ -145,6 +198,7 @@ struct AdminTabView: View {
         store.stopListening()
         do {
             try AuthenticationService.shared.logOut()
+            AdminService.shared.currentAdmin = nil
             onLoggedOut()
         } catch {
             store.startListening()
@@ -152,14 +206,15 @@ struct AdminTabView: View {
         }
     }
 
-    @ViewBuilder
     private func root(for tab: AdminTab) -> some View {
-        switch tab {
-        case .home: AdminHomeView()
-        case .users: UserManagementView()
-        case .support: SupportTicketsView()
-        case .reports: ReportedContentView()
-        case .more: AdminMoreView(onSignOut: signOut)
+        AdminPermissionGate(permission: tab.requiredPermission, title: tab.rawValue, showsBack: false) {
+            switch tab {
+            case .home: AdminHomeView()
+            case .users: UserManagementView()
+            case .support: SupportTicketsView()
+            case .reports: ReportedContentView()
+            case .more: AdminMoreView(onSignOut: signOut)
+            }
         }
     }
 }
@@ -228,9 +283,7 @@ struct AdminNavbar: View {
 
 struct AdminMoreView: View {
     @Environment(AdminStore.self) private var store
-    @Environment(AdminOverlayCenter.self) private var overlays
 
-    /// Signs the admin out (AdminTabView does the work).
     var onSignOut: () -> Void = {}
 
     var body: some View {
@@ -238,36 +291,21 @@ struct AdminMoreView: View {
             VStack(alignment: .leading, spacing: 10) {
                 AdminScreenHeader(title: "More")
 
-                AdminSection("Insights") {
-                    AdminNavRow(title: "Performance", route: .performance)
-                    AdminDivider()
-                    AdminNavRow(title: "User activity", route: .activity)
-                }
+                AdminNavSection("Insights", items: [
+                    AdminNavItem(title: "Performance", route: .performance),
+                    AdminNavItem(title: "User activity", route: .activity),
+                ])
 
-                AdminSection("Administration") {
-                    AdminNavRow(
-                        title: "Tutor approval",
-                        badge: "\(store.pendingTutorCount) pending",
-                        route: .tutorApproval
-                    )
-                    AdminDivider()
-                    AdminNavRow(title: "Filter users by role", route: .filterUsers)
-                    AdminDivider()
-                    AdminNavRow(title: "Settings", route: .settings)
-                }
+                AdminNavSection("Administration", items: [
+                    AdminNavItem(title: "Tutor approval",
+                                 badge: "\(store.pendingTutorCount) pending",
+                                 route: .tutorApproval),
+                    AdminNavItem(title: "Filter users by role", route: .filterUsers),
+                    AdminNavItem(title: "Settings", route: .settings),
+                ])
 
                 AdminSection("Account") {
-                    Button("Sign out") {
-                        overlays.confirm(
-                            title: "Sign out?",
-                            message: "You will need to log in again to use the admin tools.",
-                            actionTitle: "Sign out"
-                        ) {
-                            onSignOut()
-                        }
-                    }
-                    .buttonStyle(.admin)
-                    .padding(.vertical, 6)
+                    AdminSignOutButton(onSignOut: onSignOut)
                 }
             }
             .adminContentWidth()
@@ -277,25 +315,112 @@ struct AdminMoreView: View {
     }
 }
 
-// MARK: - Coming soon (placeholder for screens outside my tasks)
+// MARK: - Sign out button (More and Settings)
 
-// keeps the Figma buttons and rows working until these screens are added
-struct AdminComingSoonView: View {
+struct AdminSignOutButton: View {
+    let onSignOut: () -> Void
+    @Environment(AdminOverlayCenter.self) private var overlays
+
+    var body: some View {
+        Button("Sign out") {
+            overlays.confirm(
+                title: "Sign out?",
+                message: "You will need to log in again to use the admin tools.",
+                actionTitle: "Sign out"
+            ) {
+                onSignOut()
+            }
+        }
+        .buttonStyle(.admin)
+        .padding(.vertical, 6)
+    }
+}
+
+// MARK: - Permissions: gate, "no access" screen and permission-aware link lists
+
+// Shows `content` when the admin has `permission` (or when none is needed),
+// a spinner while the admin's account is still loading, otherwise "no access".
+struct AdminPermissionGate<Content: View>: View {
+    let permission: AdminPermission?
     let title: String
+    var showsBack = true
+    @ViewBuilder let content: () -> Content
+
+    @Environment(AdminStore.self) private var store
+
+    var body: some View {
+        if let permission {
+            if store.can(permission) {
+                content()
+            } else if store.isCheckingAccess {
+                ProgressView()
+                    .tint(AdminTheme.indigo)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .adminBackground()
+                    .toolbar(.hidden, for: .navigationBar)
+            } else {
+                AdminNoAccessView(title: title, permission: permission, showsBack: showsBack)
+            }
+        } else {
+            content()
+        }
+    }
+}
+
+struct AdminNoAccessView: View {
+    let title: String
+    let permission: AdminPermission
+    var showsBack = true
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                AdminScreenHeader(title: title)
+                AdminScreenHeader(title: title, showsBack: showsBack)
                 AdminEmptyState(
-                    title: "Coming soon",
-                    message: "This screen will be added in a later update.",
-                    systemImage: "hammer"
+                    title: "You don't have access",
+                    message: "This needs the \(permission.displayName) permission. Ask an admin with Manage Settings to turn it on.",
+                    systemImage: "lock"
                 )
             }
             .adminContentWidth()
         }
         .adminBackground()
         .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+struct AdminNavItem: Identifiable {
+    let title: String
+    var badge: String? = nil
+    let route: AdminRoute
+
+    var id: AdminRoute { route }
+}
+
+// AdminSection with only the links this admin can open (dividers between them);
+// the whole section is hidden when none are left.
+struct AdminNavSection: View {
+    let title: String
+    let items: [AdminNavItem]
+
+    @Environment(AdminStore.self) private var store
+
+    init(_ title: String, items: [AdminNavItem]) {
+        self.title = title
+        self.items = items
+    }
+
+    var body: some View {
+        let visible = items.filter { item in
+            item.route.requiredPermission.map { store.can($0) } ?? true
+        }
+        if !visible.isEmpty {
+            AdminSection(title) {
+                ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 { AdminDivider() }
+                    AdminNavRow(title: item.title, badge: item.badge, route: item.route)
+                }
+            }
+        }
     }
 }

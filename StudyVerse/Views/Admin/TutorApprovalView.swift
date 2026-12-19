@@ -2,14 +2,10 @@ import Foundation
 import Observation
 import SwiftUI
 
-// Everything for the Tutor Approval task in one file: the screen and its view model.
 // The approve / reject / request info / undo logic is in AdminStore (AdminData.swift).
 
 // MARK: - Tutor Approval screen
 
-// Tutor Approval (Figma frame "06 Admin Tutor Approval").
-// The admin opens an application, checks the details and documents,
-// then approves it, rejects it or asks for more information.
 // Approving gives the person an active tutor account (see approveApplication in AdminStore).
 struct TutorApprovalView: View {
     @Environment(AdminStore.self) private var store
@@ -107,9 +103,8 @@ struct TutorApprovalView: View {
                 if application.status != .pending {
                     AdminCardActions {
                         AdminActionChip("Move back to pending") {
-                            store.reopenApplication(application.id)
+                            store.reopenApplication(application.id, success: "Moved back to pending")
                             viewModel.expandedID = nil
-                            overlays.toast("Moved back to pending")
                         }
                     }
                     .padding(.top, 4)
@@ -129,7 +124,6 @@ struct TutorApprovalView: View {
         }
     }
 
-    // document row from Figma: icon, file name, size and a View button
     private func documentRow(_ document: ApplicationDocument, uid: String) -> some View {
         HStack(spacing: 8) {
             AdminIcon(AdminIcons.document)
@@ -186,7 +180,8 @@ struct TutorApprovalView: View {
             }
             .buttonStyle(.adminProminent)
         }
-        .disabled(selected == nil)
+        // only a pending application can be decided; a decided one uses "Move back to pending"
+        .disabled(selected?.status != .pending)
     }
 
     // MARK: - Pop-ups (tutor approval workflow)
@@ -197,9 +192,8 @@ struct TutorApprovalView: View {
             message: "The applicant will be approved as a tutor.",
             actionTitle: "Approve"
         ) {
-            store.approveApplication(application.id)
+            store.approveApplication(application.id, success: "Application approved")
             viewModel.expandedID = nil
-            overlays.toast("Application approved")
         }
     }
 
@@ -209,9 +203,8 @@ struct TutorApprovalView: View {
             message: "The applicant will be notified that the application was rejected.",
             actionTitle: "Reject"
         ) {
-            store.rejectApplication(application.id, reason: nil)
+            store.rejectApplication(application.id, reason: nil, success: "Application rejected")
             viewModel.expandedID = nil
-            overlays.toast("Application rejected")
         }
     }
 
@@ -222,8 +215,7 @@ struct TutorApprovalView: View {
                 sendTitle: "Send",
                 recipient: "\(application.name) · \(application.email)"
             ) { message in
-                store.requestMoreInfo(application.id, message: message)
-                overlays.toast("Information request sent")
+                store.requestMoreInfo(application.id, message: message, success: "Information request sent")
             }
         }
     }
@@ -231,8 +223,6 @@ struct TutorApprovalView: View {
 
 // MARK: - View model
 
-// keeps the screen state: which tab is open (Pending / Approved / Rejected)
-// and which application card is open
 @MainActor
 @Observable
 final class TutorApprovalViewModel {
