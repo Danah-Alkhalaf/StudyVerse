@@ -101,7 +101,8 @@ struct ChatsListView: View {
                                         unreadCount: viewModel.unreadCount(in: chat),
                                         isGroup: chat.isGroup,
                                         photo: chat.groupPhoto,
-                                        avatar: viewModel.avatar(for: chat)
+                                        avatar: viewModel.avatar(for: chat),
+                                        isMuted: viewModel.isMuted(chat)
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -222,6 +223,7 @@ struct ChatRow: View {
     let isGroup: Bool
     var photo: String? = nil
     var avatar: AvatarConfig? = nil
+    var isMuted = false         // bell with a line, and a grey badge instead of purple
 
     var body: some View {
         HStack(spacing: 12) {
@@ -232,10 +234,16 @@ struct ChatRow: View {
                     Text(title)
                         .font(.svRowTitle)
                         .lineLimit(1)
+                    if isMuted {
+                        Image(systemName: "bell.slash.fill")
+                            .font(.svMeta)
+                            .foregroundStyle(Color.svSecondary)
+                            .accessibilityLabel("Muted")
+                    }
                     Spacer()
                     if let time {
                         Text(Self.shortTime(time))
-                            .font(Font.svMeta.weight(unreadCount > 0 ? .bold : .regular))
+                            .font(Font.svMeta.weight(unreadCount > 0 && !isMuted ? .bold : .regular))
                     }
                 }
                 HStack {
@@ -250,7 +258,7 @@ struct ChatRow: View {
                             .foregroundStyle(.white)
                             .frame(minWidth: 20, minHeight: 20)
                             .padding(.horizontal, 2)
-                            .background(Color.svPurple, in: Capsule())
+                            .background(isMuted ? Color.svSecondary : Color.svPurple, in: Capsule())
                             .accessibilityLabel("\(unreadCount) unread")
                     }
                 }

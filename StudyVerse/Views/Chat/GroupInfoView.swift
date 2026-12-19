@@ -25,6 +25,11 @@ struct GroupInfoView: View {
     @State private var isUpdatingPhoto = false
     @State private var photoError: String?
 
+    // Search
+    @State private var showSearch = false
+    @State private var foundMessageId: String?
+    @Environment(\.dismiss) private var dismiss
+
     private var members: [String] { viewModel.sortedMemberIds }
     private var visibleMembers: [String] { showAllMembers ? members : Array(members.prefix(4)) }
 
@@ -142,7 +147,7 @@ struct GroupInfoView: View {
         }
     }
 
-    // Add Members / Mute / Search — shown like the design, not working yet
+    // Add Members (group admins only) / Mute / Search
     private var actionButtons: some View {
         HStack(spacing: 10) {
             if viewModel.isCurrentUserAdmin {
@@ -153,10 +158,34 @@ struct GroupInfoView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                comingSoonAction("Add Members", icon: "person.badge.plus")
+                adminOnlyTile("Add Members", icon: "person.badge.plus")
             }
-            comingSoonAction("Mute", icon: "bell")
-            comingSoonAction("Search", icon: "magnifyingglass")
+            Button {
+                Task {
+                    let wasMuted = viewModel.isMuted
+                    if !(await viewModel.toggleMute()) {
+                        errorMessage = "Couldn't \(wasMuted ? "unmute" : "mute") this group. Check your connection and try again."
+                    }
+                }
+            } label: {
+                actionTile(viewModel.isMuted ? "Unmute" : "Mute",
+                           icon: viewModel.isMuted ? "bell.slash" : "bell")
+            }
+            .buttonStyle(.plain)
+            Button {
+                foundMessageId = nil
+                showSearch = true
+            } label: {
+                actionTile("Search", icon: "magnifyingglass")
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Searches this group's messages")
+            .sheet(isPresented: $showSearch, onDismiss: openFoundMessage) {
+                MessageSearchView(viewModel: viewModel) { id in
+                    foundMessageId = id
+                    showSearch = false
+                }
+            }
         }
     }
 
@@ -173,19 +202,19 @@ struct GroupInfoView: View {
         .contentShape(RoundedRectangle(cornerRadius: 14))
     }
 
-    private func comingSoonAction(_ title: String, icon: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.title3)
-            Text(title)
-                .font(.svMetaBold)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(Color.svTeal, in: RoundedRectangle(cornerRadius: 14))
-        .opacity(0.5)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Coming soon")
+    private func adminOnlyTile(_ title: String, icon: String) -> some View {
+        actionTile(title, icon: icon)
+            .opacity(0.5)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Only group admins can do this")
+    }
+
+    /// After picking a search result: back to the conversation, at that message.
+    private func openFoundMessage() {
+        guard let id = foundMessageId else { return }
+        foundMessageId = nil
+        viewModel.focusedMessageId = id
+        dismiss()
     }
 
     // MARK: - Members

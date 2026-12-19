@@ -62,7 +62,7 @@ struct MainTabView: View {
 }
 
 /// Communication area. Students can switch between their joined channels and chats.
-private struct CommunicationTab: View {
+struct CommunicationTab: View {
     let user: UserModel
 
     @State private var selectedSection = CommunicationSection.chats

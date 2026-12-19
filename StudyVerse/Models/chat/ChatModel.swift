@@ -11,6 +11,7 @@ struct ChatModel: Identifiable, Codable {
     var groupName: String?              // nil for 1-to-1 chats
     var lastMessage: String             // preview text for the chats list
     var lastMessageTime: Date?
+    var mutedBy: [String]?              // user IDs of people who muted this chat
     var lastSenderId: String?           // who sent the last message ("You: …" / "@dana: …")
     var unreadCounts: [String: Int]     // userId → number of unread messages
 
@@ -19,4 +20,8 @@ struct ChatModel: Identifiable, Codable {
     var admins: [String]?
     var tutorsOnly: Bool?
     var groupPhoto: String?             // small base64 JPEG, see GroupPhoto.swift
+
+    func isMuted(by userId: String) -> Bool {
+        mutedBy?.contains(userId) ?? false
+    }
 }

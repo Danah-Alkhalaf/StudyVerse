@@ -405,6 +405,10 @@ enum AdminSampleTotals {
 // below are only ever filled by the listeners (Firestore also fires the listener
 // straight away for the admin's own writes, so the screens still feel instant).
 //
+// Permissions: the logged-in admin (currentAdmin) and the admin list (adminAccounts) are
+// built from the same users listener, so they update live when another admin changes
+// them. can(_:) is what the screens check; previews can do everything.
+//
 // AdminStore.preview is a store filled with sample data for SwiftUI previews.
 @MainActor
 @Observable
@@ -415,13 +419,29 @@ final class AdminStore {
     private(set) var tickets: [SupportTicket] = []
     private(set) var reports: [ContentReport] = []
 
+    /// The logged-in admin with their permissions (nil until the users listener has loaded,
+    /// or if this account isn't an admin).
+    private(set) var currentAdmin: AdminModel?
+    /// Every admin account, for the Admin Permissions screen.
+    private(set) var adminAccounts: [AdminModel] = []
+    /// True once the users listener answered (or failed), so the screens stop showing a spinner.
+    private(set) var hasCheckedAccess = false
+    /// True once the reports listener answered (Reported Content shows a spinner until then).
+    private(set) var hasLoadedReports = false
+    /// Goes up every time the lists are rebuilt, so screens that read the raw documents
+    /// (Reported Content) know when to rebuild too.
+    private(set) var dataRevision = 0
+
     /// The last problem (loading or saving). AdminTabView shows it as a toast and clears it.
     var errorMessage: String?
+    /// Set only after a save succeeded. AdminTabView shows it as a toast and clears it.
+    var successMessage: String?
 
     // raw Firestore documents, kept so the lists above can be rebuilt when any one changes
-    @ObservationIgnored private var userDocs: [AdminUserDoc] = []
+    // (Reported Content reads userDocs and reportDocs instead of listening again)
+    @ObservationIgnored private(set) var userDocs: [AdminUserDoc] = []
     @ObservationIgnored private var verificationDocs: [AdminVerificationDoc] = []
-    @ObservationIgnored private var reportDocs: [AdminReportDoc] = []
+    @ObservationIgnored private(set) var reportDocs: [AdminReportDoc] = []
     @ObservationIgnored private var listeners: [ListenerRegistration] = []
     @ObservationIgnored private var enrollmentCounts: [String: Int] = [:]   // uid -> channels joined / taught
     @ObservationIgnored private let isPreview: Bool
@@ -465,8 +485,12 @@ final class AdminStore {
 
         listeners.append(service.listenToUsers(onChange: { [weak self] docs in
             self?.userDocs = docs
+            self?.hasCheckedAccess = true
             self?.rebuild()
-        }, onError: onError))
+        }, onError: { [weak self] error in
+            self?.hasCheckedAccess = true
+            onError(error)
+        }))
 
         listeners.append(service.listenToVerifications(onChange: { [weak self] docs in
             self?.verificationDocs = docs
@@ -475,6 +499,7 @@ final class AdminStore {
 
         listeners.append(service.listenToReports(onChange: { [weak self] docs in
             self?.reportDocs = docs
+            self?.hasLoadedReports = true
             self?.rebuild()
         }, onError: onError))
 
@@ -496,14 +521,32 @@ final class AdminStore {
         applications = AdminService.applications(users: userDocs, verifications: verificationDocs)
         tickets = AdminService.tickets(from: reportDocs, users: userDocs)
         reports = AdminService.contentReports(from: reportDocs, users: userDocs)
+
+        let uid = AdminService.shared.currentUID
+        adminAccounts = userDocs.compactMap { AdminModel(doc: $0) }
+            .sorted { $0.fullName.localizedCaseInsensitiveCompare($1.fullName) == .orderedAscending }
+        currentAdmin = adminAccounts.first { $0.id != nil && $0.id == uid }
+        AdminService.shared.currentAdmin = currentAdmin
+        dataRevision += 1
     }
 
-    // runs a Firestore write; a failure becomes errorMessage
-    private func perform(_ work: @escaping @MainActor () async throws -> Void) {
+    // MARK: - Permissions
+
+    /// True when the logged-in admin has `permission` (always true in previews).
+    func can(_ permission: AdminPermission) -> Bool {
+        isPreview || (currentAdmin?.hasPermission(permission) ?? false)
+    }
+
+    /// True while the screens should wait (live store, users not loaded yet).
+    var isCheckingAccess: Bool { !isPreview && !hasCheckedAccess }
+
+    // runs a Firestore write; success shows `success` (if any), a failure becomes errorMessage
+    private func perform(success: String? = nil, _ work: @escaping @MainActor () async throws -> Void) {
         guard !isPreview else { return }
         Task {
             do {
                 try await work()
+                if let success { successMessage = success }
             } catch {
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? "Something went wrong. Please try again."
             }
@@ -546,12 +589,12 @@ final class AdminStore {
     // saves the name, role and status (the email is not saved: it is the login email, owned by Firebase Auth)
     // The status is only written when the admin changed it: an "Inactive" pending or rejected
     // tutor would otherwise be rewritten to "suspended" just by saving their name.
-    func updateUser(_ user: ManagedUser) {
+    func updateUser(_ user: ManagedUser, success: String? = nil) {
         let original = self.user(withID: user.id)
         let newStatus: AccountStatus? = original?.status == user.status
             ? nil
             : Self.accountStatus(for: user.status, role: user.role)
-        perform {
+        perform(success: success) {
             try await AdminService.shared.updateProfile(uid: user.id,
                                                         fullName: user.name,
                                                         role: user.role.userRole,
@@ -559,24 +602,24 @@ final class AdminStore {
         }
     }
 
-    func setStatus(_ status: ManagedUser.Status, forUser id: ManagedUser.ID) {
+    func setStatus(_ status: ManagedUser.Status, forUser id: ManagedUser.ID, success: String? = nil) {
         guard let user = user(withID: id) else { return }
         let newStatus = Self.accountStatus(for: status, role: user.role)
-        perform {
+        perform(success: success) {
             try await AdminService.shared.setAccountStatus(newStatus, forUser: id)
         }
     }
 
-    func setRole(_ role: ManagedUser.Role, forUser id: ManagedUser.ID) {
-        perform {
+    func setRole(_ role: ManagedUser.Role, forUser id: ManagedUser.ID, success: String? = nil) {
+        perform(success: success) {
             try await AdminService.shared.setRole(role.userRole, forUser: id)
         }
     }
 
     // sends the normal Firebase password reset email to the user
-    func sendPasswordReset(to user: ManagedUser) {
+    func sendPasswordReset(to user: ManagedUser, success: String? = nil) {
         let email = user.email
-        perform {
+        perform(success: success) {
             try await AuthenticationService.shared.sendPasswordReset(to: email)
         }
     }
@@ -592,40 +635,40 @@ final class AdminStore {
     // MARK: - Tutor approval workflow
 
     // approves the application and gives the person an approved tutor account
-    func approveApplication(_ id: TutorApplication.ID) {
-        perform { try await AdminService.shared.approveTutor(uid: id) }
+    func approveApplication(_ id: TutorApplication.ID, success: String? = nil) {
+        perform(success: success) { try await AdminService.shared.approveTutor(uid: id) }
     }
 
-    func rejectApplication(_ id: TutorApplication.ID, reason: String?) {
-        perform { try await AdminService.shared.rejectTutor(uid: id, reason: reason) }
+    func rejectApplication(_ id: TutorApplication.ID, reason: String?, success: String? = nil) {
+        perform(success: success) { try await AdminService.shared.rejectTutor(uid: id, reason: reason) }
     }
 
-    func requestMoreInfo(_ id: TutorApplication.ID, message: String) {
-        perform { try await AdminService.shared.requestMoreInfo(uid: id, message: message) }
+    func requestMoreInfo(_ id: TutorApplication.ID, message: String, success: String? = nil) {
+        perform(success: success) { try await AdminService.shared.requestMoreInfo(uid: id, message: message) }
     }
 
     // puts an approved or rejected application back to pending (undo)
-    func reopenApplication(_ id: TutorApplication.ID) {
-        perform { try await AdminService.shared.reopenTutor(uid: id) }
+    func reopenApplication(_ id: TutorApplication.ID, success: String? = nil) {
+        perform(success: success) { try await AdminService.shared.reopenTutor(uid: id) }
     }
 
     // MARK: - Ticket status management
 
-    func setTicketStatus(_ status: SupportTicket.Status, ticket id: SupportTicket.ID) {
-        perform { try await AdminService.shared.setTicketStatus(status, ticketId: id) }
+    func setTicketStatus(_ status: SupportTicket.Status, ticket id: SupportTicket.ID, success: String? = nil) {
+        perform(success: success) { try await AdminService.shared.setTicketStatus(status, ticketId: id) }
     }
 
-    func assignTicket(_ id: SupportTicket.ID, to adminName: String) {
-        perform { try await AdminService.shared.assignTicket(id, to: adminName) }
+    func assignTicket(_ id: SupportTicket.ID, to adminName: String, success: String? = nil) {
+        perform(success: success) { try await AdminService.shared.assignTicket(id, to: adminName) }
     }
 
-    func addNote(_ note: String, toTicket id: SupportTicket.ID) {
-        perform { try await AdminService.shared.addNote(note, toTicket: id) }
+    func addNote(_ note: String, toTicket id: SupportTicket.ID, success: String? = nil) {
+        perform(success: success) { try await AdminService.shared.addNote(note, toTicket: id) }
     }
 
     // sends a reply; an open ticket becomes "Pending" while we wait for the user
-    func reply(_ message: String, toTicket id: SupportTicket.ID) {
+    func reply(_ message: String, toTicket id: SupportTicket.ID, success: String? = nil) {
         let shouldMarkPending = tickets.first(where: { $0.id == id })?.status == .open
-        perform { try await AdminService.shared.reply(message, toTicket: id, markPending: shouldMarkPending) }
+        perform(success: success) { try await AdminService.shared.reply(message, toTicket: id, markPending: shouldMarkPending) }
     }
 }

@@ -117,7 +117,7 @@ struct ContactInfoView: View {
             .joined(separator: " · ")
     }
 
-    // Message and View Profile work; Mute is shown like the design but not built yet
+    // Mute needs a chat to mute, so it's off until you've started one with this person
     private var actionButtons: some View {
         HStack(spacing: 10) {
             actionButton("Message", icon: "bubble.left", filled: true, enabled: true) {
@@ -126,7 +126,11 @@ struct ContactInfoView: View {
             actionButton("View Profile", icon: "person", filled: false, enabled: true) {
                 showProfile = true
             }
-            actionButton("Mute", icon: "bell", filled: false, enabled: false) {}
+            actionButton(viewModel.isMuted ? "Unmute" : "Mute",
+                         icon: viewModel.isMuted ? "bell.slash" : "bell",
+                         filled: false, enabled: viewModel.directChat != nil) {
+                Task { await viewModel.toggleMute() }
+            }
         }
     }
 
@@ -147,7 +151,7 @@ struct ContactInfoView: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.5)
-        .accessibilityHint(enabled ? "" : "Coming soon")
+        .accessibilityHint(enabled ? "" : "Send a message first")
     }
 
     // MARK: - Shared groups

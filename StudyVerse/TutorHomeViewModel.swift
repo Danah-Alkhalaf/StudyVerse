@@ -7,12 +7,8 @@
 //
 //  Live data for the tutor home screen:
 //  - users/{uid}                  -> tutor name
-//  - leaderboard (top 5 by xp)    -> "My Students Leaderboard"
+//  - leaderboard (top 5 by xp)    -> "My Students Leaderboard" (read once, 10 s timeout)
 //  - users/{uid}/notifications    -> unread count for the bell badge
-//  Listeners start when a user is signed in, and stop when the screen goes away.
-//
-//  TODO (team integration): only show students from this tutor's channels
-//  once Dana's channel membership is available.
 //
 
 import Foundation
@@ -29,6 +25,8 @@ final class TutorHomeViewModel: ObservableObject {
     @Published var feedback: FeedbackMessage?
 
     private var listeners: [ListenerRegistration] = []
+    private var loadTask: Task<Void, Never>?
+    private var timeoutTask: Task<Void, Never>?
     private var authHandle: AuthStateDidChangeListenerHandle?
     private let isPreview: Bool
     private lazy var db = Firestore.firestore()       // created on first use, so previews never touch Firebase
@@ -64,6 +62,8 @@ final class TutorHomeViewModel: ObservableObject {
     private func removeDataListeners() {
         listeners.forEach { $0.remove() }
         listeners.removeAll()
+        loadTask?.cancel()
+        timeoutTask?.cancel()
     }
 
     private func reset() {
@@ -83,20 +83,8 @@ final class TutorHomeViewModel: ObservableObject {
             Task { @MainActor in self?.username = name }
         }
 
-        // Top 5 students by total XP
-        listeners.append(db.collection("leaderboard")
-            .order(by: "xp", descending: true).limit(to: 5)
-            .addSnapshotListener { [weak self] snapshot, error in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.isLoading = false
-                    if error != nil {
-                        self.feedback = .error("Couldn't load your students", "Check your connection and try again.")
-                        return
-                    }
-                    self.topStudents = snapshot?.documents.compactMap { StudentRank(document: $0, xpField: "xp") } ?? []
-                }
-            })
+        // Top 5 students by total XP (one read, like the student leaderboard)
+        loadLeaderboard()
 
         // Unread count for the bell badge
         listeners.append(userRef.collection("notifications")
@@ -104,5 +92,36 @@ final class TutorHomeViewModel: ObservableObject {
             .addSnapshotListener { [weak self] snapshot, _ in
                 Task { @MainActor in self?.unreadCount = snapshot?.documents.count ?? 0 }
             })
+    }
+
+    /// Reads the top 5 once. The spinner always stops: on success, on error,
+    /// or after 10 seconds without an answer (e.g. a slow connection).
+    func loadLeaderboard() {
+        loadTask?.cancel()
+        timeoutTask?.cancel()
+        isLoading = true
+
+        timeoutTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            guard let self, !Task.isCancelled, self.isLoading else { return }
+            self.isLoading = false
+            self.feedback = .error("Students are taking long to load", "Check your connection, then pull down to refresh.")
+        }
+
+        loadTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let snapshot = try await self.db.collection("leaderboard")
+                    .order(by: "xp", descending: true).limit(to: 5).getDocuments()
+                guard !Task.isCancelled else { return }
+                self.topStudents = snapshot.documents.compactMap { StudentRank(document: $0, xpField: "xp") }
+            } catch {
+                guard !Task.isCancelled else { return }
+                print("❌ Tutor leaderboard:", error.localizedDescription)
+                self.feedback = .error("Couldn't load your students", "Check your connection and try again.")
+            }
+            self.isLoading = false
+            self.timeoutTask?.cancel()
+        }
     }
 }

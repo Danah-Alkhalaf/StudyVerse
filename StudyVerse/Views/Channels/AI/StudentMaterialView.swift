@@ -95,15 +95,13 @@ struct StudentMaterialView: View {
     @ViewBuilder
     private func content(_ material: MaterialModel) -> some View {
         switch tab {
+        // Same views the tutor sees, read only (Sprint 3).
         case .notes:
-            CourseInfoChip(text: "AI generated · \(material.countText(of: .notes))", style: .yellow)
-            NotesListView(notes: material.notes ?? [])
+            GeneratedNotesView(notes: .constant(material.notes ?? []))
         case .summary:
-            CourseInfoChip(text: "AI generated summary", style: .yellow)
-            SummaryListView(summary: material.summary ?? [])
+            GeneratedSummaryView(summary: .constant(material.summary ?? []))
         case .flashcards:
-            CourseInfoChip(text: "AI generated · \(material.countText(of: .flashcards))", style: .yellow)
-            FlashcardDeckView(cards: material.flashcards ?? [])
+            GeneratedFlashcardsView(cards: .constant(material.flashcards ?? []))
         case .quiz:
             if let quiz { quizTab(quiz) }
         }
