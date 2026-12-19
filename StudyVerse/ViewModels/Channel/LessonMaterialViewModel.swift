@@ -2,14 +2,6 @@
 //  LessonMaterialViewModel.swift
 //  StudyVerse
 //
-//  Created by Danah Alkhalaf on 11/12/2026.
-//
-
-
-//
-//  LessonMaterialViewModel.swift
-//  StudyVerse
-//
 //  One lesson material inside a channel, from the tutor's side:
 //    1 Upload   pick a PDF, read its text on the phone (the PDF isn't stored)
 //    2 Generate notes, summary, flashcards and a quiz with Gemini (AIService)
@@ -36,6 +28,7 @@ final class LessonMaterialViewModel {
     /// Number of flashcards / quiz questions to ask Gemini for.
     var flashcardCount = 15
     var quizQuestionCount = 10
+    var quizLevel: AIService.QuizLevel = .mixed
 
     @ObservationIgnored private var sourceText: String?
     @ObservationIgnored private var pendingTitle = ""
@@ -140,7 +133,7 @@ final class LessonMaterialViewModel {
         pendingTitle = ""
         banner = nil
     }
-    
+
     // MARK: - 2 Generate
 
     /// Generates every part that isn't ready yet, all at the same time.
@@ -186,9 +179,14 @@ final class LessonMaterialViewModel {
             case .quiz:
                 patch.quizQuestions = try await ai.generateQuiz(from: text, title: title,
                                                                 questionCount: quizQuestionCount,
-                                                                sourceName: fileName)
+                                                                sourceName: fileName,
+                                                                level: quizLevel)
             }
             try await ChannelService.shared.update(materialId: materialId, in: channelVM.channelId, with: patch)
+            // A new quiz also updates the assigned quiz, as long as it hasn't opened yet.
+            if kind == .quiz, let quiz, quiz.status() == .scheduled, let questions = patch.quizQuestions {
+                try await ChannelService.shared.updateQuestions(questions, ofQuiz: quiz.id.uuidString, in: channelVM.channelId)
+            }
             jobs[kind] = .ready
         } catch {
             jobs[kind] = .failed(error.localizedDescription)

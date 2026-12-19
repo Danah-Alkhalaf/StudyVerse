@@ -12,16 +12,26 @@
 import SwiftUI
 
 enum TutorRoute: Hashable {
-    case leaderboard, notifications
+    case leaderboard, notifications, profile
 }
 
 struct TutorHomeView: View {
     @StateObject private var viewModel: TutorHomeViewModel
     var onOpenChats: (() -> Void)?
+    /// The signed-in tutor: shows their avatar and opens their profile.
+    var user: UserModel?
+    var onLoggedOut: () -> Void = {}
+    var onPasswordChanged: () -> Void = {}
 
-    init(viewModel: TutorHomeViewModel? = nil, onOpenChats: (() -> Void)? = nil) {
+    init(viewModel: TutorHomeViewModel? = nil, onOpenChats: (() -> Void)? = nil,
+         user: UserModel? = nil,
+         onLoggedOut: @escaping () -> Void = {},
+         onPasswordChanged: @escaping () -> Void = {}) {
         _viewModel = StateObject(wrappedValue: viewModel ?? TutorHomeViewModel())
         self.onOpenChats = onOpenChats
+        self.user = user
+        self.onLoggedOut = onLoggedOut
+        self.onPasswordChanged = onPasswordChanged
     }
 
     var body: some View {
@@ -39,12 +49,16 @@ struct TutorHomeView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
+            .refreshable { viewModel.loadLeaderboard() }
             .studyverseBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: TutorRoute.self) { route in
                 switch route {
                 case .leaderboard:    TutorLeaderboardView()
                 case .notifications:  TutorNotificationsView(onOpenChat: onOpenChats)
+                case .profile:
+                    // Profile: avatar editing, settings and log out (same screen students use)
+                    ProfileView(showsBack: true, onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged)
                 }
             }
         }
@@ -100,13 +114,20 @@ struct TutorHomeView: View {
     // MARK: Profile
 
     private var profileCard: some View {
+        NavigationLink(value: TutorRoute.profile) {
         HStack(spacing: 14) {
-            Text(String(viewModel.username.prefix(1)).uppercased())
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(AppTheme.primary)
-                .frame(width: 56, height: 56)
-                .background(AppTheme.avatarFill, in: Circle())
-                .accessibilityHidden(true)
+            Group {
+                if let user {
+                    UserAvatarView(user: user, size: 56)
+                } else {
+                    Text(String(viewModel.username.prefix(1)).uppercased())
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppTheme.primary)
+                        .frame(width: 56, height: 56)
+                        .background(AppTheme.avatarFill, in: Circle())
+                }
+            }
+            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(viewModel.username)
@@ -120,10 +141,17 @@ struct TutorHomeView: View {
                     .background(AppTheme.primary, in: Capsule())
             }
             Spacer(minLength: 0)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .cardStyle()
+        .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(viewModel.username), tutor")
+        .accessibilityHint("Opens your profile, avatar and settings")
     }
 
     // MARK: Students leaderboard

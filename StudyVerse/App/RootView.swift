@@ -7,7 +7,8 @@
 //  The first screen of the app. It joins everyone's work together:
 //
 //    not logged in  ->  WelcomeView   (Maira: log in / sign up / tutor verification)
-//    logged in      ->  MainTabView   (Fatima's tabs, Dana's Courses, Malak's Chats)
+//    logged in      ->  TutorMainTabView for tutors (Home | Chats | Channels)
+//                       MainTabView for students (Fatima's tabs, Dana's Courses, Malak's Chats)
 //
 //  The logged-in user is passed down so each tab knows who they are and
 //  whether they're a student or a tutor.
@@ -17,6 +18,9 @@ import SwiftUI
 
 struct RootView: View {
     @State private var session = AppSession()
+    /// .task on a Group runs again each time the screen inside it changes,
+    /// so this makes sure the saved login is only restored once.
+    @State private var didRestore = false
 
     var body: some View {
         Group {
@@ -33,14 +37,28 @@ struct RootView: View {
                     onLoggedIn: { session.didLogIn($0) })
 
             case .loggedIn(let user):
-                MainTabView(
-                    user: user,
-                    onLoggedOut: { session.didLogOut() },
-                    onPasswordChanged: { session.didLogOut(passwordChanged: true) })
-                    .id(user.id)
+                if user.role == .tutor {
+                    // Tutors: Home | Chats | Channels (3 tabs)
+                    TutorMainTabView(
+                        user: user,
+                        onLoggedOut: { session.didLogOut() },
+                        onPasswordChanged: { session.didLogOut(passwordChanged: true) })
+                        .id(user.id)
+                } else {
+                    // Students: Home | Courses | Chats | Plan (4 tabs)
+                    MainTabView(
+                        user: user,
+                        onLoggedOut: { session.didLogOut() },
+                        onPasswordChanged: { session.didLogOut(passwordChanged: true) })
+                        .id(user.id)
+                }
             }
         }
-        .task { await session.restore() }
+        .task {
+            guard !didRestore else { return }
+            didRestore = true
+            await session.restore()
+        }
     }
 }
 
