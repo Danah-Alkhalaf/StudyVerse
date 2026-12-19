@@ -12,6 +12,7 @@ enum GroupQuizRoute: Hashable {
     case createGroup
     case joinGroup
     case lobby(UUID)          // group id
+    case history
 }
 
 /// The Group Quiz home: create or join a group, and see the groups you're in (live).
@@ -22,6 +23,7 @@ struct GroupQuizView: View {
     var showsHeader = true
 
     @EnvironmentObject private var store: GroupStore
+    @Environment(\.quizHistory) private var history
     @State private var isRefreshing = false
 
     private var isBusy: Bool { isRefreshing || store.isLoading }
@@ -39,6 +41,9 @@ struct GroupQuizView: View {
                     }
                     introCard
                     actionButtons
+                    if history != nil {
+                        historyButton
+                    }
                     groupsSection
                 }
                 .padding(.horizontal, 20)
@@ -57,6 +62,10 @@ struct GroupQuizView: View {
                 JoinGroupView()
             case .lobby(let groupID):
                 LobbyView(groupID: groupID)
+            case .history:
+                if let history {
+                    QuizHistoryView(history: history)
+                }
             }
         }
     }
@@ -99,6 +108,32 @@ struct GroupQuizView: View {
         }
     }
 
+    // MARK: - Quiz history
+    private var historyButton: some View {
+        NavigationLink(value: GroupQuizRoute.history) {
+            HStack(spacing: 12) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 40, height: 40)
+                    .background(Theme.sky, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Quiz history")
+                        .font(.system(size: 16, weight: .semibold))
+                    Text("Every group and channel quiz you've finished")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .card(padding: 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: - Your groups
     private var groupsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -133,9 +168,13 @@ struct GroupQuizView: View {
 
 // MARK: - One group in the list
 /// Waiting groups say "Open". Started ones say "Play" (or "Results" once you finished).
+/// The ••• menu lets the host delete the group, or a member leave it.
 struct GroupRow: View {
     let group: GroupModel
     @EnvironmentObject private var store: GroupStore
+    @State private var confirmRemove = false
+
+    private var isHost: Bool { store.isHost(of: group) }
 
     private var buttonTitle: String {
         guard group.hasStarted else { return "Open" }
@@ -143,8 +182,9 @@ struct GroupRow: View {
     }
 
     private var detail: String {
-        let status = group.hasStarted ? "Started" : "\(group.memberCount) / \(group.maxMembers) joined"
-        return store.isHost(of: group) ? "You're the host · \(status)" : "Host: \(group.hostName) · \(status)"
+        var status = group.hasStarted ? "Started" : "\(group.memberCount) / \(group.maxMembers) joined"
+        if group.currentRound > 1 { status = "Round \(group.currentRound) · " + status }
+        return isHost ? "You're the host · \(status)" : "Host: \(group.hostName) · \(status)"
     }
 
     var body: some View {
@@ -157,6 +197,7 @@ struct GroupRow: View {
                 Text(detail)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
             }
 
             Spacer(minLength: 8)
@@ -170,11 +211,40 @@ struct GroupRow: View {
                     .background(Theme.indigo, in: Capsule())
             }
             .accessibilityLabel("\(buttonTitle) \(group.name)")
+
+            Menu {
+                Button(role: .destructive) {
+                    confirmRemove = true
+                } label: {
+                    Label(isHost ? "Delete group" : "Leave group",
+                          systemImage: isHost ? "trash" : "rectangle.portrait.and.arrow.right")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 32, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More options for \(group.name)")
         }
         .card(padding: 12)
         .onAppear {
             // So "Play" / "Results" is right for groups that already started.
             if group.hasStarted { store.listenToResults(of: group.id) }
+        }
+        .confirmationDialog(
+            isHost ? "Delete \(group.name)?" : "Leave \(group.name)?",
+            isPresented: $confirmRemove,
+            titleVisibility: .visible
+        ) {
+            Button(isHost ? "Delete group" : "Leave group", role: .destructive) {
+                Task { await store.leave(groupID: group.id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(isHost
+                 ? "It's removed for everyone in the group."
+                 : "It's removed from your list. You can join again with the code before the next round starts.")
         }
     }
 }

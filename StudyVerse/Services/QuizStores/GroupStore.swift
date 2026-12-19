@@ -180,9 +180,10 @@ final class GroupStore: ObservableObject {
         }
     }
 
-    // MARK: - Leave
+    // MARK: - Leave / delete
 
-    /// A player leaves. If the host leaves, the group is closed for everyone.
+    /// A player leaves. If the host leaves, the group is deleted for everyone
+    /// (that's also how the host removes a finished group).
     func leave(groupID: UUID) async {
         guard let group = self.group(id: groupID) else { return }
         let uid = userID
@@ -220,6 +221,39 @@ final class GroupStore: ObservableObject {
         }
     }
 
+    // MARK: - Remove a player (host)
+
+    /// Takes a player out of the group, e.g. when their quiz won't open.
+    /// It isn't a ban: they can join again with the same code whenever the lobby
+    /// is open (before the first round, or between rounds after Play again).
+    func removeMember(_ memberID: String, from groupID: UUID) async throws {
+        guard var group = self.group(id: groupID), group.isHost(userID), memberID != userID,
+              let index = group.memberIDs.firstIndex(of: memberID) else { return }
+
+        // Update this phone straight away.
+        group.memberIDs.remove(at: index)
+        if group.memberNames.indices.contains(index) { group.memberNames.remove(at: index) }
+        upsert(group)
+
+        guard isConnected else { return }
+        let ref = Self.collection.document(groupID.uuidString)
+        _ = try await Firestore.firestore().runTransaction { transaction, errorPointer -> Any? in
+            do {
+                let latest = try transaction.getDocument(ref).data(as: GroupModel.self)
+                guard let index = latest.memberIDs.firstIndex(of: memberID) else { return nil }
+                var ids = latest.memberIDs
+                var names = latest.memberNames
+                ids.remove(at: index)
+                if names.indices.contains(index) { names.remove(at: index) }
+                transaction.updateData(["memberIDs": ids, "memberNames": names], forDocument: ref)
+                return nil
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
+    }
+
     // MARK: - Start (host)
 
     /// Tells every phone in the lobby to start the quiz.
@@ -234,6 +268,36 @@ final class GroupStore: ObservableObject {
             "status": GroupModel.Status.playing.rawValue,
             "startedAt": Timestamp(date: Date())
         ])
+    }
+
+    // MARK: - Play again (host)
+
+    /// Starts a new round with the same group: back to the lobby, same invite code.
+    /// Everyone still in the group stays, new people can join with the code, and
+    /// anyone can leave before the host taps Start. Pass a quiz to play a different one.
+    func playAgain(groupID: UUID, quiz: QuizModel? = nil) async throws {
+        guard var group = self.group(id: groupID), group.isHost(userID) else { return }
+        let nextRound = group.currentRound + 1
+        group.status = .waiting
+        group.startedAt = nil
+        group.round = nextRound
+        if let quiz {
+            group.quiz = quiz
+            group.quizID = quiz.id
+        }
+        upsert(group)
+
+        guard isConnected else { return }
+        var changes: [String: Any] = [
+            "status": GroupModel.Status.waiting.rawValue,
+            "startedAt": FieldValue.delete(),
+            "round": nextRound
+        ]
+        if let quiz {
+            changes["quiz"] = try Firestore.Encoder().encode(quiz)
+            changes["quizID"] = quiz.id.uuidString
+        }
+        try await Self.collection.document(groupID.uuidString).updateData(changes)
     }
 
     // MARK: - Results
@@ -258,8 +322,10 @@ final class GroupStore: ObservableObject {
     }
 
     /// Saves the student's finished quiz so everyone's ranking updates.
+    /// (It replaces their result from an earlier round.)
     func submit(_ result: QuizResultModel, groupID: UUID, playerName: String) async {
-        let entry = GroupPlayerResult(playerID: userID, playerName: playerName, result: result)
+        let round = self.group(id: groupID)?.currentRound ?? 1
+        let entry = GroupPlayerResult(playerID: userID, playerName: playerName, result: result, round: round)
         var list = results[groupID] ?? []
         list.removeAll { $0.playerID == entry.playerID }
         list.append(entry)
@@ -277,14 +343,20 @@ final class GroupStore: ObservableObject {
         }
     }
 
-    /// The student's own result in this group, if they finished.
-    func myResult(in groupID: UUID) -> GroupPlayerResult? {
-        results[groupID]?.first { $0.playerID == userID }
+    /// Results from the round being played now (older rounds are ignored).
+    func currentResults(in groupID: UUID) -> [GroupPlayerResult] {
+        let round = self.group(id: groupID)?.currentRound ?? 1
+        return (results[groupID] ?? []).filter { $0.roundNumber == round }
     }
 
-    /// Everyone in the group, ranked (players still playing go last).
+    /// The student's own result in this round, if they finished.
+    func myResult(in groupID: UUID) -> GroupPlayerResult? {
+        currentResults(in: groupID).first { $0.playerID == userID }
+    }
+
+    /// Everyone in the group, ranked for this round (players still playing go last).
     func ranking(for groupID: UUID) -> QuizRanking {
-        let finished = results[groupID] ?? []
+        let finished = currentResults(in: groupID)
         var entries: [QuizRanking.Entry] = []
 
         if let group = self.group(id: groupID) {

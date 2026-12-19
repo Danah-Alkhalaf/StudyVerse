@@ -9,7 +9,9 @@
 //
 //   - coins and XP are the student's real ones (PlayerStore is connected)
 //   - the result is saved to the channel, so the tutor sees it
-//   - one attempt: once it's saved, the details screen shows "See your results"
+//   - one attempt: once it's saved, the details screen shows "See your results".
+//     The attempt is found two ways, so one is enough: the copy saved for the
+//     tutor (channels/.../attempts) and the student's own history (users/{uid}/quizHistory).
 //
 
 import SwiftUI
@@ -41,14 +43,24 @@ struct ChannelQuizFlow: View {
         _historyStore = StateObject(wrappedValue: QuizHistoryStore(userID: student.id))
     }
 
+    /// The student's result, from the tutor's copy or from their own history.
+    private var myResult: QuizResultModel? {
+        myAttempt?.result ?? historyStore.attempt(forQuizID: quiz.id)?.result
+    }
+
+    /// Still checking both places (stops as soon as one has the result).
+    private var isChecking: Bool {
+        myResult == nil && !(hasLoadedAttempt && historyStore.isLoaded)
+    }
+
     var body: some View {
         NavigationStack {
             QuizDetailsView(
                 quiz: quiz,
                 channelName: channel.name,
                 tutorName: channel.tutorName,
-                submittedResult: myAttempt?.result,
-                isCheckingAttempt: !hasLoadedAttempt
+                submittedResult: myResult,
+                isCheckingAttempt: isChecking
             )
             .navigationBarBackButtonHidden(true)
             .toolbar(.hidden, for: .navigationBar)
@@ -76,6 +88,7 @@ struct ChannelQuizFlow: View {
 
     private func start() {
         playerStore.connectToAccount()
+        historyStore.connect()
 
         guard listener == nil, let uid = student.id, let channelID = channel.id else {
             hasLoadedAttempt = true
@@ -85,12 +98,18 @@ struct ChannelQuizFlow: View {
             myAttempt = attempt
             hasLoadedAttempt = true
         }
+        // If the tutor's copy can't be read, don't wait for it forever.
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            hasLoadedAttempt = true
+        }
     }
 
     private func stop() {
         listener?.remove()
         listener = nil
         playerStore.disconnect()
+        historyStore.disconnect()
     }
 
     // MARK: - Saving
@@ -100,6 +119,8 @@ struct ChannelQuizFlow: View {
         do {
             try await ChannelQuizResults.submit(result, quizID: quiz.id, channelID: channelID, student: student)
         } catch {
+            // Already submitted (the rules block a second attempt): nothing to tell them.
+            if myResult != nil, myAttempt != nil { return }
             submitError = "Your tutor won't see this attempt. Check your connection. (\(error.localizedDescription))"
         }
     }
