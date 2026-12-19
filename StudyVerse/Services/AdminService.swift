@@ -1,7 +1,3 @@
-//
-//  AdminService.swift
-//  StudyVerse
-//
 //  Every Firestore read and write for the admin screens lives here (same
 //  style as ChatService / ChannelService: a @MainActor singleton, snapshot
 //  listeners that hand plain arrays to the caller, async/throws writes).
@@ -15,7 +11,6 @@
 //        - Malak's ChatService    (has "type")      -> reported content
 //    channels/{id}               -> enrollment counts (AdminService+Users.swift)
 //    chats/{id}/messages         -> recent messages of a reported chat (AdminService+Reports.swift)
-//    appConfig/settings          -> app-wide settings (AppConfigService in AdminSettingsView.swift)
 //
 //  FIELD MAPPING (Firestore -> admin model)
 //
@@ -72,21 +67,27 @@
 //    reason            = reason
 //    severity          = severity (optional), else Medium
 //    status            = status "open" -> New, "inReview" -> In Review, "closed" -> Closed
-//    Moderation (ReportedContentView) writes status "closed" plus resolution
-//    ("dismissed" | "actioned"), adminNote, resolvedBy, resolvedByName, resolvedAt,
-//    actionsTaken, updatedAt; it can also delete chats/{chatId}/messages/{id} and set
-//    users/{uid}.status = "suspended". See AdminService+Reports.swift.
+//    Moderation (ReportedContentView) writes status "inReview" / "closed", escalated,
+//    resolution ("dismissed" | "actioned"), adminNote, resolvedBy, resolvedByName,
+//    resolvedAt, actionsTaken, updatedAt; it can also delete chats/{chatId}/messages/{id}
+//    and set users/{uid}.status = "suspended". See AdminService+Reports.swift.
 //
-//  Creating users: AdminService+Users.createUser makes the Firebase Auth account
-//  through a SECOND FirebaseApp ("AdminCreator"), so the admin stays signed in, writes
+//  Creating users: AdminService+Users.createUser makes the Firebase Auth account with
+//  the Auth REST API (no second FirebaseApp), so the admin stays signed in, writes
 //  users/{uid} + usernames/{username} + users/{uid}/progress/summary as the new user
 //  (same as sign up), then sets the chosen role / status with the admin's session and
 //  sends a password reset email.
 //
-//  App settings: appConfig/settings { allowTutorSignups, requireTutorApproval,
-//  maintenanceMessage, supportEmail, updatedAt, updatedBy } is written by the admin
-//  Settings screen and read by SignUpView (allowTutorSignups) before log in.
-//
+//  Admin permissions: users/{uid}.adminPermissions (see AdminModel.swift). Every write
+//  below checks the matching permission first (AdminService+Permissions.swift):
+//    Manage Users     -> role, status, profile, creating users
+//                        (changing an ADMIN account, or making someone an admin, also
+//                        needs Manage Settings)
+//    Approve Tutors   -> tutor approval
+//    Manage Tickets   -> support tickets
+//    Moderate Content -> reported content
+//    Manage Settings  -> other admins' permissions
+//  These checks only stop the app; the Firestore rules must enforce the same thing.
 
 import Foundation
 import FirebaseAuth
@@ -98,6 +99,8 @@ enum AdminServiceError: LocalizedError {
     case notLoggedIn
     case cannotChangeOwnAccount
     case permissionDenied
+    case missingPermission
+    case cannotRemoveOwnSettingsAccess
     case network
     case unknown
 
@@ -106,6 +109,9 @@ enum AdminServiceError: LocalizedError {
         case .notLoggedIn:            return "You are not logged in. Please log in again."
         case .cannotChangeOwnAccount: return "You can't change your own role or status."
         case .permissionDenied:       return "Only admins can do this."
+        case .missingPermission:      return "You don't have permission to do this."
+        case .cannotRemoveOwnSettingsAccess:
+            return "You can't remove your own Manage Settings permission."
         case .network:                return "No internet connection. Check your connection and try again."
         case .unknown:                return "Something went wrong. Please try again."
         }
@@ -129,6 +135,8 @@ struct AdminUserDoc: Identifiable {
     var infoRequested: Bool
     var adminNote: String?
     var decidedAt: Date?
+    /// Admins only: the saved permissions, or nil when the field is missing (= all permissions).
+    var adminPermissions: Set<AdminPermission>?
 
     init(id: String, data: [String: Any]) {
         self.id = id
@@ -143,9 +151,9 @@ struct AdminUserDoc: Identifiable {
         infoRequested = data["infoRequested"] as? Bool ?? false
         adminNote = data["adminNote"] as? String
         decidedAt = (data["decidedAt"] as? Timestamp)?.dateValue()
+        adminPermissions = AdminModel.permissions(fromField: data["adminPermissions"])
     }
 
-    /// Best name to show for this account.
     var displayName: String {
         if !fullName.isEmpty { return fullName }
         if !username.isEmpty { return username }
@@ -217,6 +225,10 @@ final class AdminService {
     private let db = Firestore.firestore()
     private init() {}
 
+    /// The logged-in admin with their permissions. AdminStore sets it from the users listener;
+    /// nil until that has loaded (then every permission check fails).
+    var currentAdmin: AdminModel?
+
     private var users: CollectionReference { db.collection("users") }
     private var verifications: CollectionReference { db.collection("tutorVerifications") }
     private var reports: CollectionReference { db.collection("reports") }
@@ -228,7 +240,7 @@ final class AdminService {
         users.addSnapshotListener { snapshot, error in
             Task { @MainActor in
                 if let error {
-                    print("❌ Admin users listener error:", error.localizedDescription)
+                    print("Admin users listener error:", error.localizedDescription)
                     onError(error)
                     return
                 }
@@ -242,7 +254,7 @@ final class AdminService {
         verifications.addSnapshotListener { snapshot, error in
             Task { @MainActor in
                 if let error {
-                    print("❌ Admin verifications listener error:", error.localizedDescription)
+                    print("Admin verifications listener error:", error.localizedDescription)
                     onError(error)
                     return
                 }
@@ -256,7 +268,7 @@ final class AdminService {
         reports.addSnapshotListener { snapshot, error in
             Task { @MainActor in
                 if let error {
-                    print("❌ Admin reports listener error:", error.localizedDescription)
+                    print("Admin reports listener error:", error.localizedDescription)
                     onError(error)
                     return
                 }
@@ -269,6 +281,8 @@ final class AdminService {
 
     func setRole(_ role: UserRole, forUser uid: String) async throws {
         try requireNotSelf(uid)
+        try requirePermission(.manageUsers)
+        try await requireSettingsForAdminAccount(uid, newRole: role)
         try await update(users.document(uid), ["role": role.rawValue])
     }
 
@@ -276,6 +290,8 @@ final class AdminService {
     /// Inactive -> "suspended": the login check (canLogIn) then keeps them out.
     func setAccountStatus(_ status: AccountStatus, forUser uid: String) async throws {
         try requireNotSelf(uid)
+        try requirePermission(.manageUsers)
+        try await requireSettingsForAdminAccount(uid, newRole: nil)
         try await update(users.document(uid), ["status": status.rawValue])
     }
 
@@ -284,8 +300,10 @@ final class AdminService {
     /// `status` is nil when the admin didn't touch the status chip, so the stored value
     /// (for example a pending or rejected tutor) is kept as it is.
     func updateProfile(uid: String, fullName: String, role: UserRole, status: AccountStatus?) async throws {
+        try requirePermission(.manageUsers)
         var fields: [String: Any] = ["fullName": fullName]
         if uid != Auth.auth().currentUser?.uid {           // never change your own role / status
+            try await requireSettingsForAdminAccount(uid, newRole: role)
             fields["role"] = role.rawValue
             if let status { fields["status"] = status.rawValue }
         }
@@ -295,6 +313,7 @@ final class AdminService {
     // MARK: - Tutor approval
 
     func approveTutor(uid: String) async throws {
+        try requirePermission(.approveTutors)
         try await update(users.document(uid), [
             "role": UserRole.tutor.rawValue,
             "status": AccountStatus.approved.rawValue,
@@ -304,6 +323,7 @@ final class AdminService {
     }
 
     func rejectTutor(uid: String, reason: String?) async throws {
+        try requirePermission(.approveTutors)
         var fields: [String: Any] = [
             "status": AccountStatus.rejected.rawValue,
             "infoRequested": false,
@@ -314,6 +334,7 @@ final class AdminService {
     }
 
     func requestMoreInfo(uid: String, message: String) async throws {
+        try requirePermission(.approveTutors)
         try await update(users.document(uid), [
             "infoRequested": true,
             "adminNote": message
@@ -322,6 +343,7 @@ final class AdminService {
 
     /// Undo: back to "pending" so the application shows in the Pending tab again.
     func reopenTutor(uid: String) async throws {
+        try requirePermission(.approveTutors)
         try await update(users.document(uid), [
             "status": AccountStatus.pending.rawValue,
             "decidedAt": FieldValue.delete()
@@ -331,6 +353,7 @@ final class AdminService {
     // MARK: - Support tickets (reports/{id})
 
     func setTicketStatus(_ status: SupportTicket.Status, ticketId: String) async throws {
+        try requirePermission(.manageTickets)
         try await update(reports.document(ticketId), [
             "status": Self.firestoreValue(status),
             "updatedAt": FieldValue.serverTimestamp()
@@ -338,6 +361,7 @@ final class AdminService {
     }
 
     func assignTicket(_ ticketId: String, to adminName: String) async throws {
+        try requirePermission(.manageTickets)
         try await update(reports.document(ticketId), [
             "assignee": adminName,
             "updatedAt": FieldValue.serverTimestamp()
@@ -345,6 +369,7 @@ final class AdminService {
     }
 
     func addNote(_ note: String, toTicket ticketId: String) async throws {
+        try requirePermission(.manageTickets)
         try await update(reports.document(ticketId), [
             "notes": FieldValue.arrayUnion([note]),
             "updatedAt": FieldValue.serverTimestamp()
@@ -354,6 +379,7 @@ final class AdminService {
     /// Saves the reply on the ticket (there is no in-app inbox for the user yet).
     /// `markPending` also moves an open ticket to "pending" in the same write.
     func reply(_ message: String, toTicket ticketId: String, markPending: Bool) async throws {
+        try requirePermission(.manageTickets)
         var fields: [String: Any] = [
             "replies": FieldValue.arrayUnion([message]),
             "updatedAt": FieldValue.serverTimestamp()
