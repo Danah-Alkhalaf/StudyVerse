@@ -44,7 +44,7 @@ struct StudentCoursesTab: View {
     @StateObject private var groupStore = GroupStore()          // live groups once connected
     @StateObject private var libraryStore = LibraryStore()      // filled from the lessons' quizzes
     @StateObject private var playerStore: PlayerStore           // real coins + XP once connected
-    @StateObject private var historyStore: QuizHistoryStore     // finished quizzes, saved per account
+    @StateObject private var historyStore: QuizHistoryStore     // finished quizzes, saved to the account
 
     init(student: UserModel,
          onLoggedOut: @escaping () -> Void = {},
@@ -94,11 +94,13 @@ struct StudentCoursesTab: View {
             store.start()
             playerStore.connectToAccount()
             groupStore.connect()
+            historyStore.connect()
         }
         .onDisappear {
             store.stop()
             playerStore.disconnect()
             groupStore.disconnect()
+            historyStore.disconnect()
         }
         // Keep the quiz library in step with the lessons' generated quizzes.
         .onChange(of: store.lessons, initial: true) { _, lessons in

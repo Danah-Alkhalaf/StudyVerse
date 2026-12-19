@@ -35,6 +35,8 @@ struct GroupModel: Identifiable, Codable, Hashable {
     var status: Status
     var startedAt: Date?
     var createdAt: Date
+    /// Which round this is (Play again adds 1). nil in groups made before rounds existed = round 1.
+    var round: Int?
 
     init(
         id: UUID = UUID(),
@@ -48,7 +50,8 @@ struct GroupModel: Identifiable, Codable, Hashable {
         maxMembers: Int = 6,
         status: Status = .waiting,
         startedAt: Date? = nil,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        round: Int = 1
     ) {
         self.id = id
         self.name = name
@@ -63,6 +66,7 @@ struct GroupModel: Identifiable, Codable, Hashable {
         self.status = status
         self.startedAt = startedAt
         self.createdAt = createdAt
+        self.round = round
     }
 
     var memberCount: Int { memberIDs.count }
@@ -70,6 +74,9 @@ struct GroupModel: Identifiable, Codable, Hashable {
     var isFull: Bool { memberCount >= maxMembers }
 
     var hasStarted: Bool { status == .playing }
+
+    /// The round being played now (1, 2, 3…).
+    var currentRound: Int { round ?? 1 }
 
     func isHost(_ userID: String) -> Bool { hostID == userID }
 
@@ -105,6 +112,10 @@ struct GroupPlayerResult: Identifiable, Codable, Hashable {
     let playerID: String
     let playerName: String
     let result: QuizResultModel
+    /// Which round this result is from. nil in older results = round 1.
+    var round: Int?
+
+    var roundNumber: Int { round ?? 1 }
 }
 
 // MARK: - Sample data (previews only)
