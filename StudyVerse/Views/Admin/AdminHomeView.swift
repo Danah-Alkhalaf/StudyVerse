@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-// The admin Home dashboard (Figma frame "01 Admin Home Dashboard").
 // The numbers are live counts from Firestore (they update when the data changes).
 struct AdminHomeView: View {
     @Environment(AdminStore.self) private var store
@@ -29,23 +28,19 @@ struct AdminHomeView: View {
                     AdminStatCard(value: pendingTutors.formatted(), label: "Pending tutors")
                 }
 
-                AdminSection("Needs attention") {
-                    AdminNavRow(title: "Support tickets", badge: "\(openTickets) open", route: .support)
-                    AdminDivider()
-                    AdminNavRow(title: "Reported content", badge: "\(newReports) new", route: .reportedContent)
-                    AdminDivider()
-                    AdminNavRow(title: "Tutor approval", badge: "\(pendingTutors) pending", route: .tutorApproval)
-                }
+                // each section only lists the screens this admin has permission for
+                AdminNavSection("Needs attention", items: [
+                    AdminNavItem(title: "Support tickets", badge: "\(openTickets) open", route: .support),
+                    AdminNavItem(title: "Reported content", badge: "\(newReports) new", route: .reportedContent),
+                    AdminNavItem(title: "Tutor approval", badge: "\(pendingTutors) pending", route: .tutorApproval),
+                ])
 
-                AdminSection("Manage & insights") {
-                    AdminNavRow(title: "User management", route: .userManagement)
-                    AdminDivider()
-                    AdminNavRow(title: "Filter users by role", route: .filterUsers)
-                    AdminDivider()
-                    AdminNavRow(title: "Performance", route: .performance)
-                    AdminDivider()
-                    AdminNavRow(title: "User activity", route: .activity)
-                }
+                AdminNavSection("Manage & insights", items: [
+                    AdminNavItem(title: "User management", route: .userManagement),
+                    AdminNavItem(title: "Filter users by role", route: .filterUsers),
+                    AdminNavItem(title: "Performance", route: .performance),
+                    AdminNavItem(title: "User activity", route: .activity),
+                ])
             }
             .adminContentWidth()
         }
@@ -75,7 +70,6 @@ struct AdminHomeView: View {
 
 // MARK: - Mascot
 
-// The StudyVerse mascot from our Figma file, shown next to "Hello, Layla".
 // The picture is StudyVerseMascot.png in Views/Admin/Resources (same as in Figma).
 struct AdminMascot: View {
     var size: CGFloat = AdminTheme.mascotSize
