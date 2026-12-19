@@ -1,27 +1,28 @@
-//
-//  AdminService+Reports.swift
-//  StudyVerse
-//
 //  Reported-content moderation (reports/{id} documents that have a "type" field).
 //
 //  Firestore fields the admin WRITES here:
-//    reports/{id}.status          "inReview" (Investigate / Escalate) or "closed" (Dismiss,
-//                                 or after an action). AdminService.contentStatus maps these
+//    reports/{id}.status          "inReview" (Investigate / Escalate / Reopen / first action)
+//                                 or "closed" (Dismiss / Resolve). AdminService.contentStatus maps these
 //                                 to In Review / Closed, so the "new reports" count still works.
 //    reports/{id}.severity        "high" (Escalate)
+//    reports/{id}.escalated       true (Escalate)
 //    reports/{id}.resolution      "dismissed" | "actioned"
 //    reports/{id}.adminNote       optional text
 //    reports/{id}.resolvedBy      admin uid
 //    reports/{id}.resolvedByName  admin display name
 //    reports/{id}.resolvedAt      server timestamp
+//                                 (resolution / resolvedBy / resolvedByName / resolvedAt are
+//                                 removed again by Reopen)
 //    reports/{id}.actionsTaken    array of strings, e.g. "Deleted message", "Warned user"
-//                                 (added one by one with addReportAction)
+//                                 (added one by one; each action and its note on the report
+//                                 are saved together in one batch)
 //    reports/{id}.updatedAt       server timestamp
 //    users/{uid}.warningCount     incremented by 1 (Warn user)
 //    users/{uid}.lastWarnedAt     server timestamp
 //    users/{uid}.status           "suspended" (Deactivate user)
 //    chats/{chatId}/messages/{messageId}   deleted (Delete message)
 //
+//  Every write needs the Moderate Content permission (AdminService+Permissions.swift).
 
 import Foundation
 import FirebaseAuth
@@ -72,47 +73,55 @@ extension AdminService {
 
     /// Deletes one message (ChatService has no per-message delete; it hard-deletes
     /// message documents when a group is deleted, so this does the same for one).
-    func deleteMessage(chatId: String, messageId: String) async throws {
-        do {
-            try await moderationDB.collection("chats").document(chatId)
-                .collection("messages").document(messageId).delete()
-        } catch {
-            throw moderationError(error)
-        }
+    /// The deletion and the "Deleted message" note on the report are saved together.
+    func deleteMessage(chatId: String, messageId: String, reportId: String, markInReview: Bool) async throws {
+        try requirePermission(.moderateContent)
+        let batch = moderationDB.batch()
+        batch.deleteDocument(moderationDB.collection("chats").document(chatId)
+            .collection("messages").document(messageId))
+        addReportAction(to: batch, reportId: reportId, action: ReportAction.deletedMessage, markInReview: markInReview)
+        try await commitModeration(batch)
     }
 
-    /// Warn user: simple counter on the user document.
-    func warnUser(uid: String) async throws {
+    /// Warn user: simple counter on the user document, saved together with the
+    /// "Warned user" note on the report.
+    func warnUser(uid: String, reportId: String, markInReview: Bool) async throws {
         try moderationRequireNotSelf(uid)
-        do {
-            try await moderationDB.collection("users").document(uid).updateData([
-                "warningCount": FieldValue.increment(Int64(1)),
-                "lastWarnedAt": FieldValue.serverTimestamp()
-            ])
-        } catch {
-            throw moderationError(error)
-        }
+        try requirePermission(.moderateContent)
+        let batch = moderationDB.batch()
+        batch.updateData([
+            "warningCount": FieldValue.increment(Int64(1)),
+            "lastWarnedAt": FieldValue.serverTimestamp()
+        ], forDocument: moderationDB.collection("users").document(uid))
+        addReportAction(to: batch, reportId: reportId, action: ReportAction.warned, markInReview: markInReview)
+        try await commitModeration(batch)
     }
 
-    /// Deactivate user: writes the raw string "suspended" (AccountStatus.suspended).
-    func suspendUser(uid: String) async throws {
+    /// Deactivate user: writes the raw string "suspended" (AccountStatus.suspended),
+    /// saved together with the "Deactivated user" note on the report.
+    func suspendUser(uid: String, reportId: String, markInReview: Bool) async throws {
         try moderationRequireNotSelf(uid)
-        do {
-            try await moderationDB.collection("users").document(uid).updateData([
-                "status": "suspended"
-            ])
-        } catch {
-            throw moderationError(error)
-        }
+        try requirePermission(.moderateContent)
+        try await requireSettingsForAdminAccount(uid, newRole: nil)   // deactivating an admin
+        let batch = moderationDB.batch()
+        batch.updateData(["status": "suspended"],
+                         forDocument: moderationDB.collection("users").document(uid))
+        addReportAction(to: batch, reportId: reportId, action: ReportAction.deactivated, markInReview: markInReview)
+        try await commitModeration(batch)
     }
 
-    /// Investigate: the report moves to "In Review". Escalate also raises the severity to High.
+    /// Investigate: the report moves to "In Review". Escalate also raises the severity to High
+    /// and saves escalated = true, so a report that was High from the start isn't shown as escalated.
     func markReportInReview(id: String, escalate: Bool) async throws {
+        try requirePermission(.moderateContent)
         var fields: [String: Any] = [
             "status": "inReview",
             "updatedAt": FieldValue.serverTimestamp()
         ]
-        if escalate { fields["severity"] = "high" }
+        if escalate {
+            fields["severity"] = "high"
+            fields["escalated"] = true
+        }
         do {
             try await moderationDB.collection("reports").document(id).updateData(fields)
         } catch {
@@ -120,16 +129,39 @@ extension AdminService {
         }
     }
 
-    /// Records a moderation step on the report (for example "Warned user") without closing it.
+    /// Reopen: a closed report goes back to "In Review" and the closing details are removed.
+    /// Actions already taken stay on the report.
+    func reopenReport(id: String) async throws {
+        try requirePermission(.moderateContent)
+        do {
+            try await moderationDB.collection("reports").document(id).updateData([
+                "status": "inReview",
+                "resolution": FieldValue.delete(),
+                "resolvedBy": FieldValue.delete(),
+                "resolvedByName": FieldValue.delete(),
+                "resolvedAt": FieldValue.delete(),
+                "updatedAt": FieldValue.serverTimestamp()
+            ])
+        } catch {
+            throw moderationError(error)
+        }
+    }
+
+    /// Records a moderation step on the report (for example "Warned user") without closing it,
+    /// in the same batch as the action itself.
     /// A New report also moves to "In Review", because an admin is now working on it.
-    func addReportAction(id: String, action: String, markInReview: Bool) async throws {
+    private func addReportAction(to batch: WriteBatch, reportId: String, action: String, markInReview: Bool) {
         var fields: [String: Any] = [
             "actionsTaken": FieldValue.arrayUnion([action]),
             "updatedAt": FieldValue.serverTimestamp()
         ]
         if markInReview { fields["status"] = "inReview" }
+        batch.updateData(fields, forDocument: moderationDB.collection("reports").document(reportId))
+    }
+
+    private func commitModeration(_ batch: WriteBatch) async throws {
         do {
-            try await moderationDB.collection("reports").document(id).updateData(fields)
+            try await batch.commit()
         } catch {
             throw moderationError(error)
         }
@@ -137,6 +169,7 @@ extension AdminService {
 
     /// Closes the report. `resolution` is "dismissed" or "actioned".
     func resolveReport(id: String, resolution: String, note: String, actionsTaken: [String]) async throws {
+        try requirePermission(.moderateContent)
         guard let me = Auth.auth().currentUser else { throw AdminServiceError.notLoggedIn }
         var fields: [String: Any] = [
             "status": "closed",

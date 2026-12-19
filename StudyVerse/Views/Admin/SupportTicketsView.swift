@@ -2,14 +2,10 @@ import Foundation
 import Observation
 import SwiftUI
 
-// Everything for the Support Tickets task in one file: the screen, the assign sheet and the view model.
 // The status / reply / assign / note logic is in AdminStore (AdminData.swift).
 
 // MARK: - Support screen
 
-// Support tickets (Figma frame "03 Admin Support").
-// The admin can filter and search tickets, open a ticket, reply, assign it,
-// add a note, and change its status (Set Pending, Resolve, Reopen).
 struct SupportTicketsView: View {
     @Environment(AdminStore.self) private var store
     @Environment(AdminOverlayCenter.self) private var overlays
@@ -125,8 +121,7 @@ struct SupportTicketsView: View {
         AdminActionBar {
             Button("Set Pending") {
                 guard let ticket = selected else { return }
-                store.setTicketStatus(.pending, ticket: ticket.id)
-                overlays.toast("Ticket set to pending")
+                store.setTicketStatus(.pending, ticket: ticket.id, success: "Ticket set to pending")
             }
             .buttonStyle(AdminButtonStyle(font: AdminFont.subheadlineBold))
             .frame(maxWidth: 106)
@@ -135,11 +130,9 @@ struct SupportTicketsView: View {
             Button(selected?.status == .resolved ? "Reopen" : "Resolve") {
                 guard let ticket = selected else { return }
                 if ticket.status == .resolved {
-                    store.setTicketStatus(.open, ticket: ticket.id)
-                    overlays.toast("Ticket reopened")
+                    store.setTicketStatus(.open, ticket: ticket.id, success: "Ticket reopened")
                 } else {
-                    store.setTicketStatus(.resolved, ticket: ticket.id)
-                    overlays.toast("Ticket resolved")
+                    store.setTicketStatus(.resolved, ticket: ticket.id, success: "Ticket resolved")
                 }
             }
             .buttonStyle(AdminButtonStyle(font: AdminFont.subheadlineBold))
@@ -163,8 +156,7 @@ struct SupportTicketsView: View {
                 sendTitle: "Send",
                 recipient: "\(ticket.requesterName) · \(ticket.code)"
             ) { message in
-                store.reply(message, toTicket: ticket.id)
-                overlays.toast("Reply sent")
+                store.reply(message, toTicket: ticket.id, success: "Reply sent")
             }
         }
     }
@@ -172,8 +164,7 @@ struct SupportTicketsView: View {
     private func showAddNote(for ticket: SupportTicket) {
         overlays.sheet(title: "Add note") {
             AdminComposeSheet(placeholder: "Write a note…", sendTitle: "Save note") { note in
-                store.addNote(note, toTicket: ticket.id)
-                overlays.toast("Note added")
+                store.addNote(note, toTicket: ticket.id, success: "Note added")
             }
         }
     }
@@ -181,8 +172,7 @@ struct SupportTicketsView: View {
     private func showAssign(for ticket: SupportTicket) {
         overlays.sheet(title: "Assign ticket") {
             AssignTicketSheet(adminNames: store.adminNames, current: ticket.assignee) { name in
-                store.assignTicket(ticket.id, to: name)
-                overlays.toast("Ticket assigned")
+                store.assignTicket(ticket.id, to: name, success: "Ticket assigned")
             }
         }
     }
@@ -190,7 +180,6 @@ struct SupportTicketsView: View {
 
 // MARK: - Assign ticket sheet
 
-// "Assign to" field plus quick buttons with the admin names
 private struct AssignTicketSheet: View {
     let adminNames: [String]
     let current: String?
@@ -225,8 +214,6 @@ private struct AssignTicketSheet: View {
 
 // MARK: - View model
 
-// keeps the screen state (tab, search, priority filter, open card)
-// and sorts tickets so high priority comes first, then the newest
 @MainActor
 @Observable
 final class SupportTicketsViewModel {
