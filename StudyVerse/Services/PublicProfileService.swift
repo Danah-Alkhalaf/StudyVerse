@@ -24,6 +24,7 @@ struct PublicProfile: Equatable, Identifiable {
     var role: UserRole
     var institution: String
     var avatar: AvatarConfig           // the active look
+    var pet: PetConfig? = nil          // nil for students with no pet field yet
     var level: Int = 1
     var totalXP: Int = 0
     var streakDays: Int = 0
@@ -64,6 +65,7 @@ final class PublicProfileService {
         var username: String
         var role: UserRole
         var avatar: AvatarConfig?
+        var pet: PetConfig?
         var institution: String?
     }
 
@@ -91,6 +93,7 @@ final class PublicProfileService {
                                  role: fields.role,
                                  institution: fields.institution ?? UserModel.defaultInstitution,
                                  avatar: fields.avatar ?? AvatarConfig(),
+                                 pet: fields.pet,
                                  level: progress.xp.level,
                                  totalXP: progress.xp.totalXP,
                                  streakDays: progress.streak.current,

@@ -66,6 +66,19 @@ final class ProfileViewModel {
         state = .loaded(user)
     }
 
+    func updatePet(_ pet: PetConfig) {
+        guard var user else { return }
+        user.pet = pet
+        state = .loaded(user)
+    }
+
+    /// Called after a purchase so the next screen opened sees the new item.
+    func addOwnedItem(_ itemID: String) {
+        guard var user, !user.ownedItems.contains(itemID) else { return }
+        user.ownedItems.append(itemID)
+        state = .loaded(user)
+    }
+
     /// Returns true when logged out (the app then shows WelcomeView).
     func logOut() -> Bool {
         do {

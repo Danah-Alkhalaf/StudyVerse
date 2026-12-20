@@ -20,6 +20,7 @@ import Combine
 enum ProfileRoute: Hashable {
     case editAvatar
     case progress
+    case pet
     case shop
     case account
     case settings
@@ -94,10 +95,12 @@ struct ProfileView: View {
         } message: {
             Text("You'll need to log in again to use StudyVerse.")
         }
+        .hidesFloatingTabBar()          // no navbar on Profile or any screen opened from it
         .navigationDestination(for: ProfileRoute.self) { route in
             destination(for: route)
                 .navigationBarBackButtonHidden(true)
                 .toolbar(.hidden, for: .navigationBar)
+                .hidesFloatingTabBar()
         }
     }
 
@@ -139,6 +142,8 @@ struct ProfileView: View {
         VStack(spacing: 0) {
             ProfileRow(route: .progress, title: "Progress", icon: "chart.line.uptrend.xyaxis")
             RowDivider()
+            ProfileRow(route: .pet, title: "My Pet", icon: "pawprint.fill")
+            RowDivider()
             ProfileRow(route: .shop, title: "Shop", icon: "bag.fill", showsNewChip: true)
             RowDivider()
             ProfileRow(route: .account, title: "Account", icon: "person.crop.circle")
@@ -157,9 +162,15 @@ struct ProfileView: View {
         case .progress:
             ProgressTrackingView()                              // Fatima's screen
         case .editAvatar:
-            AvatarCustomizationView(user: viewModel.user) { viewModel.updateAvatar($0) }
+            AvatarCustomizationView(user: viewModel.user,
+                                    onSaved: { viewModel.updateAvatar($0) },
+                                    onPurchased: { viewModel.addOwnedItem($0) })
+        case .pet:
+            PetCustomizationView(user: viewModel.user,
+                                 onSaved: { viewModel.updatePet($0) },
+                                 onPurchased: { viewModel.addOwnedItem($0) })
         case .shop:
-            ComingSoonScreen(title: "Shop")                     // ShopView (1 Dec)
+            ShopView(user: viewModel.user) { viewModel.addOwnedItem($0) }
         case .account:
             AccountManagementView(onPasswordChanged: onPasswordChanged)
         case .settings:

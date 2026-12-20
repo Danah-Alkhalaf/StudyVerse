@@ -15,7 +15,7 @@
 //    for male).
 //  - Each tab shows option tiles with a mini preview of the avatar wearing
 //    that option, a check on the selected one, and lock + price on locked
-//    ones (tapping a locked one opens "Shop coming soon").
+//    ones (tapping a locked one opens the buy sheet).
 //  - Save at the bottom shows a FeedbackBanner.
 //
 //  Art: "Avataaars" by Pablo Stanley (https://avataaars.com/), free for
@@ -27,6 +27,8 @@ import SwiftUI
 struct AvatarCustomizationView: View {
     /// Called after a successful save, so the previous screen can update.
     var onSaved: (AvatarConfig) -> Void = { _ in }
+    /// Called after a locked item is bought here, with the item id.
+    var onPurchased: (String) -> Void = { _ in }
 
     @State private var viewModel: AvatarCustomizationViewModel
     @Environment(\.dismiss) private var dismiss
@@ -36,8 +38,10 @@ struct AvatarCustomizationView: View {
 
     init(user: UserModel? = nil,
          previewCoins: Int? = nil,
-         onSaved: @escaping (AvatarConfig) -> Void = { _ in }) {
+         onSaved: @escaping (AvatarConfig) -> Void = { _ in },
+         onPurchased: @escaping (String) -> Void = { _ in }) {
         self.onSaved = onSaved
+        self.onPurchased = onPurchased
         _viewModel = State(initialValue: AvatarCustomizationViewModel(user: user, previewCoins: previewCoins))
     }
 
@@ -80,8 +84,18 @@ struct AvatarCustomizationView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
         .sheet(item: $viewModel.lockedItem) { item in
-            ShopComingSoonSheet(item: item, coins: viewModel.coins)
-                .presentationDetents([.medium])
+            BuyItemSheet(name: item.name,
+                         price: item.price,
+                         coins: viewModel.coins,
+                         isBuying: viewModel.isBuying) {
+                UserAvatarView(name: "", avatar: viewModel.preview(with: item), size: 96)
+            } onBuy: {
+                Task {
+                    await viewModel.buy(item)
+                    if viewModel.ownedItems.contains(item.shopItemID) { onPurchased(item.shopItemID) }
+                }
+            }
+            .presentationDetents([.medium])
         }
     }
 
@@ -427,41 +441,6 @@ private struct AvatarOptionTile: View {
                 .background(AppTheme.primary, in: Circle())
                 .offset(x: 4, y: -4)
         }
-    }
-}
-
-/// Placeholder until ShopView exists.
-private struct ShopComingSoonSheet: View {
-    let item: AvatarOption
-    let coins: Int?
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: AppTheme.spacing) {
-            Image(systemName: "bag.fill")
-                .font(.largeTitle)
-                .foregroundStyle(AppTheme.primary)
-                .frame(width: 72, height: 72)
-                .background(AppTheme.card, in: Circle())
-                .accessibilityHidden(true)
-            Text("Shop coming soon")
-                .font(.title3.bold())
-                .foregroundStyle(AppTheme.textPrimary)
-            Text("\(item.name) costs \(item.price) coins. You'll be able to buy it in the Shop soon.")
-                .font(.body)
-                .foregroundStyle(AppTheme.textSecondary)
-                .multilineTextAlignment(.center)
-            if let coins {
-                Text("You have \(coins) coins.")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.primary)
-            }
-            PrimaryButton(title: "OK") { dismiss() }
-                .padding(.top, 8)
-        }
-        .padding(AppTheme.screenPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .studyverseBackground()
     }
 }
 
