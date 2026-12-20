@@ -95,10 +95,12 @@ struct ProfileView: View {
         } message: {
             Text("You'll need to log in again to use StudyVerse.")
         }
+        .hidesFloatingTabBar()          // no navbar on Profile or any screen opened from it
         .navigationDestination(for: ProfileRoute.self) { route in
             destination(for: route)
                 .navigationBarBackButtonHidden(true)
                 .toolbar(.hidden, for: .navigationBar)
+                .hidesFloatingTabBar()
         }
     }
 

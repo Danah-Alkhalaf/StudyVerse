@@ -34,7 +34,7 @@ final class AvatarCustomizationViewModel {
             case .skin:      return "Skin"
             case .hair:      return "Hair"
             case .color:     return "Color"
-            case .face:      return "Face"
+            case .face:      return "Expressions"
             case .outfit:    return "Outfit"
             case .jacket:    return "Jacket"
             case .accessory: return "Accessory"
@@ -241,7 +241,7 @@ final class AvatarCustomizationViewModel {
             rows.append(Section(title: "Background", kind: .background))
             return rows
         case .face:
-            return [Section(title: "Face", kind: .face)]
+            return [Section(title: "Expressions", kind: .face)]
         case .outfit:
             return [Section(title: "Outfit", kind: .outfit), Section(title: "Outfit color", kind: .outfitColor)]
         case .jacket:
