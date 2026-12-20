@@ -9,6 +9,7 @@
 //    not logged in  ->  WelcomeView   (Maira: log in / sign up / tutor verification)
 //    logged in      ->  TutorMainTabView for tutors (Home | Chats | Channels)
 //                       MainTabView for students (Fatima's tabs, Dana's Courses, Malak's Chats)
+//                       AdminTabView for admins (Amnah: admin dashboard)
 //
 //  The logged-in user is passed down so each tab knows who they are and
 //  whether they're a student or a tutor.
@@ -37,7 +38,13 @@ struct RootView: View {
                     onLoggedIn: { session.didLogIn($0) })
 
             case .loggedIn(let user):
-                if user.role == .tutor {
+                if user.role == .admin {
+                    // Admins go to Amnah's admin screens
+                    AdminTabView(
+                        adminName: user.fullName,
+                        onLoggedOut: { session.didLogOut() })
+                        .id(user.id)
+                } else if user.role == .tutor {
                     // Tutors: Home | Chats | Channels (3 tabs)
                     TutorMainTabView(
                         user: user,
