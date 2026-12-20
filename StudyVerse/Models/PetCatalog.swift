@@ -56,16 +56,18 @@ enum PetCatalog {
     // Cartoon pets (Pet art: Freepik.com). `symbol` is the image name in
     // Assets.xcassets/Pets.
     static let types: [PetOption] = [
-        PetOption(kind: .type, id: "cat",      name: "Cat",          symbol: "pet_cat"),
-        PetOption(kind: .type, id: "dog",      name: "Dog",          symbol: "pet_dog"),
-        PetOption(kind: .type, id: "bunny",    name: "Bunny",        symbol: "pet_bunny"),
-        PetOption(kind: .type, id: "hamster",  name: "Hamster",      price: 40, symbol: "pet_hamster"),
-        PetOption(kind: .type, id: "snowy",    name: "Snowy bunny",  price: 40, symbol: "pet_bunny2"),
-        PetOption(kind: .type, id: "fox",      name: "Fox",          price: 60, symbol: "pet_fox"),
-        PetOption(kind: .type, id: "ferret",   name: "Ferret",       price: 60, symbol: "pet_ferret"),
-        PetOption(kind: .type, id: "cockatoo", name: "Cockatoo",     price: 80, symbol: "pet_cockatoo"),
-        PetOption(kind: .type, id: "raccoon",  name: "Raccoon",      price: 80, symbol: "pet_raccoon"),
-        PetOption(kind: .type, id: "fennec",   name: "Fennec fox",   price: 100, symbol: "pet_fennec"),
+        PetOption(kind: .type, id: "cat",       name: "Cat",          symbol: "pet_cat"),
+        PetOption(kind: .type, id: "dog",       name: "Dog",          symbol: "pet_dog"),
+        PetOption(kind: .type, id: "bunny",     name: "Bunny",        symbol: "pet_bunny"),
+        PetOption(kind: .type, id: "hamster",   name: "Hamster",      price: 40, symbol: "pet_hamster"),
+        PetOption(kind: .type, id: "snowy",     name: "Snowy bunny",  price: 40, symbol: "pet_bunny2"),
+        PetOption(kind: .type, id: "fox",       name: "Fox",          price: 60, symbol: "pet_fox"),
+        PetOption(kind: .type, id: "brownbear", name: "Brown bear",   price: 60, symbol: "pet_brownbear"),
+        PetOption(kind: .type, id: "raccoon",   name: "Raccoon",      price: 80, symbol: "pet_raccoon"),
+        PetOption(kind: .type, id: "blackbear", name: "Black bear",   price: 80, symbol: "pet_blackbear"),
+        PetOption(kind: .type, id: "polarbear", name: "Polar bear",   price: 100, symbol: "pet_polarbear"),
+        PetOption(kind: .type, id: "panda",     name: "Panda",        price: 100, symbol: "pet_panda"),
+        PetOption(kind: .type, id: "fennec",    name: "Fennec fox",   price: 120, symbol: "pet_fennec"),
     ]
 
     // Round background behind the pet (saved in PetConfig.color).
