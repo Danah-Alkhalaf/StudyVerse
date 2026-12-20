@@ -20,8 +20,8 @@ struct PetCustomizationView: View {
 
     @State private var viewModel: PetCustomizationViewModel
     @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .largeTitle) private var previewSize: CGFloat = 156
-    @ScaledMetric private var tileArtSize: CGFloat = 64
+    @ScaledMetric(relativeTo: .largeTitle) private var previewSize: CGFloat = 190
+    @ScaledMetric private var tileArtSize: CGFloat = 88
 
     init(user: UserModel? = nil,
          previewCoins: Int? = nil,
@@ -60,9 +60,11 @@ struct PetCustomizationView: View {
 
             case .loaded:
                 PetView(pet: viewModel.draft, size: previewSize)
-                    .overlay { Circle().strokeBorder(Color.white, lineWidth: 4) }
-                    .shadow(color: AppTheme.primary.opacity(0.15), radius: 12, y: 6)
                     .padding(.top, 4)
+                // Required credit for the Freepik pet art (free license).
+                Link("Pet art: Freepik.com", destination: URL(string: "https://www.freepik.com")!)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
 
                 InputField(label: "Name",
                            placeholder: "e.g. Biscuit",
@@ -129,7 +131,7 @@ struct PetCustomizationView: View {
 
     private var tabBar: some View {
         HStack(spacing: 8) {
-            ForEach(PetOption.Kind.allCases, id: \.self) { kind in
+            ForEach(PetCatalog.editableKinds, id: \.self) { kind in
                 let isSelected = viewModel.tab == kind
                 Button(kind.title) { withAnimation { viewModel.tab = kind } }
                     .font(.subheadline.weight(.semibold))

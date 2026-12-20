@@ -11,7 +11,7 @@
 //  shopItemID ("pet.<kind>.<id>", e.g. "pet.hat.crown") is in
 //  UserModel.ownedItems, the same way avatar items work.
 //
-//  Pets are drawn with SF Symbols, so no image files are needed.
+//  Pet art: Freepik.com (credited under the pet preview).
 //
 
 import SwiftUI
@@ -25,7 +25,7 @@ struct PetOption: Identifiable, Hashable {
         var title: String {
             switch self {
             case .type:   return "Pet"
-            case .color:  return "Color"
+            case .color:  return "Background"
             case .collar: return "Collar"
             case .hat:    return "Hat"
             }
@@ -36,7 +36,7 @@ struct PetOption: Identifiable, Hashable {
     let id: String               // saved in PetConfig
     let name: String             // shown to the user
     var price: Int = 0           // coins, 0 = free
-    var symbol: String? = nil    // SF Symbol (pet types and hats)
+    var symbol: String? = nil    // image name (pet types)
     var hex: String? = nil       // colors and collars
 
     var isFree: Bool { price == 0 }
@@ -53,41 +53,42 @@ struct PetOption: Identifiable, Hashable {
 // MARK: - Catalog
 
 enum PetCatalog {
+    // Cartoon pets (Pet art: Freepik.com). `symbol` is the image name in
+    // Assets.xcassets/Pets.
     static let types: [PetOption] = [
-        PetOption(kind: .type, id: "cat",    name: "Cat",    symbol: "cat.fill"),
-        PetOption(kind: .type, id: "dog",    name: "Dog",    symbol: "dog.fill"),
-        PetOption(kind: .type, id: "bunny",  name: "Bunny",  symbol: "hare.fill"),
-        PetOption(kind: .type, id: "bird",   name: "Bird",   price: 60, symbol: "bird.fill"),
-        PetOption(kind: .type, id: "turtle", name: "Turtle", price: 80, symbol: "tortoise.fill"),
-        PetOption(kind: .type, id: "fish",   name: "Fish",   price: 60, symbol: "fish.fill"),
+        PetOption(kind: .type, id: "cat",      name: "Cat",          symbol: "pet_cat"),
+        PetOption(kind: .type, id: "dog",      name: "Dog",          symbol: "pet_dog"),
+        PetOption(kind: .type, id: "bunny",    name: "Bunny",        symbol: "pet_bunny"),
+        PetOption(kind: .type, id: "hamster",  name: "Hamster",      price: 40, symbol: "pet_hamster"),
+        PetOption(kind: .type, id: "snowy",    name: "Snowy bunny",  price: 40, symbol: "pet_bunny2"),
+        PetOption(kind: .type, id: "fox",      name: "Fox",          price: 60, symbol: "pet_fox"),
+        PetOption(kind: .type, id: "ferret",   name: "Ferret",       price: 60, symbol: "pet_ferret"),
+        PetOption(kind: .type, id: "cockatoo", name: "Cockatoo",     price: 80, symbol: "pet_cockatoo"),
+        PetOption(kind: .type, id: "raccoon",  name: "Raccoon",      price: 80, symbol: "pet_raccoon"),
+        PetOption(kind: .type, id: "fennec",   name: "Fennec fox",   price: 100, symbol: "pet_fennec"),
     ]
 
+    // Round background behind the pet (saved in PetConfig.color).
     static let colors: [PetOption] = [
-        PetOption(kind: .color, id: "orange", name: "Orange", hex: "#F29B4B"),
-        PetOption(kind: .color, id: "brown",  name: "Brown",  hex: "#8B5E3C"),
-        PetOption(kind: .color, id: "gray",   name: "Gray",   hex: "#8A8D99"),
-        PetOption(kind: .color, id: "black",  name: "Black",  hex: "#2E2B3A"),
-        PetOption(kind: .color, id: "pink",   name: "Pink",   price: 30, hex: "#F28DB2"),
-        PetOption(kind: .color, id: "blue",   name: "Blue",   price: 30, hex: "#5199E4"),
-        PetOption(kind: .color, id: "purple", name: "Purple", price: 40, hex: "#494381"),
-        PetOption(kind: .color, id: "gold",   name: "Gold",   price: 60, hex: "#E3B23C"),
+        PetOption(kind: .color, id: "blue",     name: "Blue",     hex: "#7495D3"),
+        PetOption(kind: .color, id: "teal",     name: "Teal",     hex: "#46C3BD"),
+        PetOption(kind: .color, id: "coral",    name: "Coral",    hex: "#FB9886"),
+        PetOption(kind: .color, id: "mint",     name: "Mint",     hex: "#CDEEA8"),
+        PetOption(kind: .color, id: "sky",      name: "Sky",      price: 20, hex: "#A1D3FC"),
+        PetOption(kind: .color, id: "lilac",    name: "Lilac",    price: 20, hex: "#C7A0F2"),
+        PetOption(kind: .color, id: "pink",     name: "Pink",     price: 20, hex: "#FFB6C3"),
+        PetOption(kind: .color, id: "sunshine", name: "Sunshine", price: 30, hex: "#FFD36B"),
+        PetOption(kind: .color, id: "studyverse", name: "StudyVerse", price: 40, hex: "#494381"),
     ]
 
-    static let collars: [PetOption] = [
-        PetOption(kind: .collar, id: "none",  name: "None"),
-        PetOption(kind: .collar, id: "red",   name: "Red",   hex: "#E5484D"),
-        PetOption(kind: .collar, id: "green", name: "Green", price: 20, hex: "#3FA66B"),
-        PetOption(kind: .collar, id: "blue",  name: "Blue",  price: 20, hex: "#3E7BD8"),
-        PetOption(kind: .collar, id: "gold",  name: "Gold",  price: 50, hex: "#E3B23C"),
-    ]
+    // Collars and hats come next sprint; "none" keeps saved data valid.
+    static let collars: [PetOption] = [PetOption(kind: .collar, id: "none", name: "None")]
+    static let hats: [PetOption] = [PetOption(kind: .hat, id: "none", name: "None")]
 
-    static let hats: [PetOption] = [
-        PetOption(kind: .hat, id: "none",     name: "None"),
-        PetOption(kind: .hat, id: "star",     name: "Star",       symbol: "star.fill"),
-        PetOption(kind: .hat, id: "grad",     name: "Grad cap",   price: 40, symbol: "graduationcap.fill"),
-        PetOption(kind: .hat, id: "party",    name: "Party hat",  price: 40, symbol: "party.popper.fill"),
-        PetOption(kind: .hat, id: "crown",    name: "Crown",      price: 80, symbol: "crown.fill"),
-    ]
+    /// Tabs to show in the pet editor (kinds with more than one choice).
+    static var editableKinds: [PetOption.Kind] {
+        PetOption.Kind.allCases.filter { options(for: $0).count > 1 }
+    }
 
     static func options(for kind: PetOption.Kind) -> [PetOption] {
         switch kind {
