@@ -11,7 +11,7 @@
 //    2) tabs: Skin, Hair, Color, Face, Outfit, Jacket, Accessory (+ Beard for
 //       male); each tab shows one or more rows of options. Loads the user (if not passed in) and the coin
 //  balance. Items that cost coins and are not in user.ownedItems are locked:
-//  tapping one opens the "Shop coming soon" sheet instead of selecting it.
+//  tapping one opens the buy sheet instead of selecting it.
 //  Save writes users/{uid}.avatar through AvatarService.
 //
 
@@ -64,8 +64,9 @@ final class AvatarCustomizationViewModel {
     var pickedGender: AvatarConfig.Body?
     var draft: AvatarConfig
     var coins: Int?                      // nil until loaded
-    var lockedItem: AvatarOption?        // shows the "Shop coming soon" sheet
+    var lockedItem: AvatarOption?        // shows the buy sheet
     var isSaving = false
+    var isBuying = false
     var banner: FeedbackMessage?
 
     private(set) var user: UserModel?
@@ -143,6 +144,28 @@ final class AvatarCustomizationViewModel {
         } else {
             draft = draft.applying(option)
             if !tabs.contains(tab) { tab = .skin }        // e.g. Beard after switching to female
+        }
+    }
+
+    /// Buys a locked item (ShopService takes the coins and adds it to
+    /// ownedItems), then puts it on the avatar. Save still has to be tapped.
+    func buy(_ option: AvatarOption) async {
+        guard !isBuying else { return }
+        isBuying = true
+        defer { isBuying = false }
+        do {
+            if isPreview {
+                coins = (coins ?? 0) - option.price
+            } else {
+                coins = try await ShopService.shared.purchase(itemID: option.shopItemID, price: option.price)
+            }
+            user?.ownedItems.append(option.shopItemID)
+            draft = draft.applying(option)
+            lockedItem = nil
+            banner = .success("Bought \(option.name)!", "Tap Save to keep it on your avatar.")
+        } catch {
+            lockedItem = nil
+            banner = .error("Couldn't buy \(option.name)", (error as? LocalizedError)?.errorDescription)
         }
     }
 

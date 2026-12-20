@@ -83,8 +83,9 @@ struct UserProfileView: View {
                         StatsRow(profile: profile)
                         BadgesSection(badges: viewModel.badges(for: profile))
                         CoursesSection(courses: viewModel.courses)
-                        // TODO(Pet): show the user's pet here (UserModel.pet)
-                        // once the Pet feature is built.
+                        if profile.role == .student, let pet = profile.pet {
+                            PetSection(pet: pet)
+                        }
                     }
                     .padding(.horizontal, AppTheme.screenPadding)
                     .padding(.vertical, AppTheme.spacing)
@@ -391,6 +392,28 @@ private struct ProfileMessageState: View {
             Spacer()
         }
         .padding(.horizontal, AppTheme.screenPadding)
+    }
+}
+
+/// The user's pet, under their courses.
+private struct PetSection: View {
+    let pet: PetConfig
+
+    var body: some View {
+        HStack(spacing: AppTheme.spacing) {
+            PetView(pet: pet, size: 64)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Pet")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textSecondary)
+                Text(pet.name)
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.textPrimary)
+            }
+            Spacer()
+        }
+        .padding(AppTheme.spacing)
+        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
     }
 }
 

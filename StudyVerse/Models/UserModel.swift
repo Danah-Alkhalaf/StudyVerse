@@ -103,8 +103,23 @@ extension AvatarConfig {
 struct PetConfig: Codable, Equatable {
     var name: String = "Pet"
     var type: String = "cat"
+    var color: String = "orange"
     var collar: String = "none"
     var hat: String = "none"
+}
+
+// Older user documents have no "color" field, so every field falls back to
+// its default when missing. (In an extension so the memberwise init stays.)
+extension PetConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = PetConfig()
+        name   = try c.decodeIfPresent(String.self, forKey: .name) ?? d.name
+        type   = try c.decodeIfPresent(String.self, forKey: .type) ?? d.type
+        color  = try c.decodeIfPresent(String.self, forKey: .color) ?? d.color
+        collar = try c.decodeIfPresent(String.self, forKey: .collar) ?? d.collar
+        hat    = try c.decodeIfPresent(String.self, forKey: .hat) ?? d.hat
+    }
 }
 
 // MARK: - Settings
