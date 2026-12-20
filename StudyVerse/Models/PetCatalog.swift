@@ -72,6 +72,8 @@ enum PetCatalog {
 
     // Round background behind the pet (saved in PetConfig.color).
     static let colors: [PetOption] = [
+        PetOption(kind: .color, id: "none",     name: "None"),
+        PetOption(kind: .color, id: "white",    name: "White",    hex: "#FFFFFF"),
         PetOption(kind: .color, id: "blue",     name: "Blue",     hex: "#7495D3"),
         PetOption(kind: .color, id: "teal",     name: "Teal",     hex: "#46C3BD"),
         PetOption(kind: .color, id: "coral",    name: "Coral",    hex: "#FB9886"),

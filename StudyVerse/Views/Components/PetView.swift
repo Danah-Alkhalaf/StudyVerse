@@ -26,7 +26,7 @@ struct PetView: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(background.color)
+                .fill(background.hex == nil ? Color.clear : background.color)   // "None" = no circle
                 .frame(width: size * 0.62, height: size * 0.62)
                 .position(x: size * 0.5, y: size * 0.6)
 
