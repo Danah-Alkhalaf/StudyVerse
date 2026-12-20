@@ -7,3 +7,4 @@ build/
 
 # Gemini API key (never commit)
 StudyVerse/Secrets.plist
+**/Secrets.plist

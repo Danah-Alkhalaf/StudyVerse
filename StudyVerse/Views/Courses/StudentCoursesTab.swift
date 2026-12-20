@@ -23,6 +23,7 @@ enum CoursesRoute: Hashable {
     case upload(courseId: String, lessonTitle: String?)
     case lesson(String, ContentKind)                     // lesson id, tab to open
     case practiceQuiz(String)                            // lesson id
+    case quizReview(String)                              // lesson id: last attempt, read-only
 }
 
 struct StudentCoursesTab: View {
@@ -40,9 +41,10 @@ struct StudentCoursesTab: View {
     @State private var section: Section = .courses
 
     // Noor's Group Quiz screens read these from the environment.
-    @StateObject private var groupStore = GroupStore()
-    @StateObject private var libraryStore = LibraryStore()
-    @StateObject private var playerStore: PlayerStore
+    @StateObject private var groupStore = GroupStore()          // live groups once connected
+    @StateObject private var libraryStore = LibraryStore()      // filled from the lessons' quizzes
+    @StateObject private var playerStore: PlayerStore           // real coins + XP once connected
+    @StateObject private var historyStore: QuizHistoryStore     // finished quizzes, saved to the account
 
     init(student: UserModel,
          onLoggedOut: @escaping () -> Void = {},
@@ -53,6 +55,7 @@ struct StudentCoursesTab: View {
         _store = State(initialValue: CoursesStore(student: student))
         let name = student.username.isEmpty ? student.fullName : student.username
         _playerStore = StateObject(wrappedValue: PlayerStore(name: name))
+        _historyStore = StateObject(wrappedValue: QuizHistoryStore(userID: student.id))
     }
 
     var body: some View {
@@ -68,10 +71,7 @@ struct StudentCoursesTab: View {
                 case .courses:
                     coursesContent
                 case .groupQuiz:
-                    GroupQuizView()
-                        .environmentObject(groupStore)
-                        .environmentObject(libraryStore)
-                        .environmentObject(playerStore)
+                    GroupQuizView(showsHeader: false)
                 }
             }
             .studyverseBackground()
@@ -83,9 +83,32 @@ struct StudentCoursesTab: View {
             }
         }
         .environment(store)
+        // Group Quiz: every screen it pushes (lobby, quiz, results) reads these.
+        .environmentObject(groupStore)
+        .environmentObject(libraryStore)
+        .environmentObject(playerStore)
+        .environment(\.quizHistory, historyStore)
+        .environment(\.exitQuizFlow, ExitQuizFlowAction({ path = NavigationPath() }))
         .feedbackBanner($store.banner)
-        .onAppear { store.start() }
-        .onDisappear { store.stop() }
+        .onAppear {
+            store.start()
+            playerStore.connectToAccount()
+            groupStore.connect()
+            historyStore.connect()
+        }
+        .onDisappear {
+            store.stop()
+            playerStore.disconnect()
+            groupStore.disconnect()
+            historyStore.disconnect()
+        }
+        // Keep the quiz library in step with the lessons' generated quizzes.
+        .onChange(of: store.lessons, initial: true) { _, lessons in
+            libraryStore.sync(with: lessons, courses: store.courses, createdBy: student.id ?? "")
+        }
+        .onChange(of: store.courses) { _, courses in
+            libraryStore.sync(with: store.lessons, courses: courses, createdBy: student.id ?? "")
+        }
     }
 
     @ViewBuilder
@@ -101,6 +124,8 @@ struct StudentCoursesTab: View {
             LessonView(lessonId: id, startTab: tab, path: $path)
         case .practiceQuiz(let id):
             PracticeQuizView(lessonId: id)
+        case .quizReview(let id):
+            QuizReviewView(lessonId: id, path: $path)
         }
     }
 

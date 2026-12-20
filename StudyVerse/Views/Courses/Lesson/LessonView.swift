@@ -154,9 +154,9 @@ struct LessonView: View {
             }
             .id(lessonId)          // keeps its place while the lesson updates
         case .quiz:
-            QuizOverviewTab(lesson: lesson) {
-                path.append(CoursesRoute.practiceQuiz(lessonId))
-            }
+            QuizOverviewTab(lesson: lesson,
+                            onStart: { path.append(CoursesRoute.practiceQuiz(lessonId)) },
+                            onReview: { path.append(CoursesRoute.quizReview(lessonId)) })
         }
     }
 }
@@ -177,23 +177,17 @@ private struct NotesTab: View {
                 }
 
                 ForEach(lesson.notes) { section in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(section.heading)
-                            .font(.headline)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
+                    ReadingCard(heading: section.heading) {
                         ForEach(Array(section.points.enumerated()), id: \.offset) { _, point in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("•").accessibilityHidden(true)
-                                Text(point)
+                            HStack(alignment: .top, spacing: 8) {   // .top: justified text has no baseline
+                                Text("•")
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                    .accessibilityHidden(true)
+                                JustifiedText(text: point, textStyle: .subheadline, color: AppTheme.textPrimary, lineSpacing: 3)
                             }
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.textPrimary)
                         }
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
 
                 EndOfContentMarker(onReached: onReachedEnd)
@@ -206,56 +200,50 @@ private struct NotesTab: View {
 
 // MARK: - Summary
 
+/// Same look as Notes: a chip on top, then one card per part.
 private struct SummaryTab: View {
     let lesson: LessonModel
     var onReachedEnd: () -> Void
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    CourseInfoChip(text: "Summary")
+                    CourseInfoChip(text: "Summary · \(lesson.summary.count) part\(lesson.summary.count == 1 ? "" : "s")")
                     Spacer()
                     if lesson.progress.summaryDone { DoneMark() }
                 }
-                .padding(.bottom, 8)
 
-                ForEach(Array(lesson.summary.enumerated()), id: \.element.id) { index, section in
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
-                            Capsule()
-                                .fill(AppTheme.primary)
-                                .frame(width: 4, height: 16)
-                                .accessibilityHidden(true)
-                            Text(section.label.capitalized)
-                                .font(.headline)
-                                .foregroundStyle(AppTheme.textPrimary)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                        JustifiedText(text: section.text)
-                    }
-                    .padding(.vertical, 22)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .bottom) {
-                        if index < lesson.summary.count - 1 { ReadingDivider() }
+                ForEach(lesson.summary) { section in
+                    ReadingCard(heading: section.label.capitalized) {
+                        JustifiedText(text: section.text, textStyle: .subheadline, color: AppTheme.textPrimary, lineSpacing: 3)
                     }
                 }
 
                 EndOfContentMarker(onReached: onReachedEnd)
             }
             .padding(.horizontal, AppTheme.screenPadding)
-            .padding(.bottom, 32)
+            .padding(.bottom, 24)
         }
     }
 }
 
-/// Thin line between topics.
-private struct ReadingDivider: View {
+/// The teal card used by both Notes and Summary, so they always match.
+private struct ReadingCard<Content: View>: View {
+    let heading: String
+    @ViewBuilder var content: () -> Content
+
     var body: some View {
-        Rectangle()
-            .fill(AppTheme.primary.opacity(0.1))
-            .frame(height: 1)
-            .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(heading)
+                .font(.headline)
+                .foregroundStyle(AppTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -264,6 +252,14 @@ private struct ReadingDivider: View {
 private struct QuizOverviewTab: View {
     let lesson: LessonModel
     var onStart: () -> Void
+    var onReview: () -> Void
+
+    /// The last finished attempt, if it belongs to this quiz.
+    private var reviewableAttempt: PracticeAttempt? {
+        guard let quiz = lesson.quiz, let attempt = lesson.progress.lastAttempt,
+              attempt.matches(quiz) else { return nil }
+        return attempt
+    }
 
     var body: some View {
         ScrollView {
@@ -295,8 +291,46 @@ private struct QuizOverviewTab: View {
                 .padding(16)
                 .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
                 .padding(.horizontal, AppTheme.screenPadding)
+
+                if let attempt = reviewableAttempt {
+                    lastAttemptCard(attempt)
+                        .padding(.horizontal, AppTheme.screenPadding)
+                        .padding(.top, 12)
+                }
             }
         }
+    }
+
+    /// "Last attempt · 9 of 10 correct · 12 Dec" with a Review button.
+    private func lastAttemptCard(_ attempt: PracticeAttempt) -> some View {
+        Button(action: onReview) {
+            HStack(spacing: 12) {
+                Image(systemName: "list.bullet.clipboard")
+                    .font(.title3)
+                    .foregroundStyle(AppTheme.primary)
+                    .frame(width: 44, height: 44)
+                    .background(AppTheme.cardInner, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Review last attempt")
+                        .font(.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
+                    Text("\(attempt.correctCount) of \(attempt.questionCount) correct · \(attempt.finishedAt.formatted(.dateTime.day().month(.abbreviated)))")
+                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AppTheme.primary)
+                    .accessibilityHidden(true)
+            }
+            .padding(14)
+            .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows your answers and the correct ones without retaking the quiz")
     }
 
     private var bestScoreText: String {

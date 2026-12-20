@@ -63,6 +63,26 @@ final class StudyCourseService {
         }
     }
 
+    // MARK: - One-time reads
+
+    /// Every lesson that has a quiz, newest first, with its course name
+    /// (for "Share a quiz" in chat).
+    func fetchQuizzes(uid: String) async throws -> [SharedQuiz] {
+        let courseDocuments = try await courses(uid).getDocuments().documents
+        let courseNames = Dictionary(uniqueKeysWithValues: courseDocuments.map {
+            ($0.documentID, $0.data()["name"] as? String ?? "")
+        })
+        return try await lessons(uid).getDocuments().documents
+            .compactMap { try? $0.data(as: LessonModel.self) }
+            .sorted { ($0.createdAt ?? .now) > ($1.createdAt ?? .now) }
+            .compactMap { lesson in
+                guard let quiz = lesson.quiz, !quiz.questions.isEmpty else { return nil }
+                return SharedQuiz(title: lesson.title,
+                                  courseName: courseNames[lesson.courseId] ?? "",
+                                  quiz: quiz)
+            }
+    }
+
     // MARK: - Writes
 
     /// Creates a course and returns its id.

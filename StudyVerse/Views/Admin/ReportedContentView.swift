@@ -2,8 +2,6 @@ import Observation
 import SwiftUI
 import FirebaseFirestore
 
-// Reported content (Figma frame "04 Admin Reported Content") and moderation.
-//
 // Reads reports/{id} documents that have a "type" field (written by Malak's
 // ChatService.submitReport from ReportSheet): type ("user" | "group"), reportedId,
 // reportedName, reporterId, reason, details, chatId (group reports), status, createdAt.
@@ -11,8 +9,8 @@ import FirebaseFirestore
 // loads the latest messages of the chat and the admin picks the one to delete.
 //
 // Tabs: All / New / In Review / Closed (status "open" / "inReview" / "closed").
-// Bottom bar for the open card: Dismiss (or Resolve after an action) / Escalate / Investigate.
-// Card actions: Warn user / View content / Deactivate user.
+// On a closed report only View content and Reopen work; the other actions are disabled.
+// The data comes from AdminStore's live listeners (no listeners of its own).
 // The Firestore writes are in AdminService+Reports.swift.
 
 // MARK: - Model
@@ -43,15 +41,17 @@ struct ReportedItem: Identifiable, Hashable {
     var resolvedBy: String?
     var resolvedAt: Date?
     var actionsTaken: [String]
+    /// Saved by Escalate (reports/{id}.escalated), so a report that was High from the start
+    /// isn't shown as escalated.
+    var escalated: Bool
 
     /// The user Warn / Deactivate apply to (only user reports name one).
     var reportedUserId: String? { kind == .user && !reportedId.isEmpty ? reportedId : nil }
 
     var title: String { kind == .group ? "Group report" : "User report" }
     var isClosed: Bool { status == .closed }
-    var isEscalated: Bool { severity == .high && status != .new }
+    var isEscalated: Bool { escalated }
 
-    /// Text shown in the quote box.
     var quote: String { messageText ?? (details.isEmpty ? reason : details) }
 
     /// Status chip text: "New", "In Review", "Dismissed", "Actioned".
@@ -90,6 +90,7 @@ struct ReportedItem: Identifiable, Hashable {
         resolvedAt = (data["resolvedAt"] as? Timestamp)?.dateValue()
         actionsTaken = data["actionsTaken"] as? [String] ?? []
         resolution = (data["resolution"] as? String)?.lowercased()
+        escalated = data["escalated"] as? Bool ?? false
 
         // same mapping as AdminService.contentStatus / priority, so Home and the navbar badge agree
         switch (data["status"] as? String ?? "open").lowercased() {
@@ -128,42 +129,21 @@ final class ReportedContentViewModel {
     var severityFilter: AdminPriority?
     var expandedID: String?
     var isBusy = false
-    var errorMessage: String?
 
     private(set) var items: [ReportedItem] = []
     /// uid -> display name (names the sender of a message in View content)
     private(set) var names: [String: String] = [:]
     private(set) var hasLoaded = false
 
-    @ObservationIgnored private var reportDocs: [AdminReportDoc] = []
-    @ObservationIgnored private var userDocs: [String: AdminUserDoc] = [:]
-    @ObservationIgnored private var listeners: [ListenerRegistration] = []
-
-    func startListening() {
-        guard listeners.isEmpty else { return }
-        let service = AdminService.shared
-        let onError: (Error) -> Void = { [weak self] _ in
-            self?.errorMessage = "Couldn't load reports. Check your connection and admin access."
-        }
-        listeners.append(service.listenToReports(onChange: { [weak self] docs in
-            self?.reportDocs = docs.filter { $0.isContentReport }
-            self?.hasLoaded = true
-            self?.rebuild()
-        }, onError: onError))
-        listeners.append(service.listenToUsers(onChange: { [weak self] docs in
-            self?.userDocs = Dictionary(docs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            self?.rebuild()
-        }, onError: onError))
-    }
-
-    func stopListening() {
-        listeners.forEach { $0.remove() }
-        listeners.removeAll()
-    }
-
-    private func rebuild() {
-        items = reportDocs.map { ReportedItem(doc: $0, users: userDocs) }
+    /// Rebuilds the list from AdminStore's live documents (the store's listeners are the only ones;
+    /// a loading error is shown by AdminTabView from store.errorMessage).
+    func update(from store: AdminStore) {
+        let userDocs = Dictionary(store.userDocs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        items = store.reportDocs
+            .filter { $0.isContentReport }
+            .map { ReportedItem(doc: $0, users: userDocs) }
         names = userDocs.mapValues { $0.displayName }
+        hasLoaded = store.hasLoadedReports
     }
 
     var unresolvedCount: Int { items.filter { !$0.isClosed }.count }
@@ -217,6 +197,7 @@ final class ReportedContentViewModel {
 // MARK: - Screen
 
 struct ReportedContentView: View {
+    @Environment(AdminStore.self) private var store
     @Environment(AdminOverlayCenter.self) private var overlays
     @State private var viewModel = ReportedContentViewModel()
 
@@ -259,13 +240,8 @@ struct ReportedContentView: View {
         .adminBackground()
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
-        .onAppear { viewModel.startListening() }
-        .onDisappear { viewModel.stopListening() }
-        .onChange(of: viewModel.errorMessage) { _, message in
-            guard let message else { return }
-            overlays.toast(message)
-            viewModel.errorMessage = nil
-        }
+        .onAppear { viewModel.update(from: store) }
+        .onChange(of: store.dataRevision) { viewModel.update(from: store) }
     }
 
     private var severityMenu: some View {
@@ -322,11 +298,11 @@ struct ReportedContentView: View {
                 }
                 AdminCardActions {
                     AdminActionChip("Warn user") { confirmWarn(item) }
-                        .disabled(viewModel.isBusy || item.reportedUserId == nil
+                        .disabled(viewModel.isBusy || item.isClosed || item.reportedUserId == nil
                                   || item.actionsTaken.contains(ReportAction.warned))
                     AdminActionChip("View content") { showContent(item) }
                     AdminActionChip("Deactivate user") { confirmDeactivate(item) }
-                        .disabled(viewModel.isBusy || item.reportedUserId == nil
+                        .disabled(viewModel.isBusy || item.isClosed || item.reportedUserId == nil
                                   || item.actionsTaken.contains(ReportAction.deactivated))
                 }
                 .padding(.top, 2)
@@ -364,13 +340,18 @@ struct ReportedContentView: View {
             }
             .buttonStyle(.admin)
             .frame(maxWidth: 104)
-            .disabled(selected == nil || selected?.isEscalated == true || viewModel.isBusy)
+            .disabled(selected == nil || selected?.isEscalated == true
+                      || selected?.isClosed == true || viewModel.isBusy)
 
             Button(selected?.isClosed == true ? "Reopen" : "Investigate") {
                 guard let selected else { return }
                 let wasClosed = selected.isClosed
                 viewModel.run(wasClosed ? "Report reopened" : "Marked as under investigation", overlays: overlays) {
-                    try await AdminService.shared.markReportInReview(id: selected.id, escalate: false)
+                    if wasClosed {
+                        try await AdminService.shared.reopenReport(id: selected.id)
+                    } else {
+                        try await AdminService.shared.markReportInReview(id: selected.id, escalate: false)
+                    }
                 }
             }
             .buttonStyle(.adminProminent)
@@ -418,9 +399,8 @@ struct ReportedContentView: View {
             actionTitle: "Warn user"
         ) {
             viewModel.run("Warning recorded", overlays: overlays) {
-                try await AdminService.shared.warnUser(uid: uid)
-                try await AdminService.shared.addReportAction(id: item.id, action: ReportAction.warned,
-                                                              markInReview: item.status == .new)
+                try await AdminService.shared.warnUser(uid: uid, reportId: item.id,
+                                                       markInReview: item.status == .new)
             }
         }
     }
@@ -433,9 +413,8 @@ struct ReportedContentView: View {
             actionTitle: "Deactivate"
         ) {
             viewModel.run("User deactivated", overlays: overlays) {
-                try await AdminService.shared.suspendUser(uid: uid)
-                try await AdminService.shared.addReportAction(id: item.id, action: ReportAction.deactivated,
-                                                              markInReview: item.status == .new)
+                try await AdminService.shared.suspendUser(uid: uid, reportId: item.id,
+                                                          markInReview: item.status == .new)
             }
         }
     }
@@ -507,7 +486,7 @@ private struct ReportContentSheet: View {
                     if item.chatId != nil {
                         Button("Delete message") { isConfirmingDelete = true }
                             .buttonStyle(.adminProminent)
-                            .disabled(isBusy || (selectedMessage == nil && item.messageId == nil))
+                            .disabled(isBusy || item.isClosed || (selectedMessage == nil && item.messageId == nil))
                     }
                 }
             }
@@ -606,9 +585,9 @@ private struct ReportContentSheet: View {
         isBusy = true
         Task {
             do {
-                try await AdminService.shared.deleteMessage(chatId: chatId, messageId: messageId)
-                try await AdminService.shared.addReportAction(id: item.id, action: ReportAction.deletedMessage,
-                                                              markInReview: item.status == .new)
+                try await AdminService.shared.deleteMessage(chatId: chatId, messageId: messageId,
+                                                            reportId: item.id,
+                                                            markInReview: item.status == .new)
                 messages.removeAll { $0.id == messageId }
                 selectedMessageID = nil
                 overlays.toast("Message deleted")

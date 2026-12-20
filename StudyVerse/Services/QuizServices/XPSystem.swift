@@ -131,19 +131,15 @@ enum XPLevels {
                          "Expert", "Master", "Genius", "Legend"]
 
     /// Total XP needed to reach a level.
-    /// Level 1: 0 · Level 2: 100 · Level 3: 250 · Level 4: 450 · Level 5: 700 …
-    /// (each level needs 50 more XP than the one before)
+    /// Uses the app's shared level curve (LevelCurve in XPModel.swift), so the quiz
+    /// screens show the same level as Home, Profile and Progress.
+    /// Level 1: 0 · Level 2: 100 · Level 3: 300 · Level 4: 600 …
     static func xpRequired(for level: Int) -> Int {
-        guard level > 1 else { return 0 }
-        return 25 * (level - 1) * (level + 2)
+        LevelCurve.xpRequired(toReach: level)
     }
 
     static func level(forXP xp: Int) -> Int {
-        var level = 1
-        while xpRequired(for: level + 1) <= xp {
-            level += 1
-        }
-        return level
+        LevelCurve.level(forTotalXP: max(0, xp))
     }
 
     static func info(forXP xp: Int) -> LevelInfo {

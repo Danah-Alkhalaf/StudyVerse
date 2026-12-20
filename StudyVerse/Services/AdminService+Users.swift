@@ -1,7 +1,3 @@
-//
-//  AdminService+Users.swift
-//  StudyVerse
-//
 //  Admin user management extras:
 //   - createUser: makes a real account without signing the admin out
 //   - listenToEnrollmentCounts: courses joined (students) / taught (tutors) per uid
@@ -21,7 +17,7 @@
 //   3. If the admin chose another role or status, the admin then updates role / status
 //      with their own session (rules: admin may update users).
 //   4. A password reset email is sent so the person sets their own password.
-//
+//  Needs Manage Users; creating an admin also needs Manage Settings.
 
 import Foundation
 import FirebaseCore
@@ -40,7 +36,7 @@ extension AdminService {
             let documents = snapshot?.documents.map { $0.data() } ?? []
             Task { @MainActor in
                 if let error {
-                    print("❌ Admin enrollment listener error:", error.localizedDescription)
+                    print("Admin enrollment listener error:", error.localizedDescription)
                     onError(error)
                     return
                 }
@@ -72,6 +68,8 @@ extension AdminService {
     /// Creates the account. Throws AuthError / AdminServiceError (both have friendly messages).
     func createUser(fullName: String, email: String, role: UserRole, status: AccountStatus) async throws {
         guard Auth.auth().currentUser != nil else { throw AdminServiceError.notLoggedIn }
+        try requirePermission(.manageUsers)
+        if role == .admin { try requirePermission(.manageSettings) }   // a new admin gets all permissions
 
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let fullName = fullName.trimmingCharacters(in: .whitespacesAndNewlines)
