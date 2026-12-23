@@ -3,33 +3,36 @@ import UIKit
 
 // Colours, fonts and sizes for the admin screens (values from our Figma file).
 // Figma only has light mode, so the dark values are my own picks with good contrast.
+// indigo / aqua / blue (and the roles built on them) come from AppTheme, so the admin
+// screens follow the user's Light / Dark theme and accent like the rest of the app.
+// They are computed (var) so a new accent shows straight away.
 enum AdminTheme {
 
     // MARK: - Brand colours
 
-    static let indigo = Color(adminLight: 0x4A447D, dark: 0xB9B3F0)
-    static let aqua = Color(adminLight: 0xD5E9EC, dark: 0x1F3035)
-    static let blue = Color(adminLight: 0xC3DDEF, dark: 0x2D4650)
+    static var indigo: Color { AppTheme.primary }
+    static var aqua: Color { AppTheme.card }          // accent card colour
+    static var blue: Color { AppTheme.cardInner }     // accent chip / inner tile colour
     static let yellow = Color(adminLight: 0xFAF0B5, dark: 0x5A4E1C)
     static let cream = Color(adminLight: 0xF7F5E9, dark: 0x2B2A22)
-    static let white = Color(adminLight: 0xFFFFFF, dark: 0x000000)
+    static var white: Color { AppTheme.backgroundBase }   // app background (near-white / near-black)
 
     // MARK: - Colour roles used by the screens
 
-    static let primary = indigo
+    static var primary: Color { AppTheme.primary }
     static let onPrimary = Color(adminLight: 0xFFFFFF, dark: 0x1C1A33)
-    static let card = aqua
+    static var card: Color { AppTheme.card }
     static let cardHighlight = cream
-    static let chip = blue
+    static var chip: Color { AppTheme.cardInner }
     static let warning = yellow
     static let selectedSegment = Color(adminLight: 0xFFFFFF, dark: 0x3A4A66)
-    static let text = indigo
-    // Figma uses indigo with lower opacity for secondary text, chart bars and dividers
-    static let secondaryText = Color(adminLight: 0x4A447D, dark: 0xB9B3F0, alpha: 0.70)
-    static let muted = Color(adminLight: 0x4A447D, dark: 0xB9B3F0, alpha: 0.30)
-    static let divider = Color(adminLight: 0x4A447D, dark: 0xB9B3F0, alpha: 0.15)
-    static let backgroundTop = aqua
-    static let backgroundBottom = white
+    static var text: Color { AppTheme.textPrimary }
+    // Figma uses the text colour with lower opacity for secondary text, chart bars and dividers
+    static var secondaryText: Color { AppTheme.textPrimary.opacity(0.70) }
+    static var muted: Color { AppTheme.textPrimary.opacity(0.30) }
+    static var divider: Color { AppTheme.textPrimary.opacity(0.15) }
+    static var backgroundTop: Color { AppTheme.card }
+    static var backgroundBottom: Color { white }
 
     // MARK: - Corner radii
 
@@ -53,11 +56,11 @@ enum AdminTheme {
     static let mascotSize: CGFloat = 49
     static let navbarHeight: CGFloat = 70
 
-    // aqua at the top fading to white
+    // accent card colour at the top fading to the app background
     static var screenGradient: LinearGradient {
         LinearGradient(
             stops: [
-                .init(color: aqua, location: 0),
+                .init(color: backgroundTop, location: 0),
                 .init(color: white, location: 0.20),
                 .init(color: white, location: 1),
             ],
