@@ -98,10 +98,20 @@ final class AppAppearance {
     }
 
     /// Call after loading a user (log in, profile load) so the app matches
-    /// what they saved on any device.
-    func apply(_ settings: UserSettings) {
+    /// what they saved on any device. Accounts saved before settings version 2
+    /// are moved to Light + Teal once, and that is saved (SettingsService).
+    /// Returns the settings that were applied.
+    @discardableResult
+    func apply(_ settings: UserSettings) -> UserSettings {
+        var settings = settings
+        if let upgraded = settings.upgraded {
+            settings = upgraded
+            // If this fails the account is still version 1, so it is tried again next load.
+            Task { try? await SettingsService.shared.save(upgraded) }
+        }
         theme = settings.theme
         accent = AccentOption(saved: settings.accentColor)
+        return settings
     }
 }
 

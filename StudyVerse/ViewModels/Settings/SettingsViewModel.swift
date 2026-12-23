@@ -66,8 +66,8 @@ final class SettingsViewModel {
         if state != .loaded { state = .loading }
         do {
             let user = try await auth.fetchCurrentUser()
-            fill(from: user.settings)
-            AppAppearance.shared.apply(user.settings)
+            // apply first: it upgrades old accounts, so the screen shows what is saved
+            fill(from: AppAppearance.shared.apply(user.settings))
         } catch {
             state = .failed((error as? LocalizedError)?.errorDescription
                             ?? "Couldn't load your settings. Please try again.")

@@ -127,10 +127,40 @@ extension PetConfig {
 struct UserSettings: Codable, Equatable {
     enum Theme: String, Codable { case light, dark, system }
 
+    /// 2 = Light + Teal became the defaults. Accounts saved before that have no
+    /// settingsVersion field (read as 1) and are upgraded once (see `upgraded`).
+    static let currentVersion = 2
+
     var theme: Theme = .light
     var accentColor: String = "teal"
     var notifications: Bool = true
     var volume: Double = 0.8
+    var settingsVersion: Int = UserSettings.currentVersion
+
+    /// For an account saved before version 2: the same settings with Light + Teal
+    /// and the current version, to save once. nil when nothing needs to change, so
+    /// what a version-2 user chose (including System) is kept.
+    var upgraded: UserSettings? {
+        guard settingsVersion < Self.currentVersion else { return nil }
+        var copy = self
+        copy.theme = .light
+        copy.accentColor = AccentOption.teal.rawValue
+        copy.settingsVersion = Self.currentVersion
+        return copy
+    }
+}
+
+// Reads settingsVersion as 1 when it is missing (accounts saved before it existed).
+// (In an extension so the memberwise init stays.)
+extension UserSettings {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        theme           = try c.decode(Theme.self, forKey: .theme)
+        accentColor     = try c.decode(String.self, forKey: .accentColor)
+        notifications   = try c.decode(Bool.self, forKey: .notifications)
+        volume          = try c.decode(Double.self, forKey: .volume)
+        settingsVersion = try c.decodeIfPresent(Int.self, forKey: .settingsVersion) ?? 1
+    }
 }
 
 // MARK: - UserModel
