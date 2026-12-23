@@ -3,11 +3,11 @@ import SwiftUI
 /// Colours taken from the StudyVerse chat designs.
 /// If the team makes a shared colour file later, swap these for those.
 extension Color {
-    static let svPurple = Color(red: 0.29, green: 0.25, blue: 0.50)      // titles, buttons, my bubbles
-    static let svTeal = Color(red: 0.83, green: 0.93, blue: 0.95)        // chips, avatars, other people's bubbles
-    static let svTealLight = Color(red: 0.92, green: 0.97, blue: 0.98)   // search bar, text field
-    static let svSheet = Color(red: 0.98, green: 0.99, blue: 1.0)       // bottom sheets
-    static let svSecondary = Color(red: 0.45, green: 0.47, blue: 0.58)   // grey text (times, previews)
+    static var svPurple: Color { AppTheme.primary }          // titles, buttons, my bubbles (#494381 / #8F87E8)
+    static var svTeal: Color { AppTheme.card }               // chips, avatars, other people's bubbles (follows the accent)
+    static var svTealLight: Color { AppTheme.cardInner }     // search bar, text field (follows the accent)
+    static var svSheet: Color { Color(light: "#FAFCFF", dark: "#1C1D2A") }       // bottom sheets
+    static var svSecondary: Color { Color(light: "#737894", dark: "#B4B2CC") }   // grey text (times, previews)
 }
 
 /// Standard avatar sizes — use these everywhere instead of numbers.

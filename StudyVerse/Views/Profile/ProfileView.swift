@@ -7,7 +7,7 @@
 //
 //  Avatar (UserAvatarView, initials until one is saved), full name,
 //  @username, "Edit avatar" (AvatarCustomizationView), and rows: Progress (Fatima's
-//  ProgressTrackingView), Shop ("New" chip), Account, Settings, Report an
+//  ProgressTrackingView), Shop, Account, Settings, Report an
 //  Issue. "Log out" asks "Log out?" first, then calls onLoggedOut so the
 //  app shows WelcomeView again.
 //
@@ -109,7 +109,7 @@ struct ProfileView: View {
     private func identity(_ user: UserModel) -> some View {
         VStack(spacing: 8) {
             UserAvatarView(user: user, size: avatarSize)
-                .overlay { Circle().strokeBorder(Color.white, lineWidth: 4) }
+                .overlay { Circle().strokeBorder(AppTheme.surface, lineWidth: 4) }
                 .shadow(color: AppTheme.primary.opacity(0.15), radius: 12, y: 6)
 
             Text(user.fullName)
@@ -144,7 +144,7 @@ struct ProfileView: View {
             RowDivider()
             ProfileRow(route: .pet, title: "My Pet", icon: "pawprint.fill")
             RowDivider()
-            ProfileRow(route: .shop, title: "Shop", icon: "bag.fill", showsNewChip: true)
+            ProfileRow(route: .shop, title: "Shop", icon: "bag.fill")
             RowDivider()
             ProfileRow(route: .account, title: "Account", icon: "person.crop.circle")
             RowDivider()
@@ -187,7 +187,6 @@ private struct ProfileRow: View {
     let route: ProfileRoute
     let title: String
     let icon: String
-    var showsNewChip = false
 
     var body: some View {
         NavigationLink(value: route) {
@@ -196,20 +195,11 @@ private struct ProfileRow: View {
                     .font(.headline)
                     .foregroundStyle(AppTheme.primary)
                     .frame(width: 40, height: 40)
-                    .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 Text(title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(AppTheme.textPrimary)
-
-                if showsNewChip {
-                    Text("New")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(AppTheme.primary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(AppTheme.chipYellow, in: Capsule())
-                }
 
                 Spacer(minLength: 0)
 
@@ -222,7 +212,7 @@ private struct ProfileRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(showsNewChip ? "\(title), new" : title)
+        .accessibilityLabel(title)
     }
 }
 

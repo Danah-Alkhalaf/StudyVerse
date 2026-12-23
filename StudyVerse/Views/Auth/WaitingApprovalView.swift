@@ -99,7 +99,7 @@ private struct StepRow: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 4) {
                 ZStack {
-                    Circle().fill(isDone ? AppTheme.primary : Color.white)
+                    Circle().fill(isDone ? AppTheme.primary : AppTheme.surface)
                     if isDone {
                         Image(systemName: "checkmark")
                             .font(.subheadline.weight(.bold))

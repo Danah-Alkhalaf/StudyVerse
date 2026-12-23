@@ -42,7 +42,7 @@ struct JoinChannelView: View {
                             .onSubmit { join() }
                             .padding(.horizontal, 14)
                             .frame(height: AppTheme.inputHeight)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
+                            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
                             .overlay {
                                 RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous)
                                     .strokeBorder(borderColor, lineWidth: 1.2)

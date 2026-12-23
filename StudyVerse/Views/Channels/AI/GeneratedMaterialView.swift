@@ -51,7 +51,7 @@ struct GeneratedMaterialView: View {
                         .font(.headline)
                         .foregroundStyle(AppTheme.primary)
                         .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
-                        .background(Color.white.opacity(0.7), in: Circle())
+                        .background(AppTheme.surface.opacity(0.7), in: Circle())
                 }
                 .accessibilityLabel("More options")
             }

@@ -126,7 +126,7 @@ struct AccountManagementView: View {
                                 .font(.headline)
                                 .foregroundStyle(AppTheme.primary)
                                 .frame(width: 40, height: 40)
-                                .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             Text("Change password")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(AppTheme.textPrimary)

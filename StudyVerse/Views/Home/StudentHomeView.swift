@@ -210,7 +210,7 @@ struct StudentHomeView: View {
                         .padding(.vertical, 10)
                         .accessibilityElement(children: .combine)
 
-                        if index < viewModel.topThree.count - 1 { Divider().overlay(Color.white.opacity(0.7)) }
+                        if index < viewModel.topThree.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
                     }
                 }
                 .cardStyle(padding: 14)

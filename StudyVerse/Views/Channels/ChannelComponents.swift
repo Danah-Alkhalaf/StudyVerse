@@ -61,7 +61,7 @@ struct JoinCodeCard: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AppTheme.primary)
                         .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
-                        .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
 
@@ -70,7 +70,7 @@ struct JoinCodeCard: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AppTheme.primary)
                         .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
-                        .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
         }
@@ -172,7 +172,7 @@ struct ChannelTabBar: View {
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {
                             if isSelected {
-                                Capsule().fill(Color.white)
+                                Capsule().fill(AppTheme.surface)
                                     .overlay(Capsule().strokeBorder(AppTheme.primary.opacity(0.25), lineWidth: 1))
                             }
                         }
@@ -207,7 +207,7 @@ struct ChannelSearchField: View {
         }
         .padding(.horizontal, 12)
         .frame(minHeight: AppTheme.minTapSize)
-        .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(AppTheme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -243,7 +243,7 @@ struct ChannelChip: View {
             .lineLimit(1)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Color.white.opacity(0.75), in: Capsule())
+            .background(AppTheme.surface.opacity(0.75), in: Capsule())
     }
 }
 
@@ -309,7 +309,7 @@ struct MaterialRow: View {
                         .font(.title3)
                         .foregroundStyle(AppTheme.primary)
                         .frame(width: 40, height: 40)
-                        .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(AppTheme.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 5) {

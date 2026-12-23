@@ -149,7 +149,7 @@ struct QuizPlayContent: View {
                 .foregroundStyle(viewModel.remainingSeconds <= 30 ? AppTheme.error : AppTheme.textPrimary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(Color.white.opacity(0.85), in: Capsule())
+                .background(AppTheme.surface.opacity(0.85), in: Capsule())
                 .accessibilityLabel("Time left \(viewModel.remainingSeconds / 60) minutes \(viewModel.remainingSeconds % 60) seconds")
         }
         .padding(.horizontal, AppTheme.screenPadding)
@@ -217,7 +217,7 @@ struct QuizPlayContent: View {
                     .font(.caption.bold())
                     .foregroundStyle(isSelected ? Color.white : AppTheme.textPrimary)
                     .frame(width: 28, height: 28)
-                    .background(isSelected ? AppTheme.primary : Color.white.opacity(0.9), in: Circle())
+                    .background(isSelected ? AppTheme.primary : AppTheme.surface.opacity(0.9), in: Circle())
                 Text(text)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.textPrimary)
@@ -234,7 +234,7 @@ struct QuizPlayContent: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 50)
-            .background(isSelected || isRuledOut ? Color.white.opacity(0.9) : AppTheme.card,
+            .background(isSelected || isRuledOut ? AppTheme.surface.opacity(0.9) : AppTheme.card,
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)

@@ -104,7 +104,7 @@ struct AvatarCustomizationView: View {
     private var livePreview: some View {
         VStack(spacing: 2) {
             UserAvatarView(name: viewModel.user?.fullName ?? "", avatar: viewModel.draft, size: previewSize)
-                .overlay { Circle().strokeBorder(Color.white, lineWidth: 4) }
+                .overlay { Circle().strokeBorder(AppTheme.surface, lineWidth: 4) }
                 .shadow(color: AppTheme.primary.opacity(0.15), radius: 12, y: 6)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Avatar preview: \(viewModel.draft.accessibilityDescription)")
@@ -310,7 +310,7 @@ private struct GenderTile: View {
             }
             .padding(AppTheme.spacing)
             .frame(maxWidth: .infinity)
-            .background(isSelected ? Color.white : AppTheme.card,
+            .background(isSelected ? AppTheme.surface : AppTheme.card,
                         in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous)
@@ -334,7 +334,7 @@ struct CoinBalanceChip: View {
                 .foregroundStyle(AppTheme.coin)
             Text(coins.map(String.init) ?? "–")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(AppTheme.textPrimary)
+                .foregroundStyle(AppTheme.primary)
                 .monospacedDigit()
         }
         .padding(.horizontal, 12)
@@ -382,7 +382,7 @@ private struct AvatarOptionTile: View {
                         if isColor {
                             Circle()
                                 .fill(option.color)
-                                .overlay { Circle().strokeBorder(Color.white, lineWidth: 2) }
+                                .overlay { Circle().strokeBorder(AppTheme.surface, lineWidth: 2) }
                                 .frame(width: artSize * 0.32, height: artSize * 0.32)
                         }
                     }
@@ -399,7 +399,7 @@ private struct AvatarOptionTile: View {
                         Image(systemName: "bitcoinsign.circle.fill")
                             .foregroundStyle(AppTheme.coin)
                         Text("\(option.price)")
-                            .foregroundStyle(AppTheme.textPrimary)
+                            .foregroundStyle(AppTheme.primary)
                     }
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 6)
@@ -410,7 +410,7 @@ private struct AvatarOptionTile: View {
             .padding(8)
             .frame(width: artSize + 20)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(isSelected ? Color.white : Color.white.opacity(0.5),
+            .background(isSelected ? AppTheme.surface : AppTheme.surface.opacity(0.5),
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)

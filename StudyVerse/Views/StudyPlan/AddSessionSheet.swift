@@ -87,7 +87,7 @@ struct AddSessionSheet: View {
         .padding(AppTheme.screenPadding)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(.white)
+        .presentationBackground(AppTheme.surface)
         .feedbackBanner($viewModel.feedback)      // so errors are visible above the sheet
     }
 

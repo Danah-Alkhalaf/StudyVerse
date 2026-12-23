@@ -308,8 +308,8 @@ struct QuizResultsView: View {
 
 // MARK: - Colors for right / wrong
 private enum ResultColors {
-    static let correct = Color(red: 0.12, green: 0.50, blue: 0.27)
-    static let wrong = Color(red: 0.70, green: 0.15, blue: 0.12)
+    static var correct: Color { Color(light: "#1F8045", dark: "#6FD49A") }
+    static var wrong: Color { Color(light: "#B3261E", dark: "#FF8A80") }
 }
 
 // MARK: - White box listing where XP or coins came from
@@ -344,7 +344,7 @@ struct BreakdownBox: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -388,7 +388,7 @@ struct ReviewRow: View {
                     .monospacedDigit()
                     .padding(.horizontal, 8)
                     .frame(height: 24)
-                    .background(.white, in: Capsule())
+                    .background(AppTheme.surface, in: Capsule())
             }
 
             answerLine(label: "Your answer", text: yourAnswer, color: yourAnswerColor)

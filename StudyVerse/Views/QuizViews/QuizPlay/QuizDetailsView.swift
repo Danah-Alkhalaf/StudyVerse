@@ -156,7 +156,7 @@ struct QuizDetailsView: View {
             .padding(.horizontal, 14)
             .frame(height: 46)
             .background(
-                closingSoon ? Theme.yellow : (status == .closed ? Theme.disabled : .white),
+                closingSoon ? Theme.yellow : (status == .closed ? Theme.disabled : AppTheme.surface),
                 in: RoundedRectangle(cornerRadius: 14, style: .continuous)
             )
             .overlay(

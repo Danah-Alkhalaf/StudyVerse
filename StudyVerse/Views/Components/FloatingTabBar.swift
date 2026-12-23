@@ -64,7 +64,7 @@ struct FloatingTabBar: View {
                     ZStack {
                         if selection == tab {
                             Capsule()
-                                .fill(Color.white.opacity(0.8))
+                                .fill(AppTheme.surface.opacity(0.8))
                                 .shadow(color: AppTheme.primary.opacity(0.15), radius: 6, y: 3)
                                 .matchedGeometryEffect(id: "activeCapsule", in: capsuleNamespace)
                         }
@@ -97,7 +97,7 @@ struct FloatingTabBar: View {
                 }
         }
         .overlay {
-            Capsule().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)
+            Capsule().strokeBorder(AppTheme.surface.opacity(0.9), lineWidth: 1.5)
         }
         .shadow(color: AppTheme.primary.opacity(0.28), radius: 16, x: 0, y: 10)
         .padding(.horizontal, AppTheme.screenPadding)

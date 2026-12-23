@@ -52,7 +52,7 @@ struct TutorCoursesView: View {
             .font(.headline)
             .foregroundStyle(AppTheme.primary)
             .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
-            .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     @ViewBuilder

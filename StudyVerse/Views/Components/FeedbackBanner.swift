@@ -77,7 +77,7 @@ struct FeedbackBanner: View {
             .accessibilityLabel("Dismiss message")
         }
         .padding(12)
-        .background(Color.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(AppTheme.surface.opacity(0.95), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(tint.opacity(0.35), lineWidth: 1)

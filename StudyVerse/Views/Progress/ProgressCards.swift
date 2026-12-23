@@ -140,7 +140,7 @@ struct XPBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.6))
+                Capsule().fill(AppTheme.surface.opacity(0.6))
                 Capsule().fill(AppTheme.accent)
                     .frame(width: geo.size.width * clamped)
             }

@@ -80,7 +80,7 @@ struct QuizPickerSheet: View {
             Image(systemName: "checklist")
                 .font(.title3)
                 .frame(width: AvatarSize.medium, height: AvatarSize.medium)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
                 Text(shared.title)
                     .font(.svRowTitle)

@@ -93,7 +93,7 @@ struct LessonView: View {
                             .foregroundStyle(AppTheme.textPrimary)
                             .padding(.horizontal, 10)
                             .frame(minHeight: 32)
-                            .background(Color.white, in: Capsule())
+                            .background(AppTheme.surface, in: Capsule())
                             .overlay(Capsule().strokeBorder(AppTheme.primary.opacity(0.25)))
                         }
                         .buttonStyle(.plain)
@@ -283,7 +283,7 @@ private struct QuizOverviewTab: View {
                             .font(.subheadline.bold())
                             .foregroundStyle(AppTheme.primary)
                             .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
-                            .background(Color.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(AppTheme.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 4)

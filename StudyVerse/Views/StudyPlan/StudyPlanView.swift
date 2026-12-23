@@ -107,14 +107,14 @@ struct StudyPlanView: View {
                                 .font(.footnote.bold())
                                 .foregroundStyle(AppTheme.primary)
                                 .frame(width: 28, height: 28)
-                                .background(.white, in: Circle())
+                                .background(AppTheme.surface, in: Circle())
                             Text(step).font(.subheadline).foregroundStyle(AppTheme.textPrimary)
                             Spacer()
                         }
                         .padding(.vertical, 10)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("Step \(index + 1): \(step)")
-                        if index < steps.count - 1 { Divider().overlay(Color.white.opacity(0.7)) }
+                        if index < steps.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
                     }
                 }
                 .cardStyle(padding: 14)
@@ -222,7 +222,7 @@ struct StudyPlanView: View {
                     let list = viewModel.selectedTasks
                     ForEach(Array(list.enumerated()), id: \.offset) { index, task in
                         QuestRow(task: task) { Task { await viewModel.complete(task) } }
-                        if index < list.count - 1 { Divider().overlay(Color.white.opacity(0.7)) }
+                        if index < list.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
                     }
                 }
                 .cardStyle(padding: 12)

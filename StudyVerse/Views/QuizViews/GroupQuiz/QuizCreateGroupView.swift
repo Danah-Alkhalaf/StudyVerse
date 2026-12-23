@@ -91,7 +91,7 @@ struct QuizCreateGroupView: View {
                 .textInputAutocapitalization(.words)
                 .padding(.horizontal, 16)
                 .frame(height: 56)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .stroke(viewModel.showNameError ? CreateGroupColors.error : Theme.cardBorder,
@@ -238,7 +238,7 @@ struct QuizCreateGroupView: View {
 
 // MARK: - Error red for this screen
 private enum CreateGroupColors {
-    static let error = Color(red: 0.70, green: 0.15, blue: 0.12)
+    static var error: Color { Color(light: "#B3261E", dark: "#FF8A80") }
 }
 
 // MARK: - One letter of the invite code (same look as the Join Group boxes)
@@ -254,7 +254,7 @@ struct InviteCodeTile: View {
             .foregroundStyle(Theme.indigo)
             .frame(maxWidth: .infinity)
             .frame(height: 58)
-            .background(isFilled ? Theme.mint : .white,
+            .background(isFilled ? Theme.mint : AppTheme.surface,
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -301,7 +301,7 @@ struct QuizChoiceRow: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isSelected ? Theme.mint : .white,
+            .background(isSelected ? Theme.mint : AppTheme.surface,
                         in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)

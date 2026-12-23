@@ -57,7 +57,7 @@ struct CreateChannelView: View {
                 .tint(AppTheme.primary)
                 .frame(maxWidth: .infinity, minHeight: AppTheme.inputHeight, alignment: .leading)
                 .padding(.horizontal, 12)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
+                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous)
                         .strokeBorder(AppTheme.inputBorder, lineWidth: 1.2)

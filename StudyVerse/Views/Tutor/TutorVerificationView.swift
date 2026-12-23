@@ -163,7 +163,7 @@ struct TutorVerificationView: View {
                             .font(.title3)
                             .foregroundStyle(AppTheme.primary)
                             .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(proof.fileName)
                                 .font(.subheadline.weight(.semibold))
@@ -297,7 +297,7 @@ private struct PickerLabel: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(AppTheme.primary)
             .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
+            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
     }
 }
 

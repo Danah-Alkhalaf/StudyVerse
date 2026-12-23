@@ -39,7 +39,6 @@ struct TutorMainTabView: View {
             tab(.channels) { TutorCoursesView(tutor: user, onLoggedOut: onLoggedOut,
                                               onPasswordChanged: onPasswordChanged) }
         }
-        .preferredColorScheme(.light)
         .environment(tabBarState)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsTabBar {

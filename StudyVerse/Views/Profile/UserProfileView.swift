@@ -132,7 +132,7 @@ struct UserProfileView: View {
     private func identity(_ profile: PublicProfile) -> some View {
         VStack(spacing: 6) {
             UserAvatarView(name: profile.username, avatar: profile.avatar, size: avatarSize)
-                .overlay { Circle().strokeBorder(Color.white, lineWidth: 4) }
+                .overlay { Circle().strokeBorder(AppTheme.surface, lineWidth: 4) }
                 .shadow(color: AppTheme.primary.opacity(0.15), radius: 12, y: 6)
                 .accessibilityLabel("@\(profile.username)'s avatar")
                 .padding(.bottom, 4)
@@ -241,7 +241,7 @@ private struct BadgeTile: View {
                 .font(.title2)
                 .foregroundStyle(isEarned ? color : Color.gray)
                 .frame(width: 56, height: 56)
-                .background(isEarned ? Color.white.opacity(0.85) : Color.gray.opacity(0.12), in: Circle())
+                .background(isEarned ? AppTheme.surface.opacity(0.85) : Color.gray.opacity(0.12), in: Circle())
                 .overlay { Circle().strokeBorder(isEarned ? color.opacity(0.35) : Color.gray.opacity(0.3), lineWidth: 1.5) }
                 .overlay(alignment: .bottomTrailing) {
                     if !isEarned {

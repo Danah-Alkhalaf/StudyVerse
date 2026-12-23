@@ -134,7 +134,7 @@ struct GeneratedQuizView: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(isCorrect ? Color.white : AppTheme.primary)
                         .frame(width: 24, height: 24)
-                        .background(isCorrect ? AppTheme.success : Color.white.opacity(0.8), in: Circle())
+                        .background(isCorrect ? AppTheme.success : AppTheme.surface.opacity(0.8), in: Circle())
                     Text(question.options[i])
                         .font(.footnote.weight(isCorrect ? .bold : .regular))
                         .foregroundStyle(AppTheme.textPrimary)
@@ -146,7 +146,7 @@ struct GeneratedQuizView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(isCorrect ? Color.white.opacity(0.85) : Color.clear,
+                .background(isCorrect ? AppTheme.surface.opacity(0.85) : Color.clear,
                             in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(isCorrect ? "\(question.letter(for: i)), \(question.options[i]), correct answer"

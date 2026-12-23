@@ -84,7 +84,7 @@ struct LeaderboardView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Rank \(index + 4), \(entry.name), \(entry.xp) XP")
 
-                if index < viewModel.rest.count - 1 { Divider().overlay(Color.white.opacity(0.7)) }
+                if index < viewModel.rest.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
             }
         }
         .cardStyle(padding: 14)
@@ -94,7 +94,7 @@ struct LeaderboardView: View {
         HStack(spacing: 12) {
             Text("\(rank)").font(.subheadline.bold()).frame(width: 24)
             Text("U").font(.footnote.bold()).foregroundStyle(AppTheme.primary)
-                .frame(width: 40, height: 40).background(.white, in: Circle())
+                .frame(width: 40, height: 40).background(AppTheme.surface, in: Circle())
             Text("You").font(.subheadline.weight(.semibold))
             Spacer()
             Text("\(viewModel.myXP.formatted()) XP").font(.subheadline.bold())
@@ -126,7 +126,7 @@ private struct PeriodPicker: View {
                         .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
                         .background {
                             if selection == period {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white)
+                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(AppTheme.surface)
                                     .matchedGeometryEffect(id: "pick", in: ns)
                             }
                         }
@@ -136,7 +136,7 @@ private struct PeriodPicker: View {
             }
         }
         .padding(4)
-        .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(AppTheme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 

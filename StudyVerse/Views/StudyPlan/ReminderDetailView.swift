@@ -81,7 +81,7 @@ struct ReminderDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("QUIZ REMINDER").font(.caption.weight(.semibold)).foregroundStyle(AppTheme.textSecondary)
             Text(quiz.title).font(.title2.bold()).foregroundStyle(AppTheme.textPrimary)
-            Divider().overlay(Color.white.opacity(0.7))
+            Divider().overlay(AppTheme.surface.opacity(0.7))
             InfoRow(systemImage: "calendar", title: "Date",
                     value: quiz.dueDate.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
             InfoRow(systemImage: "clock", title: "Time", value: quiz.dueDate.formatted(date: .omitted, time: .shortened))

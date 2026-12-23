@@ -51,7 +51,7 @@ struct QuizOverviewView: View {
                         Text("FROM \(quiz.tutorName.uppercased())")
                             .font(.caption.weight(.semibold)).foregroundStyle(AppTheme.textSecondary)
                         Text(quiz.title).font(.title.bold()).foregroundStyle(AppTheme.textPrimary)
-                        Divider().overlay(Color.white.opacity(0.7))
+                        Divider().overlay(AppTheme.surface.opacity(0.7))
                         InfoRow(systemImage: "clock", title: "Due", value: dueText)
                         InfoRow(systemImage: "doc.text", title: "Questions", value: "\(quiz.questionCount)")
                         InfoRow(systemImage: "timer", title: "Time limit", value: "\(quiz.minutes) min")

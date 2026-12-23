@@ -251,6 +251,7 @@ final class AuthenticationService {
         } catch {
             throw AuthError.from(error)
         }
+        AppAppearance.shared.resetToDefault()   // logged-out screens use Light + Teal
     }
 
     // MARK: Password reset

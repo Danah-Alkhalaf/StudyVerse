@@ -99,7 +99,7 @@ struct RankingRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(isMe ? Theme.yellow.opacity(0.45) : .white,
+        .background(isMe ? Theme.yellow.opacity(0.45) : AppTheme.surface,
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
     }

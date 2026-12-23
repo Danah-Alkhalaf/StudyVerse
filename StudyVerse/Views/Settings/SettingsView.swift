@@ -82,7 +82,7 @@ struct SettingsView: View {
                 themeOption(.system, title: "System", icon: "circle.lefthalf.filled")
             }
             .padding(4)
-            .background(Color.white.opacity(0.6),
+            .background(AppTheme.cardInner,
                         in: RoundedRectangle(cornerRadius: AppTheme.buttonRadius, style: .continuous))
         }
     }
@@ -121,16 +121,17 @@ struct SettingsView: View {
                         Circle()
                             .fill(option.color)
                             .frame(width: 36, height: 36)
+                            .overlay { Circle().strokeBorder(AppTheme.textSecondary.opacity(0.35), lineWidth: 1) }
                             .overlay {
                                 if isSelected {
                                     Image(systemName: "checkmark")
                                         .font(.subheadline.weight(.bold))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(AppTheme.textPrimary)
                                 }
                             }
                             .padding(4)
                             .overlay {
-                                Circle().strokeBorder(isSelected ? option.color : .clear, lineWidth: 2)
+                                Circle().strokeBorder(isSelected ? AppTheme.primary : .clear, lineWidth: 2)
                             }
                             .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
                             .contentShape(Rectangle())

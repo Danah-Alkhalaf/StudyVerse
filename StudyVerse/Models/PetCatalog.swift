@@ -5,7 +5,7 @@
 //  Branch: Pet-Shop
 //  Owner: Maira Zaman
 //
-//  Every pet option: the pet itself, its color, collar and hat. Each option
+//  Every pet option: the pet itself, its color, neck item and hat. Each option
 //  has an id (saved in PetConfig, users/{uid}.pet), a display name and a
 //  price in coins (0 = free). Paid options are unlocked when their
 //  shopItemID ("pet.<kind>.<id>", e.g. "pet.hat.crown") is in
@@ -26,7 +26,7 @@ struct PetOption: Identifiable, Hashable {
             switch self {
             case .type:   return "Pet"
             case .color:  return "Background"
-            case .collar: return "Collar"
+            case .collar: return "Neck"     // raw value stays "collar" (Firestore, shop ids)
             case .hat:    return "Hat"
             }
         }
@@ -36,7 +36,7 @@ struct PetOption: Identifiable, Hashable {
     let id: String               // saved in PetConfig
     let name: String             // shown to the user
     var price: Int = 0           // coins, 0 = free
-    var symbol: String? = nil    // image name (pet types)
+    var symbol: String? = nil    // image name (pet types, neck items, hats)
     var hex: String? = nil       // colors and collars
 
     var isFree: Bool { price == 0 }
@@ -85,9 +85,23 @@ enum PetCatalog {
         PetOption(kind: .color, id: "studyverse", name: "StudyVerse", price: 40, hex: "#494381"),
     ]
 
-    // Collars and hats come next sprint; "none" keeps saved data valid.
-    static let collars: [PetOption] = [PetOption(kind: .collar, id: "none", name: "None")]
-    static let hats: [PetOption] = [PetOption(kind: .hat, id: "none", name: "None")]
+    // Neck items and hats drawn on top of the pet (PetView, PetAccessoryLayout).
+    // `symbol` is the image name in Assets.xcassets/Pets. "None" comes first so
+    // the plain pet stays the default and old saved data stays valid.
+    static let collars: [PetOption] = [
+        PetOption(kind: .collar, id: "none",    name: "None"),
+        PetOption(kind: .collar, id: "bandana", name: "Bandana",     price: 30, symbol: "pet_item_bandana"),
+        PetOption(kind: .collar, id: "bell",    name: "Bell collar", price: 30, symbol: "pet_item_bell"),
+        PetOption(kind: .collar, id: "bowtie",  name: "Bow tie",     price: 40, symbol: "pet_item_bowtie"),
+        PetOption(kind: .collar, id: "scarf",   name: "Scarf",       price: 40, symbol: "pet_item_scarf"),
+    ]
+    static let hats: [PetOption] = [
+        PetOption(kind: .hat, id: "none",    name: "None"),
+        PetOption(kind: .hat, id: "beanie",  name: "Beanie",       price: 50, symbol: "pet_item_beanie"),
+        PetOption(kind: .hat, id: "flowers", name: "Flower crown", price: 50, symbol: "pet_item_flowers"),
+        PetOption(kind: .hat, id: "party",   name: "Party hat",    price: 60, symbol: "pet_item_party"),
+        PetOption(kind: .hat, id: "crown",   name: "Crown",        price: 80, symbol: "pet_item_crown"),
+    ]
 
     /// Tabs to show in the pet editor (kinds with more than one choice).
     static var editableKinds: [PetOption.Kind] {

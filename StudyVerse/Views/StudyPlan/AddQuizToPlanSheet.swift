@@ -108,7 +108,7 @@ struct AddQuizToPlanSheet: View {
         .padding(AppTheme.screenPadding)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(.white)
+        .presentationBackground(AppTheme.surface)
         .feedbackBanner($planVM.feedback)          // errors stay visible above the sheet
     }
 

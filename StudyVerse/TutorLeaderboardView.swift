@@ -88,7 +88,7 @@ struct TutorLeaderboardView: View {
                 .foregroundStyle(AppTheme.primary)
                 .padding(.horizontal, 14)
                 .frame(minHeight: AppTheme.minTapSize)
-                .background(Color.white.opacity(0.7), in: Capsule())
+                .background(AppTheme.surface.opacity(0.7), in: Capsule())
             }
             .accessibilityLabel("Class")
             .accessibilityValue(viewModel.selectedClass)
@@ -104,7 +104,7 @@ struct TutorLeaderboardView: View {
         VStack(spacing: 0) {
             ForEach(Array(viewModel.rest.enumerated()), id: \.element.id) { index, student in
                 StudentRankRow(rank: index + 4, student: student)
-                if index < viewModel.rest.count - 1 { Divider().overlay(Color.white.opacity(0.7)) }
+                if index < viewModel.rest.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
             }
         }
     }
@@ -126,7 +126,7 @@ private struct TutorPeriodPicker: View {
                         .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
                         .background {
                             if selection == period {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white)
+                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(AppTheme.surface)
                                     .matchedGeometryEffect(id: "pick", in: ns)
                             }
                         }
@@ -136,7 +136,7 @@ private struct TutorPeriodPicker: View {
             }
         }
         .padding(4)
-        .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(AppTheme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 

@@ -189,7 +189,7 @@ struct QuizQuestionView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             Text(question.text)
                 .font(.system(size: 21, weight: .bold))
@@ -355,7 +355,7 @@ struct AnswerRow: View {
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Theme.indigo)
                     .frame(width: 30, height: 30)
-                    .background(.white, in: Circle())
+                    .background(AppTheme.surface, in: Circle())
                 Text(text)
                     .font(.system(size: 16, weight: .semibold))
                     .multilineTextAlignment(.leading)
