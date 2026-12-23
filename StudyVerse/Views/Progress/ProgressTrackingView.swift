@@ -174,7 +174,7 @@ struct ProgressTrackingView: View {
                         .padding(.vertical, 8)
                         .accessibilityElement(children: .combine)
 
-                        if index < viewModel.activity.count - 1 { Divider().overlay(Color.white.opacity(0.7)) }
+                        if index < viewModel.activity.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
                     }
                 }
                 .cardStyle(padding: 12)

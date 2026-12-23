@@ -26,11 +26,11 @@ final class SettingsViewModel {
     var banner: FeedbackMessage?
     var isSaving = false
 
-    var theme: UserSettings.Theme = .system {
+    var theme: UserSettings.Theme = .light {
         didSet { guard isReady, theme != oldValue else { return }
                  AppAppearance.shared.theme = theme; scheduleSave() }
     }
-    var accent: AccentOption = .purple {
+    var accent: AccentOption = .teal {
         didSet { guard isReady, accent != oldValue else { return }
                  AppAppearance.shared.accent = accent; scheduleSave() }
     }

@@ -272,7 +272,7 @@ struct QuestionStatsRow: View {
                 .foregroundStyle(Theme.muted)
         }
         .padding(12)
-        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 

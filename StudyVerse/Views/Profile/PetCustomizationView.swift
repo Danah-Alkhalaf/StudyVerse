@@ -190,7 +190,7 @@ private struct PetOptionTile: View {
             .padding(8)
             .frame(maxWidth: .infinity)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(isSelected ? Color.white : Color.white.opacity(0.5),
+            .background(isSelected ? AppTheme.surface : AppTheme.surface.opacity(0.5),
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)

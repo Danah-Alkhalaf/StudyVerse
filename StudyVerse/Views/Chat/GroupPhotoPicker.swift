@@ -47,7 +47,7 @@ struct GroupPhotoPicker: View {
                         .foregroundStyle(.white)
                         .frame(width: 26, height: 26)
                         .background(Color.svPurple, in: Circle())
-                        .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                        .overlay(Circle().stroke(AppTheme.surface, lineWidth: 2))
                 }
                 .overlay {
                     if isLoading {

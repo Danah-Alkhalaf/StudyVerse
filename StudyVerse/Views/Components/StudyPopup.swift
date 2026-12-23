@@ -133,7 +133,7 @@ private struct StudyPopup: View {
         }
         .padding(24)
         .frame(maxWidth: 340)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .shadow(color: AppTheme.primary.opacity(0.18), radius: 24, y: 10)
         .padding(.horizontal, 28)
         .accessibilityElement(children: .contain)

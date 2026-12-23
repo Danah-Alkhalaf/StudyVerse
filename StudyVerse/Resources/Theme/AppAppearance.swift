@@ -20,27 +20,46 @@ import Observation
 // MARK: - Accent colour options
 
 /// Stored in users/{uid}.settings.accentColor as the rawValue.
-/// "default" (the value new accounts get) means purple.
+/// New accounts get "teal". "default" (what older accounts got) and the old values
+/// (purple, blue, green, orange) mean teal.
+/// The accent only changes the pastel cards; buttons and titles stay primary.
 enum AccentOption: String, CaseIterable, Identifiable {
-    case purple, blue, green, orange, pink
+    case teal, lavender, pink, mint, peach, sky
 
     var id: String { rawValue }
 
-    var color: Color {
+    /// Main card colour (also nav bar end, avatar fill and top glow).
+    var card: Color {
         switch self {
-        case .purple: return AppTheme.primary          // #494381
-        case .blue:   return AppTheme.accent           // #3A8FB0
-        case .green:  return AppTheme.success          // #2E9E6B
-        case .orange: return AppTheme.streak           // #E8742A
-        case .pink:   return Color(hex: "#C2588F")
+        case .teal:     return Color(light: "#CDEAED", dark: "#1E3A3E")
+        case .lavender: return Color(light: "#DDD7F7", dark: "#2C2842")
+        case .pink:     return Color(light: "#F7CDE0", dark: "#3E2535")
+        case .mint:     return Color(light: "#D4F0DF", dark: "#1F3A2D")
+        case .peach:    return Color(light: "#FBE2CF", dark: "#3F2E23")
+        case .sky:      return Color(light: "#D0E5F7", dark: "#1F2F41")
         }
     }
 
+    /// Chips / inner tiles on a card.
+    var cardInner: Color {
+        switch self {
+        case .teal:     return Color(light: "#EAF6F7", dark: "#27474C")
+        case .lavender: return Color(light: "#EEEBFB", dark: "#383352")
+        case .pink:     return Color(light: "#FBE6EF", dark: "#4C2F42")
+        case .mint:     return Color(light: "#EAF8EF", dark: "#284838")
+        case .peach:    return Color(light: "#FDF0E7", dark: "#4D3A2D")
+        case .sky:      return Color(light: "#E8F2FB", dark: "#293B50")
+        }
+    }
+
+    /// Swatch shown in Settings.
+    var color: Color { card }
+
     var name: String { rawValue.capitalized }
 
-    /// Turns the saved string back into an option ("default" or unknown -> purple).
+    /// Turns the saved string back into an option ("default" or unknown -> teal).
     init(saved: String) {
-        self = AccentOption(rawValue: saved) ?? .purple
+        self = AccentOption(rawValue: saved) ?? .teal
     }
 }
 
@@ -74,7 +93,7 @@ final class AppAppearance {
 
     private init() {
         let defaults = UserDefaults.standard
-        theme = UserSettings.Theme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
+        theme = UserSettings.Theme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .light
         accent = AccentOption(saved: defaults.string(forKey: Keys.accent) ?? "")
     }
 
@@ -94,7 +113,7 @@ private struct StudyverseAppearanceModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .preferredColorScheme(appearance.colorScheme)
-            .tint(appearance.accent.color)
+            .tint(AppTheme.primary)
     }
 }
 

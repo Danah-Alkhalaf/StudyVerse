@@ -133,7 +133,7 @@ struct ReportIssueView: View {
                     .accessibilityLabel("Description")
             }
             .frame(minHeight: 130)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
+            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous)
                     .strokeBorder(viewModel.descriptionError == nil ? AppTheme.inputBorder : AppTheme.error,
@@ -199,7 +199,7 @@ struct ReportIssueView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(AppTheme.primary)
                             .frame(maxWidth: .infinity, minHeight: 56)
-                            .background(Color.white.opacity(0.7),
+                            .background(AppTheme.surface.opacity(0.7),
                                         in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
                     }
                 }
@@ -282,7 +282,7 @@ private struct ReportSentPopup: View {
                     .padding(.top, 8)
             }
             .padding(24)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
             .shadow(color: AppTheme.primary.opacity(0.2), radius: 24, y: 12)
             .padding(.horizontal, AppTheme.screenPadding + 8)
             .accessibilityElement(children: .contain)

@@ -59,7 +59,7 @@ struct ChatsListView: View {
         .padding(.vertical, 13)
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white)
+                .fill(AppTheme.surface)
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(Color.svPurple.opacity(0.14), lineWidth: 1)
@@ -127,7 +127,7 @@ struct ChatsListView: View {
                 Image(systemName: "person.2")
                     .font(.title3)
                     .frame(width: AvatarSize.medium, height: AvatarSize.medium)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Create Group")
                         .font(.svRowTitle)

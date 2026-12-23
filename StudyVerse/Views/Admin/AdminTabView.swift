@@ -167,7 +167,6 @@ struct AdminTabView: View {
         }
         .background(AdminTheme.white.ignoresSafeArea())
         .tint(AdminTheme.indigo)
-        .preferredColorScheme(.light)       // the admin design is light only (same as MainTabView)
         // the pop-up host goes before .environment so the pop-ups can use the store too
         .adminOverlayHost(overlays)
         .environment(store)

@@ -187,7 +187,7 @@ struct UploadMaterialView: View {
                         .foregroundStyle(AppTheme.textPrimary)
                         .padding(.horizontal, 16)
                         .frame(minHeight: 40)
-                        .background(isOn ? AppTheme.card : Color.white, in: Capsule())
+                        .background(isOn ? AppTheme.card : AppTheme.surface, in: Capsule())
                         .overlay {
                             Capsule().strokeBorder(isOn ? AppTheme.primary : AppTheme.primary.opacity(0.25),
                                                    lineWidth: isOn ? 1.5 : 1)

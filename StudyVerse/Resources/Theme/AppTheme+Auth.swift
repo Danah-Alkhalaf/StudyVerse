@@ -14,8 +14,8 @@
 import SwiftUI
 
 extension AppTheme {
-    static let chipYellow: Color     = Color(hex: "#FFF0A8")   // XP / coin chips, logo star
-    static let inputBorder: Color    = navEnd                  // #b8def1 blue
+    static var chipYellow: Color { Color(hex: "#FFF0A8") }   // XP / coin chips, logo star
+    static var inputBorder: Color { navEnd }                     // follows the accent
     static let buttonHeight: CGFloat = 50
     static let buttonRadius: CGFloat = 16
     static let inputHeight: CGFloat  = 48

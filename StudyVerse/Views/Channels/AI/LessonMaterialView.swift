@@ -185,7 +185,7 @@ struct LessonMaterialView: View {
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(AppTheme.primary)
                 .frame(width: 44, height: 44)
-                .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(AppTheme.surface.opacity(0.8), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -205,7 +205,7 @@ struct LessonMaterialView: View {
                     .foregroundStyle(AppTheme.primary)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 32)
-                    .background(Color.white.opacity(0.8), in: Capsule())
+                    .background(AppTheme.surface.opacity(0.8), in: Capsule())
             }
         }
         .padding(14)
@@ -296,7 +296,7 @@ struct LessonMaterialView: View {
                         .foregroundStyle(AppTheme.primary)
                         .padding(.horizontal, 12)
                         .frame(minHeight: 32)
-                        .background(Color.white.opacity(0.85), in: Capsule())
+                        .background(AppTheme.surface.opacity(0.85), in: Capsule())
                 } else {
                     Text("Assign")
                         .font(.caption.weight(.bold))

@@ -14,11 +14,11 @@ import UIKit
 // MARK: - Colors used only by Courses
 
 enum CourseColors {
-    static let doneFill = Color(hex: "#FBEFC4")       // yellow "Done" / "My upload" chip
-    static let codeFill = Color.white.opacity(0.75)   // code snippet box
+    static var doneFill: Color { Color(hex: "#FBEFC4") }       // yellow "Done" / "My upload" chip
+    static var codeFill: Color { AppTheme.surface.opacity(0.75) }   // code snippet box
     /// Body text for reading (notes, summary): a darker, calmer shade than the
     /// purple headings, so long text is easier on the eyes.
-    static let readingText = Color(hex: "#2E2C45")
+    static var readingText: Color { Color(light: "#2E2C45", dark: "#DCD9F0") }
 }
 
 // MARK: - Pill switch
@@ -47,7 +47,7 @@ struct PillSwitch<Option: Hashable>: View {
                         .background {
                             if isOn {
                                 Capsule()
-                                    .fill(Color.white.opacity(0.9))
+                                    .fill(AppTheme.surface.opacity(0.9))
                                     .shadow(color: AppTheme.primary.opacity(0.08), radius: 6, y: 2)
                                     .matchedGeometryEffect(id: "pill", in: namespace)
                             }
@@ -152,7 +152,7 @@ struct CourseProgressBar: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.85))
+                Capsule().fill(AppTheme.surface.opacity(0.85))
                 Capsule()
                     .fill(AppTheme.primary)
                     .frame(width: proxy.size.width * min(max(value, 0), 1))
@@ -175,7 +175,7 @@ struct CourseInfoChip: View {
     var body: some View {
         Text(text)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(style == .dark ? Color.white : AppTheme.textPrimary)
+            .foregroundStyle(style == .dark ? Color.white : (style == .yellow ? AppTheme.primary : AppTheme.textPrimary))
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(background, in: Capsule())
@@ -183,7 +183,7 @@ struct CourseInfoChip: View {
 
     private var background: Color {
         switch style {
-        case .plain:  return Color.white.opacity(0.85)
+        case .plain:  return AppTheme.surface.opacity(0.85)
         case .dark:   return AppTheme.primary
         case .yellow: return CourseColors.doneFill
         }

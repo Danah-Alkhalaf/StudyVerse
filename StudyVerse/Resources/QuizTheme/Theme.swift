@@ -21,16 +21,16 @@ extension Color {
 }
 
 enum Theme {
-    static let indigo = Color(hex: 0x494381)          // text, primary buttons
-    static let mint = Color(hex: 0xCDEAED)            // cards
-    static let sky = Color(hex: 0xB8DEF1)             // avatars
-    static let yellow = Color(hex: 0xFFF0AC)          // coins, XP, hints
-    static let cardBorder = Color(hex: 0xB9DCE0)
-    static let muted = Color(hex: 0x55526F)           // secondary text
-    static let error = Color(hex: 0xB3261E)
-    static let errorBackground = Color(hex: 0xFDE7E4)
-    static let disabled = Color(hex: 0xDCD9E6)
-    static let disabledText = Color(hex: 0x6E6A86)
+    static var indigo: Color { AppTheme.primary }       // text, primary buttons (#494381 / #8F87E8)
+    static var mint: Color { AppTheme.card }            // cards (follows the accent)
+    static var sky: Color { AppTheme.avatarFill }       // avatars (follows the accent)
+    static var yellow: Color { Color(hex: 0xFFF0AC) }   // coins, XP, hints (same in both modes)
+    static var cardBorder: Color { Color(light: "#B9DCE0", dark: "#2E3A48") }
+    static var muted: Color { Color(light: "#55526F", dark: "#B4B2CC") }           // secondary text
+    static var error: Color { Color(light: "#B3261E", dark: "#FF8A80") }
+    static var errorBackground: Color { Color(light: "#FDE7E4", dark: "#4A2523") }
+    static var disabled: Color { Color(light: "#DCD9E6", dark: "#34334A") }
+    static var disabledText: Color { Color(light: "#6E6A86", dark: "#9A97B0") }
 
     /// New York serif, for long text like instructions.
     static func serif(_ size: CGFloat) -> Font {
@@ -42,7 +42,7 @@ enum Theme {
 struct AppBackground: View {
     var body: some View {
         ZStack(alignment: .top) {
-            Color.white
+            Color(light: "#FFFFFF", dark: "#14151F")
             LinearGradient(
                 colors: [Theme.mint.opacity(0.75), Theme.mint.opacity(0)],
                 startPoint: .top,

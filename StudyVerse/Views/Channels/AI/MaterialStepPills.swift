@@ -56,7 +56,7 @@ struct GenerationTile: View {
                     .font(.title3)
                     .foregroundStyle(AppTheme.primary)
                     .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(AppTheme.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .accessibilityHidden(true)
 
                 HStack(alignment: .firstTextBaseline) {
@@ -267,7 +267,7 @@ struct QuizQuestionsPreview: View {
                         .foregroundStyle(AppTheme.textPrimary)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(isCorrect ? Color.white.opacity(0.85) : Color.clear,
+                        .background(isCorrect ? AppTheme.surface.opacity(0.85) : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .accessibilityLabel(isCorrect ? "\(question.options[i]), correct answer" : question.options[i])
                     }
@@ -383,7 +383,7 @@ struct EditorField: View {
             .foregroundStyle(AppTheme.textPrimary)
             .padding(10)
             .frame(minHeight: minHeight, alignment: .topLeading)
-            .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(AppTheme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityLabel(label)
     }
 }
@@ -411,7 +411,7 @@ private struct AddRowButton: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AppTheme.primary)
                 .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
-                .background(Color.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(AppTheme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
     }

@@ -121,7 +121,7 @@ struct AssignMaterialView: View {
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(AppTheme.primary)
                 .frame(width: 44, height: 44)
-                .background(Color.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(AppTheme.surface.opacity(0.8), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(material.title)
@@ -165,7 +165,7 @@ struct AssignMaterialView: View {
             }
             .padding(14)
             .frame(minHeight: AppTheme.minTapSize)
-            .background(isOn.wrappedValue && available ? AppTheme.card : Color.white.opacity(0.7),
+            .background(isOn.wrappedValue && available ? AppTheme.card : AppTheme.surface.opacity(0.7),
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }

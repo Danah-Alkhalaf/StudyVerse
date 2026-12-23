@@ -42,11 +42,11 @@ struct ContactInfoView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(alignment: .top) {
             // Soft teal fade at the top, like the design
-            LinearGradient(colors: [Color.svTealLight, Color.white], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Color.svTealLight, Color.svSheet], startPoint: .top, endPoint: .bottom)
                 .frame(height: 320)
                 .ignoresSafeArea()
         }
-        .background(Color.white)
+        .background(Color.svSheet)
         .navigationTitle("Contact Info")
         .navigationBarTitleDisplayMode(.inline)
         .task {

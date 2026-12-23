@@ -498,7 +498,7 @@ struct PlayerSlot: View {
                             .foregroundStyle(Theme.indigo)
                             .frame(width: 22, height: 22)
                             .background(Theme.yellow, in: Circle())
-                            .overlay(Circle().stroke(.white, lineWidth: 2))
+                            .overlay(Circle().stroke(AppTheme.surface, lineWidth: 2))
                             .offset(x: 4, y: -4)
                     }
                 }

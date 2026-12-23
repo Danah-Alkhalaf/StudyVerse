@@ -127,8 +127,8 @@ extension PetConfig {
 struct UserSettings: Codable, Equatable {
     enum Theme: String, Codable { case light, dark, system }
 
-    var theme: Theme = .system
-    var accentColor: String = "default"
+    var theme: Theme = .light
+    var accentColor: String = "teal"
     var notifications: Bool = true
     var volume: Double = 0.8
 }

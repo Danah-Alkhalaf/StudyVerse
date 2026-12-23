@@ -169,7 +169,7 @@ struct CodeBox: View {
 
     private var background: Color {
         if hasError { return Theme.errorBackground }
-        return character.isEmpty ? Color.white : Theme.mint
+        return character.isEmpty ? AppTheme.surface : Theme.mint
     }
 
     private var borderColor: Color {

@@ -37,7 +37,6 @@ struct MainTabView: View {
             tab(.chats) { CommunicationTab(user: user) }
             tab(.plan) { StudyPlanView() }
         }
-        .preferredColorScheme(.light)       // the design is light only
         .environment(tabBarState)
         // Navbar floats above the content on every tab, except on screens that
         // hide it (e.g. inside a chat) and while the keyboard is open.
@@ -122,7 +121,7 @@ private struct HeaderCircleButtonLabel: View {
             .font(.headline)
             .foregroundStyle(AppTheme.primary)
             .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
-            .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .accessibilityLabel(label)
     }
 }

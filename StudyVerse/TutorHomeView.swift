@@ -186,7 +186,7 @@ struct TutorHomeView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(viewModel.topStudents.enumerated()), id: \.element.id) { index, student in
                         StudentRankRow(rank: index + 1, student: student)
-                        if index < viewModel.topStudents.count - 1 { Divider().overlay(Color.white.opacity(0.7)) }
+                        if index < viewModel.topStudents.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
                     }
                 }
                 .cardStyle(padding: 14)

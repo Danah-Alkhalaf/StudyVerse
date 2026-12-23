@@ -64,7 +64,7 @@ struct InputField: View {
             .padding(.leading, 14)
             .padding(.trailing, isSecure ? 2 : 14)
             .frame(minHeight: AppTheme.inputHeight)
-            .background(Color.white,
+            .background(AppTheme.surface,
                         in: RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: AppTheme.inputRadius, style: .continuous)
