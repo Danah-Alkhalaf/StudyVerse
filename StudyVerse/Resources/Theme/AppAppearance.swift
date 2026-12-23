@@ -97,6 +97,14 @@ final class AppAppearance {
         accent = AccentOption(saved: defaults.string(forKey: Keys.accent) ?? "")
     }
 
+    /// Light + Teal: used by every logged-out screen (WelcomeView and the auth
+    /// screens) and set on log out, so a user's own theme shows only once they
+    /// log in. Also saved on the phone, so the next launch starts in Light too.
+    func resetToDefault() {
+        theme = .light
+        accent = .teal
+    }
+
     /// Call after loading a user (log in, profile load) so the app matches
     /// what they saved on any device. Accounts saved before settings version 2
     /// are moved to Light + Teal once, and that is saved (SettingsService).

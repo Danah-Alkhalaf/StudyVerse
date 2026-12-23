@@ -8,6 +8,7 @@
 //  First screen for logged-out users: logo, app name, tagline,
 //  "Log In" and "Sign Up". It owns the NavigationStack for the auth screens.
 //  No tab bar here (the project spec: navbar is not shown on login/sign-up screens).
+//  These screens always use Light + Teal (AppAppearance.resetToDefault).
 //
 
 import SwiftUI
@@ -95,6 +96,9 @@ struct WelcomeView: View {
                 }
             }
         }
+        // Logged-out screens always use Light + Teal, whatever the last user picked
+        // on this phone. Their own theme is applied after they log in.
+        .onAppear { AppAppearance.shared.resetToDefault() }
     }
 }
 
