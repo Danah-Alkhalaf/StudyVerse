@@ -12,6 +12,7 @@
 import Foundation
 import FirebaseAuth
 import FirebaseFirestore
+import Combine
 
 @MainActor
 final class LeaderboardViewModel: ObservableObject {
@@ -51,32 +52,60 @@ final class LeaderboardViewModel: ObservableObject {
 
     func load() async {
         guard !preview else { return }
+        let requested = period
+        let field = xpField
         state = .loading
         do {
             let snapshot = try await db.collection("leaderboard")
-                .order(by: xpField, descending: true).limit(to: 10).getDocuments()
+                .order(by: field, descending: true).limit(to: 200).getDocuments()
+            guard requested == period else { return }          // a newer tab was chosen
 
-            entries = snapshot.documents.compactMap { doc in
-                guard let name = doc["name"] as? String else { return nil }
-                return LeaderboardEntry(id: doc.documentID, name: name, xp: doc[xpField] as? Int ?? 0)
+            let all: [LeaderboardEntry] = snapshot.documents.compactMap { doc in
+                guard isCurrent(doc, for: requested), let name = doc["name"] as? String else { return nil }
+                let xp = doc[field] as? Int ?? 0
+                return xp > 0 ? LeaderboardEntry(id: doc.documentID, name: name, xp: xp) : nil
             }
-            await loadMyRank()
+            entries = Array(all.prefix(10))
+            await loadMyRank(in: all, field: field, period: requested)
             state = entries.isEmpty ? .empty : .loaded
         } catch {
+            guard requested == period else { return }
             state = .failed("Couldn't load the leaderboard. Check your connection and try again.")
         }
     }
 
-    private func loadMyRank() async {
+    private func loadMyRank(in all: [LeaderboardEntry], field: String, period: LeaderboardPeriod) async {
+        myRank = nil; myXP = 0                                  // the "You" row hides without a rank
         guard let uid = Auth.auth().currentUser?.uid else { return }
+        if let index = all.firstIndex(where: { $0.id == uid }) {
+            myRank = index + 1
+            myXP = all[index].xp
+            return
+        }
+        guard period == .allTime else { return }                // no XP yet this week / month
         do {
             let me = try await db.collection("leaderboard").document(uid).getDocument()
-            myXP = me[xpField] as? Int ?? 0
+            guard me.exists else { return }
+            myXP = me[field] as? Int ?? 0
             let ahead = try await db.collection("leaderboard")
-                .whereField(xpField, isGreaterThan: myXP).count.getAggregation(source: .server)
+                .whereField(field, isGreaterThan: myXP).count.getAggregation(source: .server)
             myRank = Int(truncating: ahead.count) + 1
         } catch {
-            myRank = nil      // the "You" row simply hides
+            myRank = nil
         }
+    }
+
+    /// Weekly / monthly XP only restarts when a student earns again, so skip old totals.
+    private func isCurrent(_ document: QueryDocumentSnapshot, for period: LeaderboardPeriod) -> Bool {
+        let component: Calendar.Component
+        let key: String
+        switch period {
+        case .allTime: return true
+        case .weekly:  component = .weekOfYear; key = "weekStart"
+        case .monthly: component = .month;      key = "monthStart"
+        }
+        guard let start = Calendar.current.dateInterval(of: component, for: .now)?.start,
+              let stamp = document[key] as? Timestamp else { return false }
+        return abs(stamp.dateValue().timeIntervalSince(start)) < 1
     }
 }
