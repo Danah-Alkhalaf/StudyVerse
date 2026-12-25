@@ -42,6 +42,7 @@ struct QuizCreateGroupView: View {
                         nameSection
                         quizSection
                         if !library.isEmpty {
+                            LiveModeToggle(isOn: $viewModel.isLive)
                             codeSection
                         }
                     }

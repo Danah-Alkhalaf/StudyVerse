@@ -7,6 +7,7 @@
 //  Firestore layout
 //    quizGroups/{groupId}                  -> GroupModel (groupId = id.uuidString)
 //    quizGroups/{groupId}/results/{uid}    -> GroupPlayerResult (one per player)
+//    quizGroups/{groupId}/live/{uid}       -> LivePlayerProgress (live mode only)
 //
 
 import Foundation
@@ -17,6 +18,13 @@ struct GroupModel: Identifiable, Codable, Hashable {
     enum Status: String, Codable {
         case waiting   // in the lobby, people can still join
         case playing   // the host started the quiz
+    }
+
+    /// Live mode: where the shared game is right now.
+    enum LivePhase: String, Codable {
+        case answering   // everyone is on `liveQuestion`, the timer is running
+        case reveal      // the right answer and the scores are showing
+        case finished    // the last question is done
     }
 
     let id: UUID
@@ -38,6 +46,15 @@ struct GroupModel: Identifiable, Codable, Hashable {
     /// Which round this is (Play again adds 1). nil in groups made before rounds existed = round 1.
     var round: Int?
 
+    // MARK: Live mode (all nil = own pace, like before)
+    /// true = everyone answers the same question at the same time.
+    var isLive: Bool?
+    /// Index of the question everyone is on.
+    var liveQuestion: Int?
+    var livePhase: LivePhase?
+    /// When the current question's timer started (set by the host).
+    var questionStartedAt: Date?
+
     init(
         id: UUID = UUID(),
         name: String,
@@ -51,7 +68,8 @@ struct GroupModel: Identifiable, Codable, Hashable {
         status: Status = .waiting,
         startedAt: Date? = nil,
         createdAt: Date = Date(),
-        round: Int = 1
+        round: Int = 1,
+        isLive: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -67,6 +85,7 @@ struct GroupModel: Identifiable, Codable, Hashable {
         self.startedAt = startedAt
         self.createdAt = createdAt
         self.round = round
+        self.isLive = isLive
     }
 
     var memberCount: Int { memberIDs.count }
@@ -77,6 +96,15 @@ struct GroupModel: Identifiable, Codable, Hashable {
 
     /// The round being played now (1, 2, 3…).
     var currentRound: Int { round ?? 1 }
+
+    /// true = live mode (same question at the same time for everyone).
+    var liveMode: Bool { isLive ?? false }
+
+    /// When the current live question's time runs out.
+    var liveQuestionEndsAt: Date? {
+        guard let questionStartedAt, let seconds = quiz?.secondsPerQuestion else { return nil }
+        return questionStartedAt.addingTimeInterval(TimeInterval(seconds))
+    }
 
     func isHost(_ userID: String) -> Bool { hostID == userID }
 
@@ -116,6 +144,22 @@ struct GroupPlayerResult: Identifiable, Codable, Hashable {
     var round: Int?
 
     var roundNumber: Int { round ?? 1 }
+}
+
+/// Live mode: one player's progress in the current round, so everyone can see
+/// "2 of 3 answered" and the scores between questions.
+struct LivePlayerProgress: Identifiable, Codable, Hashable {
+    var id: String { playerID }
+
+    let playerID: String
+    let playerName: String
+    let round: Int
+    /// Index of the last question they locked an answer for (-1 = none yet).
+    var answeredQuestion: Int
+    /// Their points so far.
+    var points: Int
+    /// Whether their answer to `answeredQuestion` was right.
+    var lastCorrect: Bool
 }
 
 // MARK: - Sample data (previews only)

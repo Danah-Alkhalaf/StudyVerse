@@ -21,6 +21,8 @@ final class QuizCreateGroupViewModel: ObservableObject {
     @Published private(set) var selectedQuizID: UUID?
     @Published private(set) var inviteCode = ""
     @Published var showNameError: Bool
+    /// Live mode: everyone answers the same question at the same time.
+    @Published var isLive = false
     @Published private(set) var didCopy = false
 
     private var copyResetTask: Task<Void, Never>?
@@ -99,7 +101,8 @@ final class QuizCreateGroupViewModel: ObservableObject {
             inviteCode: inviteCode,
             quiz: quiz,
             memberIDs: [hostID],
-            memberNames: [hostName]
+            memberNames: [hostName],
+            isLive: isLive
         )
     }
 }

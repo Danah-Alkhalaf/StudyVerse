@@ -184,6 +184,7 @@ struct GroupRow: View {
     private var detail: String {
         var status = group.hasStarted ? "Started" : "\(group.memberCount) / \(group.maxMembers) joined"
         if group.currentRound > 1 { status = "Round \(group.currentRound) · " + status }
+        if group.liveMode { status = "Live · " + status }
         return isHost ? "You're the host · \(status)" : "Host: \(group.hostName) · \(status)"
     }
 
