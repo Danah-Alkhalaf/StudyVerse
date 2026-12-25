@@ -3,7 +3,7 @@
 //  StudyVerse
 //
 //  Branch: feature/progress-tracking
-//  Owner: Fatima Hajeeh
+//  Owner: Maira Zaman
 //
 //  Firestore:
 //    users/{uid}/progress/summary      -> level, XP, streak
@@ -20,7 +20,7 @@ struct DayStudy: Identifiable, Equatable {
     let date: Date
     let minutes: Int
     var id: Date { date }
-    var letter: String { date.formatted(.dateTime.weekday(.narrow)) }
+    var letter: String { date.formatted(.dateTime.weekday(.abbreviated)) }   // "Sat", "Sun" (single letters looked the same)
     var hours: Double { Double(minutes) / 60 }
 }
 
@@ -68,8 +68,27 @@ final class ProgressViewModel: ObservableObject {
     var weekXP: Int { activity.reduce(0) { $0 + $1.xp } }
     var xpToNextLevel: Int { max(progress.xp.xpForNextLevel - progress.xp.totalXP, 0) }
 
-    /// True for each of the last 7 days that has study time (feeds the streak row).
-    var streakDays: [(letter: String, done: Bool)] { week.map { ($0.letter, $0.minutes > 0) } }
+    /// The streak only still counts if the student was active today or yesterday.
+    var currentStreak: Int {
+        let streak = progress.streak
+        guard streak.current > 0, let last = streak.lastActiveDate else { return 0 }
+        let calendar = Calendar.current
+        let daysSince = calendar.dateComponents([.day], from: calendar.startOfDay(for: last),
+                                                to: calendar.startOfDay(for: .now)).day ?? 0
+        return daysSince <= 1 ? streak.current : 0
+    }
+
+    /// True for each day of this week that is part of the current streak
+    /// (feeds the streak row). With no streak, no day is ticked.
+    var streakDays: [(letter: String, done: Bool)] {
+        guard currentStreak > 0, let last = progress.streak.lastActiveDate else {
+            return week.map { ($0.letter, false) }
+        }
+        let calendar = Calendar.current
+        let end = calendar.startOfDay(for: last)
+        let start = calendar.date(byAdding: .day, value: -(currentStreak - 1), to: end) ?? end
+        return week.map { ($0.letter, $0.date >= start && $0.date <= end) }
+    }
 
     // MARK: Loading
 
