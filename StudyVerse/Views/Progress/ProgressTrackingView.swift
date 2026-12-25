@@ -3,7 +3,7 @@
 //  StudyVerse
 //
 //  Branch: feature/progress-tracking
-//  Owner: Fatima Hajeeh
+//  Owner: Maira Zaman
 //
 //  Level card, study hours (stats + bar chart), 7-day streak, recent activity.
 //  Includes loading and error states.
@@ -92,7 +92,7 @@ struct ProgressTrackingView: View {
             }
 
             Chart(viewModel.week) { day in
-                BarMark(x: .value("Day", day.letter), y: .value("Hours", max(day.hours, 0.03)))
+                BarMark(x: .value("Day", day.date, unit: .day), y: .value("Hours", max(day.hours, 0.03)))
                     .foregroundStyle(AppTheme.accent.opacity(0.6))
                     .cornerRadius(8)
                     .annotation(position: .top) {
@@ -101,6 +101,12 @@ struct ProgressTrackingView: View {
                     }
             }
             .chartYAxis(.hidden)
+            // one bar per date (by letter, Saturday and Sunday were merged into one bar)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day)) { _ in
+                    AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
+                }
+            }
             .frame(height: 120)
             .accessibilityLabel("Study hours this week")
             .accessibilityValue(viewModel.week.map { "\($0.date.formatted(.dateTime.weekday(.wide))) \($0.minutes) minutes" }.joined(separator: ", "))
@@ -126,7 +132,7 @@ struct ProgressTrackingView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "flame.fill").foregroundStyle(AppTheme.streak)
-                Text("\(viewModel.progress.streak.current)-day streak").font(.title3.bold())
+                Text("\(viewModel.currentStreak)-day streak").font(.title3.bold())
                 Spacer()
                 Text("Longest: \(viewModel.progress.streak.longest) days")
                     .font(.footnote).foregroundStyle(AppTheme.textSecondary)
@@ -134,18 +140,22 @@ struct ProgressTrackingView: View {
             HStack {
                 ForEach(Array(viewModel.streakDays.enumerated()), id: \.offset) { _, day in
                     VStack(spacing: 4) {
-                        Image(systemName: day.done ? "checkmark" : "")
-                            .font(.footnote.bold())
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(day.done ? AppTheme.primary : AppTheme.cardInner, in: Circle())
+                        ZStack {
+                            Circle().fill(day.done ? AppTheme.primary : AppTheme.cardInner)
+                            if day.done {
+                                Image(systemName: "checkmark")
+                                    .font(.footnote.bold())
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .frame(width: 36, height: 36)
                         Text(day.letter).font(.caption2).foregroundStyle(AppTheme.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(viewModel.streakDays.filter(\.done).count) of 7 days studied this week")
+            .accessibilityLabel("\(viewModel.streakDays.filter(\.done).count) of 7 days in your current streak")
         }
         .foregroundStyle(AppTheme.textPrimary)
         .cardStyle()
