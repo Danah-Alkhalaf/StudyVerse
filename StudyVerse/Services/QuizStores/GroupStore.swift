@@ -30,6 +30,8 @@ final class GroupStore: ObservableObject {
     @Published private(set) var groups: [GroupModel]
     /// Finished results for each group (filled while its lobby or ranking is open).
     @Published private(set) var results: [UUID: [GroupPlayerResult]] = [:]
+    /// Live mode: each player's progress in the game being played (filled while it's open).
+    @Published private(set) var liveProgress: [UUID: [LivePlayerProgress]] = [:]
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
 
@@ -40,6 +42,7 @@ final class GroupStore: ObservableObject {
 
     private var groupsListener: ListenerRegistration?
     private var resultListeners: [UUID: ListenerRegistration] = [:]
+    private var liveListeners: [UUID: ListenerRegistration] = [:]
 
     private static var collection: CollectionReference {
         Firestore.firestore().collection("quizGroups")
@@ -85,6 +88,8 @@ final class GroupStore: ObservableObject {
         groupsListener = nil
         resultListeners.values.forEach { $0.remove() }
         resultListeners = [:]
+        liveListeners.values.forEach { $0.remove() }
+        liveListeners = [:]
         isConnected = false
     }
 
@@ -191,7 +196,9 @@ final class GroupStore: ObservableObject {
         // Update this phone straight away.
         groups.removeAll { $0.id == groupID }
         stopListeningToResults(of: groupID)
+        stopListeningToLive(of: groupID)
         results[groupID] = nil
+        liveProgress[groupID] = nil
 
         guard isConnected else { return }
         let ref = Self.collection.document(groupID.uuidString)
@@ -257,30 +264,145 @@ final class GroupStore: ObservableObject {
     // MARK: - Start (host)
 
     /// Tells every phone in the lobby to start the quiz.
+    /// In live mode it also starts question 1 for everyone.
     func start(groupID: UUID) async throws {
         guard var group = self.group(id: groupID), group.isHost(userID) else { return }
+        let now = Date()
         group.status = .playing
-        group.startedAt = Date()
+        group.startedAt = now
+        var changes: [String: Any] = [
+            "status": GroupModel.Status.playing.rawValue,
+            "startedAt": Timestamp(date: now)
+        ]
+        if group.liveMode {
+            group.liveQuestion = 0
+            group.livePhase = .answering
+            group.questionStartedAt = now
+            changes["liveQuestion"] = 0
+            changes["livePhase"] = GroupModel.LivePhase.answering.rawValue
+            changes["questionStartedAt"] = Timestamp(date: now)
+        }
         upsert(group)
 
         guard isConnected else { return }
-        try await Self.collection.document(groupID.uuidString).updateData([
-            "status": GroupModel.Status.playing.rawValue,
-            "startedAt": Timestamp(date: Date())
-        ])
+        try await Self.collection.document(groupID.uuidString).updateData(changes)
+    }
+
+    // MARK: - Live mode (the host's phone moves everyone along)
+
+    /// Shows the right answer and the scores on every phone.
+    func revealLiveAnswer(groupID: UUID) async {
+        await updateLive(groupID: groupID) { group, changes in
+            guard group.livePhase == .answering else { return false }
+            group.livePhase = .reveal
+            changes["livePhase"] = GroupModel.LivePhase.reveal.rawValue
+            return true
+        }
+    }
+
+    /// Moves everyone to the next question, or ends the game after the last one.
+    func nextLiveQuestion(groupID: UUID) async {
+        await updateLive(groupID: groupID) { group, changes in
+            guard group.livePhase == .reveal else { return false }
+            let next = (group.liveQuestion ?? 0) + 1
+            if next >= (group.quiz?.questionCount ?? 0) {
+                group.livePhase = .finished
+                changes["livePhase"] = GroupModel.LivePhase.finished.rawValue
+            } else {
+                let now = Date()
+                group.liveQuestion = next
+                group.livePhase = .answering
+                group.questionStartedAt = now
+                changes["liveQuestion"] = next
+                changes["livePhase"] = GroupModel.LivePhase.answering.rawValue
+                changes["questionStartedAt"] = Timestamp(date: now)
+            }
+            return true
+        }
+    }
+
+    /// Host only: changes the live fields on this phone straight away, then in Firestore.
+    private func updateLive(groupID: UUID,
+                            _ change: (inout GroupModel, inout [String: Any]) -> Bool) async {
+        guard var group = self.group(id: groupID), group.isHost(userID) else { return }
+        var changes: [String: Any] = [:]
+        guard change(&group, &changes) else { return }
+        upsert(group)
+
+        guard isConnected else { return }
+        do {
+            try await Self.collection.document(groupID.uuidString).updateData(changes)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Keeps `liveProgress[groupID]` up to date while a live game is open.
+    func listenToLive(of groupID: UUID) {
+        guard isConnected, liveListeners[groupID] == nil else { return }
+        liveListeners[groupID] = Self.collection
+            .document(groupID.uuidString)
+            .collection("live")
+            .addSnapshotListener { [weak self] snapshot, _ in
+                let items = snapshot?.documents.compactMap { try? $0.data(as: LivePlayerProgress.self) } ?? []
+                Task { @MainActor [weak self] in
+                    self?.liveProgress[groupID] = items
+                }
+            }
+    }
+
+    func stopListeningToLive(of groupID: UUID) {
+        liveListeners[groupID]?.remove()
+        liveListeners[groupID] = nil
+    }
+
+    /// Saves this player's live progress (after each answer), so everyone sees it.
+    func sendLiveProgress(groupID: UUID, playerName: String,
+                          answeredQuestion: Int, points: Int, lastCorrect: Bool) async {
+        let round = self.group(id: groupID)?.currentRound ?? 1
+        let entry = LivePlayerProgress(playerID: userID, playerName: playerName, round: round,
+                                       answeredQuestion: answeredQuestion, points: points,
+                                       lastCorrect: lastCorrect)
+        var list = liveProgress[groupID] ?? []
+        list.removeAll { $0.playerID == entry.playerID }
+        list.append(entry)
+        liveProgress[groupID] = list
+
+        guard isConnected else { return }
+        do {
+            try await Self.collection
+                .document(groupID.uuidString)
+                .collection("live")
+                .document(userID)
+                .setData(from: entry)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Live progress from the round being played now.
+    func currentLiveProgress(in groupID: UUID) -> [LivePlayerProgress] {
+        let round = self.group(id: groupID)?.currentRound ?? 1
+        return (liveProgress[groupID] ?? []).filter { $0.round == round }
     }
 
     // MARK: - Play again (host)
 
     /// Starts a new round with the same group: back to the lobby, same invite code.
     /// Everyone still in the group stays, new people can join with the code, and
-    /// anyone can leave before the host taps Start. Pass a quiz to play a different one.
-    func playAgain(groupID: UUID, quiz: QuizModel? = nil) async throws {
+    /// anyone can leave before the host taps Start. Pass a quiz to play a different one,
+    /// and `isLive` to switch live mode on or off for the new round.
+    func playAgain(groupID: UUID, quiz: QuizModel? = nil, isLive: Bool? = nil) async throws {
         guard var group = self.group(id: groupID), group.isHost(userID) else { return }
         let nextRound = group.currentRound + 1
+        let live = isLive ?? group.liveMode
         group.status = .waiting
         group.startedAt = nil
         group.round = nextRound
+        group.isLive = live
+        group.liveQuestion = nil
+        group.livePhase = nil
+        group.questionStartedAt = nil
         if let quiz {
             group.quiz = quiz
             group.quizID = quiz.id
@@ -291,7 +413,11 @@ final class GroupStore: ObservableObject {
         var changes: [String: Any] = [
             "status": GroupModel.Status.waiting.rawValue,
             "startedAt": FieldValue.delete(),
-            "round": nextRound
+            "round": nextRound,
+            "isLive": live,
+            "liveQuestion": FieldValue.delete(),
+            "livePhase": FieldValue.delete(),
+            "questionStartedAt": FieldValue.delete()
         ]
         if let quiz {
             changes["quiz"] = try Firestore.Encoder().encode(quiz)

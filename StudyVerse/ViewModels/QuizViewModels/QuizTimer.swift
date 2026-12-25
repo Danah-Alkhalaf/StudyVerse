@@ -1,6 +1,6 @@
 //
 //  QuizTimer.swift
-//  QuizTest
+//  StudyVerse
 //
 
 import Foundation
@@ -62,6 +62,34 @@ final class QuizTimer: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 250_000_000) // 4 updates a second keeps the ring smooth
+                guard !Task.isCancelled, let self else { return }
+                self.tick()
+                if self.isFinished { return }
+            }
+        }
+    }
+
+    /// Live mode: counts down to a shared end time, so every phone shows the same timer
+    /// (the ring still shows the time left out of `total` seconds).
+    func start(until end: Date, total: Int) {
+        stop()
+        duration = max(0, total)
+        let secondsLeft = end.timeIntervalSinceNow
+        isFinished = false
+
+        guard duration > 0, secondsLeft > 0 else {
+            finish()
+            return
+        }
+
+        endDate = end
+        remaining = Int(secondsLeft.rounded(.up))
+        progress = min(1, secondsLeft / Double(duration))
+        isRunning = true
+
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 250_000_000)
                 guard !Task.isCancelled, let self else { return }
                 self.tick()
                 if self.isFinished { return }

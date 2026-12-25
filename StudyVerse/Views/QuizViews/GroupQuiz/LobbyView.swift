@@ -13,6 +13,7 @@ import SwiftUI
 /// join, anyone can leave, and the host can pick a different quiz.
 /// The host can also tap a player to remove them (e.g. if their quiz won't open);
 /// they can join again with the code whenever the lobby is open.
+/// In live mode, Start opens LiveQuizView: everyone answers the same question together.
 struct LobbyView: View {
     let groupID: UUID
 
@@ -92,7 +93,10 @@ struct LobbyView: View {
             Text(startError ?? "")
         }
         .navigationDestination(isPresented: $startQuiz) {
-            if let quiz {
+            if let quiz, group?.liveMode == true {
+                // Live mode: everyone on the same question at the same time.
+                LiveQuizView(groupID: groupID, quiz: quiz)
+            } else if let quiz {
                 QuizQuestionView(quiz: quiz, groupID: groupID)
                     // When the quiz ends, send the result to the group's ranking.
                     .environment(\.submitQuizResult, SubmitQuizResultAction { [store, player, groupID] result in
@@ -217,9 +221,12 @@ struct LobbyView: View {
             .accessibilityLabel("\(group.memberCount) of \(group.maxMembers) players")
     }
 
-    /// Round number, and Started / You're the host.
+    /// Live, round number, and Started / You're the host.
     @ViewBuilder
     private func statusChips(for group: GroupModel) -> some View {
+        if group.liveMode {
+            InfoChip(systemImage: "dot.radiowaves.left.and.right", text: "Live")
+        }
         if group.currentRound > 1 {
             InfoChip(systemImage: "arrow.clockwise", text: "Round \(group.currentRound)")
         }
@@ -317,11 +324,11 @@ struct LobbyView: View {
     private func startButton(for group: GroupModel) -> some View {
         if group.hasStarted {
             VStack(spacing: 10) {
-                if hasFinished {
+                if hasFinished || (group.liveMode && group.livePhase == .finished) {
                     Button("See ranking") { showRanking = true }
                         .buttonStyle(.primaryAction)
                 } else {
-                    Button("Play now") { startQuiz = true }
+                    Button(group.liveMode ? "Join the live game" : "Play now") { startQuiz = true }
                         .buttonStyle(.primaryAction)
                         .disabled(quiz == nil)
                 }
@@ -396,6 +403,7 @@ struct PlayAgainSheet: View {
 
     @State private var selectedID: UUID?
     @State private var isSaving = false
+    @State private var isLive = false
 
     /// The current quiz first (even if it isn't in this library), then the rest of the library.
     private var choices: [QuizModel] {
@@ -413,6 +421,8 @@ struct PlayAgainSheet: View {
                     Text("Everyone stays in the group. Friends can join with the same code, and anyone can leave before you start.")
                         .font(.system(size: 14))
                         .foregroundStyle(Theme.muted)
+
+                    LiveModeToggle(isOn: $isLive)
 
                     Text("Quiz for the next round")
                         .font(.system(size: 18, weight: .bold))
@@ -444,7 +454,10 @@ struct PlayAgainSheet: View {
                 }
             }
         }
-        .onAppear { selectedID = selectedID ?? currentQuiz?.id ?? library.quizzes.first?.id }
+        .onAppear {
+            selectedID = selectedID ?? currentQuiz?.id ?? library.quizzes.first?.id
+            isLive = store.group(id: groupID)?.liveMode ?? false
+        }
     }
 
     private func playAgain() {
@@ -453,7 +466,7 @@ struct PlayAgainSheet: View {
         isSaving = true
         Task {
             do {
-                try await store.playAgain(groupID: groupID, quiz: changed)
+                try await store.playAgain(groupID: groupID, quiz: changed, isLive: isLive)
                 dismiss()
             } catch {
                 onError(error.localizedDescription)
