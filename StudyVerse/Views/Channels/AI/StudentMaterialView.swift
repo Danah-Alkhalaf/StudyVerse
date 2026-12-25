@@ -78,6 +78,8 @@ struct StudentMaterialView: View {
         .onChange(of: tabs) { _, newTabs in
             if !newTabs.contains(tab), let first = newTabs.first { tab = first }
         }
+        // The pet companion can answer questions about this material.
+        .companionMaterial(title: material?.title, text: companionText)
         .sheet(isPresented: $showsText) {
             if let material { ExtractedPDFMaterialView(material: material) }
         }
@@ -90,6 +92,17 @@ struct StudentMaterialView: View {
                 }
             }
         }
+    }
+
+    /// What the pet companion reads: the PDF text, or the notes and summary
+    /// when the material has no text. Nothing while it's hidden from students.
+    private var companionText: String? {
+        guard let material, material.isVisibleToStudents() else { return nil }
+        if let text = material.extractedText, !text.isEmpty { return text }
+        let notes = (material.notes ?? []).map { "\($0.heading)\n" + $0.points.joined(separator: "\n") }
+        let summary = (material.summary ?? []).map { "\($0.label)\n\($0.text)" }
+        let joined = (summary + notes).joined(separator: "\n\n")
+        return joined.isEmpty ? nil : joined
     }
 
     @ViewBuilder

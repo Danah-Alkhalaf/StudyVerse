@@ -16,6 +16,8 @@ struct GeneratedMaterialView: View {
     @State private var confirmsRegenerate = false
     @State private var goesToAssign = false
     @State private var showsPreview = false
+    /// The pet companion (TutorMainTabView); knows this PDF while the screen is open.
+    @Environment(CompanionViewModel.self) private var companion: CompanionViewModel?
 
     // Local copies the tutor edits.
     @State private var notes: [NoteSection] = []
@@ -46,6 +48,12 @@ struct GeneratedMaterialView: View {
                         confirmsRegenerate = true
                     }
                     .disabled(viewModel.status(of: tab) == .generating)
+
+                    if let companion {
+                        Button("Ask \(companion.petName) about this PDF", systemImage: "pawprint") {
+                            companion.isChatOpen = true
+                        }
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.headline)
@@ -92,6 +100,7 @@ struct GeneratedMaterialView: View {
         .onChange(of: material) { _, _ in
             if !isEditing { loadDrafts() }
         }
+        .companionMaterial(title: material?.title, text: material?.extractedText)
         .navigationDestination(isPresented: $goesToAssign) {
             if tab == .quiz {
                 AssignQuizView(viewModel: viewModel)

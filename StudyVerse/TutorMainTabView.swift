@@ -28,6 +28,15 @@ struct TutorMainTabView: View {
     /// Tabs are built the first time they're opened, so at launch only Home loads.
     @State private var openedTabs: Set<TutorTab> = [.home]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The pet companion and the first-time tour (Dana).
+    @State private var companion: CompanionViewModel
+
+    init(user: UserModel, onLoggedOut: @escaping () -> Void = {}, onPasswordChanged: @escaping () -> Void = {}) {
+        self.user = user
+        self.onLoggedOut = onLoggedOut
+        self.onPasswordChanged = onPasswordChanged
+        _companion = State(initialValue: CompanionViewModel(user: user))
+    }
 
     var body: some View {
         // All tabs stay alive, so switching keeps scroll position and data.
@@ -39,15 +48,42 @@ struct TutorMainTabView: View {
             tab(.channels) { TutorCoursesView(tutor: user, onLoggedOut: onLoggedOut,
                                               onPasswordChanged: onPasswordChanged) }
         }
+        // The pet floats just above the navbar; the tour dims everything but the navbar.
+        .overlay(alignment: .bottomTrailing) {
+            if showsTabBar && !companion.isTourShowing {
+                CompanionButton(companion: companion)
+                    .padding(.trailing, 16)
+                    .padding(.bottom, 4)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .overlay {
+            if companion.isTourShowing {
+                AppTourOverlay(companion: companion) { index in
+                    selection = TutorTab(rawValue: index) ?? .home
+                }
+                .transition(.opacity)
+            }
+        }
         .environment(tabBarState)
+        .environment(companion)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsTabBar {
                 TutorFloatingTabBar(selection: $selection)
+                    .allowsHitTesting(!companion.isTourShowing)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: showsTabBar)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: companion.isTourShowing)
         .onChange(of: selection) { _, newTab in openedTabs.insert(newTab) }
+        .sheet(isPresented: $companion.isChatOpen) {
+            CompanionChatView(companion: companion)
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(0.8))   // let Home load first
+            companion.showTourIfNeeded()
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             isKeyboardVisible = true
         }
