@@ -43,6 +43,8 @@ struct QuizQuestionView: View {
     @Environment(\.quizHistory) private var history
     @Environment(\.submitQuizResult) private var submitResult
     @Environment(\.dismiss) private var dismiss
+    /// The student's own pet (from the Pet Shop). nil in previews → the app's mascot.
+    @Environment(CompanionViewModel.self) private var companion: CompanionViewModel?
     @State private var showExitConfirmation = false
     private let assignment: QuizAssignmentInfo?
     private let groupID: UUID?
@@ -77,7 +79,7 @@ struct QuizQuestionView: View {
                             options(for: question)
                         }
 
-                        mascotBubble
+                        hintBubble
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 18)
@@ -214,10 +216,10 @@ struct QuizQuestionView: View {
         }
     }
 
-    // MARK: - Mascot + speech bubble
-    private var mascotBubble: some View {
+    // MARK: - The student's pet + speech bubble (hints)
+    private var hintBubble: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            MascotImage(size: 56)
+            hintBuddy
             Text(viewModel.bubbleText)
                 .font(.system(size: 14))
                 .fixedSize(horizontal: false, vertical: true)
@@ -235,6 +237,19 @@ struct QuizQuestionView: View {
         }
         .padding(.top, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The pet the student picked (with its hat and neck item), or the app's mascot
+    /// if there's no pet (previews).
+    @ViewBuilder
+    private var hintBuddy: some View {
+        if let companion {
+            PetView(pet: companion.pet, size: 68)
+                // Picks up a pet the student just changed in My Pet.
+                .task { await companion.refreshPet() }
+        } else {
+            MascotImage(size: 56)
+        }
     }
 
     // MARK: - Hint + Next/Finish
