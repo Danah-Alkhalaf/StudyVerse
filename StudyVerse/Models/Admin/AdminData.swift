@@ -363,37 +363,6 @@ enum AdminSampleData {
     }
 }
 
-// MARK: - Sample totals shown in the designs
-
-// The big numbers from the Figma designs (like "1,248 users" and "38 tickets").
-// No longer shown in the app (the screens use the real counts); kept for previews.
-// Each total = Figma number - sample records at the start + sample records now,
-// so the numbers still change when the admin does something
-// (for example resolving a ticket changes "14 open" to "13 open").
-enum AdminSampleTotals {
-    // numbers from the Figma frames
-    static let users = 1_248
-    static let activeThisWeek = 742
-    static let tickets = 38
-    static let openTickets = 14
-    static let newReports = 12
-    static let reportsBadge = 5
-
-    // updates a Figma total based on how the sample records changed
-    static func adjusted(_ designTotal: Int, initialRecords: Int, currentRecords: Int) -> Int {
-        max(designTotal - initialRecords + currentRecords, currentRecords)
-    }
-
-    // how many sample records there are at the start
-    // (worked out from the lists so the maths stays right if the lists change)
-    static let initialUsers = AdminSampleData.users.count
-    static let initialActiveThisWeek = AdminSampleData.users.filter { $0.lastActiveAt > .adminDaysAgo(7) }.count
-    static let initialTickets = AdminSampleData.tickets.count
-    static let initialOpenTickets = AdminSampleData.tickets.filter { $0.status == .open }.count
-    static let initialNewReports = AdminSampleData.reports.filter { $0.status == .new }.count
-}
-
-
 // MARK: - Admin store
 
 // All admin screens read from this one store, so when the admin does something
@@ -420,7 +389,7 @@ final class AdminStore {
     private(set) var reports: [ContentReport] = []
 
     /// The logged-in admin with their permissions (nil until the users listener has loaded,
-    /// or if this account isn't an admin).
+    /// if this account isn't an admin, or while it can't log in, e.g. suspended).
     private(set) var currentAdmin: AdminModel?
     /// Every admin account, for the Admin Permissions screen.
     private(set) var adminAccounts: [AdminModel] = []
@@ -525,7 +494,12 @@ final class AdminStore {
         let uid = AdminService.shared.currentUID
         adminAccounts = userDocs.compactMap { AdminModel(doc: $0) }
             .sorted { $0.fullName.localizedCaseInsensitiveCompare($1.fullName) == .orderedAscending }
-        currentAdmin = adminAccounts.first { $0.id != nil && $0.id == uid }
+        // the signed-in admin only gets permissions while their own account can log in
+        // (a suspended admin is blocked straight away; their saved permissions are kept)
+        let ownAccountCanLogIn = userDocs.first(where: { $0.id == uid })?.status.canLogIn ?? false
+        currentAdmin = ownAccountCanLogIn
+            ? adminAccounts.first(where: { $0.id != nil && $0.id == uid })
+            : nil
         AdminService.shared.currentAdmin = currentAdmin
         dataRevision += 1
     }
