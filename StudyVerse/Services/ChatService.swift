@@ -122,12 +122,66 @@ final class ChatService {
         }
         batch.updateData(chatUpdates, forDocument: chatsCollection.document(chatId))
 
-        batch.commit { error in
+        batch.commit { [weak self] error in
             if let error {
                 print("❌ Send failed:", error.localizedDescription)
                 onError(error)
+            } else {
+                self?.notifyRecipients(chatId: chatId, senderId: senderId, preview: preview)
             }
         }
+    }
+
+    // MARK: - Notifications (shown in Fatima's notification screens)
+
+    /// The notification for a chat has a fixed id, so each chat keeps ONE notification
+    /// that shows its newest message, instead of one per message.
+    private func notificationId(for chatId: String) -> String { "chat-\(chatId)" }
+
+    /// After a message is sent: a notification for everyone else in the chat,
+    /// except people who muted the chat or blocked the sender.
+    /// Path: users/{uid}/notifications/chat-{chatId} (kind "chat", like Fatima's model).
+    /// Best effort: if it fails, the message itself is still sent.
+    private func notifyRecipients(chatId: String, senderId: String, preview: String) {
+        Task {
+            do {
+                // Read the chat again, so members and mutes are up to date
+                let chat = try await chatsCollection.document(chatId).getDocument(as: ChatModel.self)
+                var recipients: [String] = []
+                for uid in chat.participants where uid != senderId && !chat.isMuted(by: uid) {
+                    if await !hasBlocked(uid, senderId) { recipients.append(uid) }
+                }
+                guard !recipients.isEmpty else { return }
+
+                let sender = await fetchUser(id: senderId)?.handle ?? "Someone"
+                let title = chat.isGroup ? (chat.groupName ?? "Group chat") : sender
+                let body = chat.isGroup ? "\(sender): \(preview)" : preview
+
+                let batch = db.batch()
+                for uid in recipients {
+                    let ref = db.collection("users").document(uid)
+                        .collection("notifications").document(notificationId(for: chatId))
+                    batch.setData([
+                        "kind": AppNotificationKind.chat.rawValue,
+                        "title": title,
+                        "body": body,
+                        "createdAt": Timestamp(date: .now),
+                        "isRead": false,
+                        "chatId": chatId
+                    ], forDocument: ref)
+                }
+                try await batch.commit()
+            } catch {
+                print("⚠️ Chat notification not sent:", error.localizedDescription)
+            }
+        }
+    }
+
+    /// True if `uid` blocked `senderId` (users/{uid}/blocked/{senderId}). Unknown counts as no.
+    private func hasBlocked(_ uid: String, _ senderId: String) async -> Bool {
+        let document = try? await db.collection("users").document(uid)
+            .collection("blocked").document(senderId).getDocument()
+        return document?.exists ?? false
     }
 
     // MARK: - Unread count
@@ -140,6 +194,10 @@ final class ChatService {
                 print("❌ Mark as read failed:", error.localizedDescription)
             }
         }
+        // Opening the chat also marks its notification as read (if there is one)
+        db.collection("users").document(userId).collection("notifications")
+            .document(notificationId(for: chatId))
+            .updateData(["isRead": true]) { _ in }
     }
 
     // MARK: - Mute
