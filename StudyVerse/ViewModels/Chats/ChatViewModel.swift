@@ -26,7 +26,11 @@ final class ChatViewModel {
     /// Message picked in Group Info → Search: the conversation scrolls to it.
     var focusedMessageId: String?
 
+    /// Study sessions: the next message is sent as a ❓ question.
+    var isAskingQuestion = false
+
     @ObservationIgnored private var listener: ListenerRegistration?
+    @ObservationIgnored private var chatListener: ListenerRegistration?
 
     init(chat: ChatModel, currentUserId: String) {
         self.chat = chat
@@ -39,6 +43,13 @@ final class ChatViewModel {
         guard listener == nil, let chatId = chat.id else { return }
 
         ChatService.shared.markAsRead(chatId: chatId, userId: currentUserId)
+
+        // The chat itself, so a study session starting or ending shows for everyone at once
+        chatListener = ChatService.shared.listenToChat(chatId) { [weak self] updated in
+            guard let self else { return }
+            self.chat = updated
+            if updated.studySession == nil { self.isAskingQuestion = false }
+        }
 
         listener = ChatService.shared.listenToMessages(in: chatId) { [weak self] messages in
             guard let self else { return }
@@ -54,6 +65,98 @@ final class ChatViewModel {
     func stopListening() {
         listener?.remove()
         listener = nil
+        chatListener?.remove()
+        chatListener = nil
+    }
+
+    // MARK: - Study sessions (StudySession.swift)
+
+    var session: StudySession? { chat.studySession }
+
+    /// Group admins and tutors can start and end sessions.
+    var canManageSession: Bool {
+        chat.isGroup && (isCurrentUserAdmin || isTutor(currentUserId))
+    }
+
+    /// Messages people typed during a session (not the started / ended lines).
+    func messages(inSession sessionId: String) -> [MessageModel] {
+        messages.filter { $0.sessionId == sessionId && !$0.isEvent }
+    }
+
+    /// Questions in the live session, newest first.
+    var sessionQuestions: [MessageModel] {
+        guard let session else { return [] }
+        return Array(messages(inSession: session.id).filter { $0.isQuestion ?? false }.reversed())
+    }
+
+    var openQuestionCount: Int { sessionQuestions.filter(\.isOpenQuestion).count }
+
+    func startSession(topic: String) async -> Bool {
+        let cleanTopic = topic.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try await ChatService.shared.startStudySession(topic: cleanTopic, in: chat, by: currentUserId,
+                                                           handle: users[currentUserId]?.handle ?? "Someone")
+            return true
+        } catch {
+            print("❌ Couldn't start study session:", error.localizedDescription)
+            return false
+        }
+    }
+
+    func endSession() async -> Bool {
+        guard let session else { return false }
+        let typed = messages(inSession: session.id)
+        let questions = typed.filter { $0.isQuestion ?? false }
+        let summary = SessionSummary(
+            sessionId: session.id,
+            topic: session.topic,
+            minutes: max(1, Int(Date.now.timeIntervalSince(session.startedAt) / 60)),
+            messageCount: typed.count,
+            questionCount: questions.count,
+            unansweredQuestions: questions.filter(\.isOpenQuestion).prefix(5).map(\.text))
+        do {
+            try await ChatService.shared.endStudySession(summary, in: chat, by: currentUserId)
+            return true
+        } catch {
+            print("❌ Couldn't end study session:", error.localizedDescription)
+            return false
+        }
+    }
+
+    /// The person who asked, group admins and tutors can mark a question answered.
+    func canMarkAnswered(_ message: MessageModel) -> Bool {
+        isMine(message) || canManageSession
+    }
+
+    func toggleAnswered(_ message: MessageModel) async {
+        guard let chatId = chat.id, let id = message.id else { return }
+        do {
+            try await ChatService.shared.setAnswered(!(message.answered ?? false), messageId: id, chatId: chatId)
+        } catch {
+            errorMessage = "Couldn't update the question. Check your connection and try again."
+        }
+    }
+
+    /// Makes an AI summary of a finished session with Dana's AIService and saves it
+    /// on the "session ended" line. Returns an error message, or nil on success.
+    func createAISummary(for endMessage: MessageModel) async -> String? {
+        guard let chatId = chat.id, let id = endMessage.id, let summary = endMessage.summary else { return nil }
+        let transcript = messages(inSession: summary.sessionId)
+            .filter { !$0.text.isEmpty && !BlockList.shared.isBlocked($0.senderId) }
+            .map { "\(handle(for: $0.senderId))\(($0.isQuestion ?? false) ? " (question)" : ""): \($0.text)" }
+            .joined(separator: "\n")
+        let title = summary.topic.isEmpty ? "Group study session" : "Study session: \(summary.topic)"
+        do {
+            let sections = try await AIService.shared.generateSummary(from: transcript, title: title)
+            try await ChatService.shared.saveAISummary(sections, messageId: id, chatId: chatId)
+            return nil
+        } catch AIServiceError.notEnoughText {
+            return "There isn't enough discussion in this session to summarise yet."
+        } catch let error as AIServiceError {
+            return error.errorDescription
+        } catch {
+            return "Couldn't save the summary. Check your connection and try again."
+        }
     }
 
     // MARK: - People in the chat
@@ -247,14 +350,18 @@ final class ChatViewModel {
 
         let quiz = pendingQuiz
         pendingQuiz = nil
+        let asQuestion = isAskingQuestion && session != nil && quiz == nil
+        isAskingQuestion = false
 
         newMessageText = ""
         errorMessage = nil
 
-        ChatService.shared.sendMessage(text, sharedQuiz: quiz, from: currentUserId, in: chat) { [weak self] _ in
-            self?.errorMessage = "Your \(quiz == nil ? "message" : "quiz") wasn't sent. Check your connection and try again."
+        ChatService.shared.sendMessage(text, sharedQuiz: quiz, sessionId: session?.id, isQuestion: asQuestion,
+                                       from: currentUserId, in: chat) { [weak self] _ in
+            self?.errorMessage = "Your \(quiz == nil ? (asQuestion ? "question" : "message") : "quiz") wasn't sent. Check your connection and try again."
             self?.newMessageText = text
             self?.pendingQuiz = quiz
+            self?.isAskingQuestion = asQuestion
         }
     }
 
@@ -270,7 +377,8 @@ final class ChatViewModel {
                 let attachment = try await ChatAttachments.store.store(pending, chatId: chatId)
                 pendingAttachment = nil
                 newMessageText = ""
-                ChatService.shared.sendMessage(caption, attachment: attachment, from: currentUserId, in: chat) { [weak self] _ in
+                ChatService.shared.sendMessage(caption, attachment: attachment, sessionId: session?.id,
+                                               from: currentUserId, in: chat) { [weak self] _ in
                     self?.errorMessage = "Your attachment wasn't sent. Check your connection and try again."
                     self?.pendingAttachment = pending
                     self?.newMessageText = caption

@@ -25,6 +25,10 @@ struct GroupInfoView: View {
     @State private var isUpdatingPhoto = false
     @State private var photoError: String?
 
+    // Study session
+    @State private var showStartSession = false
+    @State private var confirmEndSession = false
+
     // Search
     @State private var showSearch = false
     @State private var foundMessageId: String?
@@ -43,6 +47,7 @@ struct GroupInfoView: View {
             VStack(spacing: 24) {
                 header
                 actionButtons
+                studySessionSection
                 membersSection
                 bottomActions
             }
@@ -215,6 +220,62 @@ struct GroupInfoView: View {
         foundMessageId = nil
         viewModel.focusedMessageId = id
         dismiss()
+    }
+
+    // MARK: - Study session
+
+    private var studySessionSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: sessionBinding) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Study session", systemImage: "book")
+                        .font(.svRowTitle)
+                    Text(sessionDetails)
+                        .font(.svMeta)
+                        .foregroundStyle(Color.svSecondary)
+                }
+            }
+            .tint(Color.svPurple)
+            .disabled(!viewModel.canManageSession)
+        }
+        .padding(14)
+        .background(Color.svTeal, in: RoundedRectangle(cornerRadius: 16))
+        .sheet(isPresented: $showStartSession) {
+            StartSessionSheet { topic in
+                await viewModel.startSession(topic: topic)
+            }
+        }
+        .studyPopup(isPresented: $confirmEndSession,
+                    icon: "book.closed",
+                    title: "End the study session?",
+                    message: "The chat will show a summary with the open questions.",
+                    actionTitle: "End Session") {
+            Task {
+                if !(await viewModel.endSession()) {
+                    errorMessage = "Couldn't end the session. Check your connection and try again."
+                }
+            }
+        }
+    }
+
+    private var sessionDetails: String {
+        if let session = viewModel.session {
+            let topic = session.topic.isEmpty ? "" : "\(session.topic) · "
+            return "Live: \(topic)started \(session.startedAt.formatted(date: .omitted, time: .shortened))"
+        }
+        return viewModel.canManageSession
+            ? "Turn on to start revising together. Everyone gets notified."
+            : "Group admins and tutors can start a session."
+    }
+
+    /// On → asks for the topic; off → asks before ending.
+    private var sessionBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.session != nil },
+            set: { isOn in
+                if isOn { showStartSession = true } else { confirmEndSession = true }
+            }
+        )
     }
 
     // MARK: - Members

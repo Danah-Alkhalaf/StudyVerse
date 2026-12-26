@@ -75,6 +75,8 @@ final class ChatService {
     func sendMessage(_ text: String,
                      attachment: ChatAttachment? = nil,
                      sharedQuiz: SharedQuiz? = nil,
+                     sessionId: String? = nil,
+                     isQuestion: Bool = false,
                      from senderId: String,
                      in chat: ChatModel,
                      onError: @escaping (Error) -> Void) {
@@ -100,6 +102,11 @@ final class ChatService {
                 return
             }
         }
+        if let sessionId { messageData["sessionId"] = sessionId }
+        if isQuestion {
+            messageData["isQuestion"] = true
+            messageData["answered"] = false
+        }
         batch.setData(messageData, forDocument: messageRef)
 
         // 2. Chat preview + 1 unread for everyone except the sender
@@ -110,7 +117,7 @@ final class ChatService {
         } else if let sharedQuiz {
             preview = text.isEmpty ? sharedQuiz.previewText : "\(SharedQuiz.icon) \(text)"
         } else {
-            preview = text
+            preview = isQuestion ? "❓ \(text)" : text
         }
         var chatUpdates: [String: Any] = [
             "lastMessage": preview,
@@ -127,7 +134,10 @@ final class ChatService {
                 print("❌ Send failed:", error.localizedDescription)
                 onError(error)
             } else {
-                self?.notifyRecipients(chatId: chatId, senderId: senderId, preview: preview)
+                self?.notifyRecipients(chatId: chatId, senderId: senderId,
+                                       documentId: self?.notificationId(for: chatId) ?? "chat-\(chatId)") { chat, sender in
+                    chat.isGroup ? (chat.groupName ?? "Group chat", "\(sender): \(preview)") : (sender, preview)
+                }
             }
         }
     }
@@ -138,11 +148,12 @@ final class ChatService {
     /// that shows its newest message, instead of one per message.
     private func notificationId(for chatId: String) -> String { "chat-\(chatId)" }
 
-    /// After a message is sent: a notification for everyone else in the chat,
-    /// except people who muted the chat or blocked the sender.
-    /// Path: users/{uid}/notifications/chat-{chatId} (kind "chat", like Fatima's model).
-    /// Best effort: if it fails, the message itself is still sent.
-    private func notifyRecipients(chatId: String, senderId: String, preview: String) {
+    /// A notification for everyone else in the chat, except people who muted the chat
+    /// or blocked the sender. `text` makes the title and body from the chat and the
+    /// sender's @handle. Path: users/{uid}/notifications/{documentId} (kind "chat",
+    /// like Fatima's model). Best effort: if it fails, the message itself is still sent.
+    private func notifyRecipients(chatId: String, senderId: String, documentId: String,
+                                  text: @escaping (ChatModel, String) -> (String, String)) {
         Task {
             do {
                 // Read the chat again, so members and mutes are up to date
@@ -154,13 +165,12 @@ final class ChatService {
                 guard !recipients.isEmpty else { return }
 
                 let sender = await fetchUser(id: senderId)?.handle ?? "Someone"
-                let title = chat.isGroup ? (chat.groupName ?? "Group chat") : sender
-                let body = chat.isGroup ? "\(sender): \(preview)" : preview
+                let (title, body) = text(chat, sender)
 
                 let batch = db.batch()
                 for uid in recipients {
                     let ref = db.collection("users").document(uid)
-                        .collection("notifications").document(notificationId(for: chatId))
+                        .collection("notifications").document(documentId)
                     batch.setData([
                         "kind": AppNotificationKind.chat.rawValue,
                         "title": title,
@@ -184,6 +194,89 @@ final class ChatService {
         return document?.exists ?? false
     }
 
+    // MARK: - One chat (real-time), for the study session bar
+
+    func listenToChat(_ chatId: String, onChange: @escaping (ChatModel) -> Void) -> ListenerRegistration {
+        chatsCollection.document(chatId).addSnapshotListener { snapshot, error in
+            if let error {
+                print("❌ Chat listener error:", error.localizedDescription)
+                return
+            }
+            if let chat = try? snapshot?.data(as: ChatModel.self, with: .estimate) { onChange(chat) }
+        }
+    }
+
+    // MARK: - Study sessions (StudySession.swift)
+
+    /// Starts a session: saves it on the chat, adds a "started" line, and notifies
+    /// every member who hasn't muted the group.
+    func startStudySession(topic: String, in chat: ChatModel, by userId: String, handle: String) async throws {
+        guard let chatId = chat.id else { return }
+        let session = StudySession(id: UUID().uuidString, topic: topic, startedBy: userId, startedAt: .now)
+        let line = topic.isEmpty ? "\(handle) started a study session"
+                                 : "\(handle) started a study session: \(topic)"
+
+        let encodedSession = try Firestore.Encoder().encode(session)
+        let batch = db.batch()
+        batch.setData([
+            "senderId": userId,
+            "text": line,
+            "kind": ChatEventKind.sessionStarted.rawValue,
+            "sessionId": session.id,
+            "timestamp": FieldValue.serverTimestamp()
+        ], forDocument: messagesCollection(in: chatId).document())
+        var updates: [String: Any] = [
+            "studySession": encodedSession,
+            "lastMessage": "🟢 Study session started",
+            "lastSenderId": userId,
+            "lastMessageTime": FieldValue.serverTimestamp()
+        ]
+        for id in chat.participants where id != userId {
+            updates["unreadCounts.\(id)"] = FieldValue.increment(Int64(1))
+        }
+        batch.updateData(updates, forDocument: chatsCollection.document(chatId))
+        try await batch.commit()
+
+        notifyRecipients(chatId: chatId, senderId: userId, documentId: "session-\(chatId)") { chat, _ in
+            let group = chat.groupName ?? "your group"
+            let about = topic.isEmpty ? "" : " on \(topic)"
+            return ("Study session started", "\(group) is revising\(about) now. Join in and ask your questions!")
+        }
+    }
+
+    /// Ends the session: removes it from the chat and adds an "ended" line with the summary.
+    func endStudySession(_ summary: SessionSummary, in chat: ChatModel, by userId: String) async throws {
+        guard let chatId = chat.id else { return }
+        let encodedSummary = try Firestore.Encoder().encode(summary)
+        let batch = db.batch()
+        batch.setData([
+            "senderId": userId,
+            "text": "Study session ended",
+            "kind": ChatEventKind.sessionEnded.rawValue,
+            "sessionId": summary.sessionId,
+            "summary": encodedSummary,
+            "timestamp": FieldValue.serverTimestamp()
+        ], forDocument: messagesCollection(in: chatId).document())
+        batch.updateData([
+            "studySession": FieldValue.delete(),
+            "lastMessage": "Study session ended",
+            "lastSenderId": userId,
+            "lastMessageTime": FieldValue.serverTimestamp()
+        ], forDocument: chatsCollection.document(chatId))
+        try await batch.commit()
+    }
+
+    func setAnswered(_ answered: Bool, messageId: String, chatId: String) async throws {
+        try await messagesCollection(in: chatId).document(messageId).updateData(["answered": answered])
+    }
+
+    /// Saves the AI summary on the "session ended" line.
+    func saveAISummary(_ sections: [SummarySection], messageId: String, chatId: String) async throws {
+        let encoder = Firestore.Encoder()
+        let encoded = try sections.map { try encoder.encode($0) }
+        try await messagesCollection(in: chatId).document(messageId).updateData(["summary.aiSummary": encoded])
+    }
+
     // MARK: - Unread count
 
     func markAsRead(chatId: String, userId: String) {
@@ -194,10 +287,11 @@ final class ChatService {
                 print("❌ Mark as read failed:", error.localizedDescription)
             }
         }
-        // Opening the chat also marks its notification as read (if there is one)
-        db.collection("users").document(userId).collection("notifications")
-            .document(notificationId(for: chatId))
-            .updateData(["isRead": true]) { _ in }
+        // Opening the chat also marks its notifications as read (if there are any)
+        let notifications = db.collection("users").document(userId).collection("notifications")
+        for id in [notificationId(for: chatId), "session-\(chatId)"] {
+            notifications.document(id).updateData(["isRead": true]) { _ in }
+        }
     }
 
     // MARK: - Mute

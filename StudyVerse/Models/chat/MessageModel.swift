@@ -17,4 +17,11 @@ struct MessageModel: Identifiable, Codable {
     var attachmentURL: String?
     var attachment: ChatAttachment?     // photo or PDF (see ChatAttachment.swift)
     var sharedQuiz: SharedQuiz?         // practice quiz (see SharedQuiz.swift)
+
+    // Study sessions (see StudySession.swift)
+    var kind: ChatEventKind?            // set on "session started / ended" lines
+    var sessionId: String?              // sent during a study session
+    var isQuestion: Bool?               // sent as a ❓ question
+    var answered: Bool?
+    var summary: SessionSummary?        // on the "session ended" line
 }
