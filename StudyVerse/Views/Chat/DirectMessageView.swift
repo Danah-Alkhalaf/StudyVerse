@@ -14,6 +14,8 @@ struct DirectMessageView: View {
     @State private var showsQuizPicker = false
     @State private var openedQuiz: OpenedQuiz?     // a shared quiz you tapped
     @State private var profileUserId: String?      // group chats: tap a sender's avatar
+    @State private var showsQuestions = false      // study session questions
+    @State private var confirmEndSession = false
 
     init(chat: ChatModel) {
         _viewModel = State(initialValue: ChatViewModel(chat: chat, currentUserId: CurrentUser.id))
@@ -26,6 +28,14 @@ struct DirectMessageView: View {
     @ViewBuilder
     private var screen: some View {
         VStack(spacing: 0) {
+            if let session = viewModel.session {
+                StudySessionBar(session: session,
+                                questionCount: viewModel.sessionQuestions.count,
+                                openQuestionCount: viewModel.openQuestionCount,
+                                canEnd: viewModel.canManageSession,
+                                onShowQuestions: { showsQuestions = true },
+                                onEnd: { confirmEndSession = true })
+            }
             messagesList
 
             if let error = viewModel.errorMessage {
@@ -47,6 +57,23 @@ struct DirectMessageView: View {
                     .frame(maxWidth: .infinity)
                     .padding()
                     .overlay(alignment: .top) { Divider() }
+            }
+        }
+        .sheet(isPresented: $showsQuestions) {
+            SessionQuestionsSheet(viewModel: viewModel) { id in
+                showsQuestions = false
+                viewModel.focusedMessageId = id
+            }
+        }
+        .studyPopup(isPresented: $confirmEndSession,
+                    icon: "book.closed",
+                    title: "End the study session?",
+                    message: "The chat will show a summary with the open questions.",
+                    actionTitle: "End Session") {
+            Task {
+                if !(await viewModel.endSession()) {
+                    viewModel.errorMessage = "Couldn't end the session. Check your connection and try again."
+                }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -144,6 +171,12 @@ struct DirectMessageView: View {
                             DayLabel(date: message.timestamp ?? .now)
                         }
                         let isMine = viewModel.isMine(message)
+                        if message.isEvent {
+                            ChatEventRow(message: message) {
+                                await viewModel.createAISummary(for: message)
+                            }
+                            .id(message.id)
+                        } else {
                         MessageBubble(
                             message: message,
                             isMine: isMine,
@@ -155,7 +188,9 @@ struct DirectMessageView: View {
                             onAvatarTap: { profileUserId = message.senderId },
                             onOpenQuiz: { quiz in
                                 openedQuiz = OpenedQuiz(id: message.id ?? UUID().uuidString, quiz: quiz)
-                            }
+                            },
+                            canMarkAnswered: viewModel.canMarkAnswered(message),
+                            onToggleAnswered: { Task { await viewModel.toggleAnswered(message) } }
                         )
                         .background {
                             // Search result: lit up for a moment
@@ -166,6 +201,7 @@ struct DirectMessageView: View {
                             }
                         }
                         .id(message.id)
+                        }
                     }
                 }
                 .padding()
@@ -289,7 +325,25 @@ struct DirectMessageView: View {
             .disabled(viewModel.isSending || viewModel.isPreparingAttachment)
             .accessibilityLabel("Add attachment")
 
-            TextField(viewModel.pendingAttachment == nil && viewModel.pendingQuiz == nil ? "Type a message…" : "Add a caption…",
+            // During a study session: send the next message as a ❓ question
+            if viewModel.session != nil && viewModel.pendingAttachment == nil && viewModel.pendingQuiz == nil {
+                Button {
+                    viewModel.isAskingQuestion.toggle()
+                } label: {
+                    Image(systemName: "questionmark")
+                        .font(.headline)
+                        .foregroundStyle(viewModel.isAskingQuestion ? Color.white : Color.svPurple)
+                        .frame(width: 40, height: 40)
+                        .background(viewModel.isAskingQuestion ? Color.svPurple : Color.svTeal,
+                                    in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Send as a question")
+                .accessibilityAddTraits(viewModel.isAskingQuestion ? .isSelected : [])
+            }
+
+            TextField(viewModel.isAskingQuestion ? "Ask a question…"
+                      : viewModel.pendingAttachment == nil && viewModel.pendingQuiz == nil ? "Type a message…" : "Add a caption…",
                       text: $viewModel.newMessageText, axis: .vertical)
                 .lineLimit(1...5)
                 .padding(.horizontal, 14)
@@ -353,6 +407,10 @@ struct MessageBubble: View {
     var isFromBlockedUser = false
     var onAvatarTap: (() -> Void)? = nil
     var onOpenQuiz: (SharedQuiz) -> Void = { _ in }
+    var canMarkAnswered = false             // study session questions
+    var onToggleAnswered: () -> Void = {}
+
+    private var isQuestion: Bool { message.isQuestion ?? false }
 
     /// A photo, PDF or quiz sits closer to the bubble's edge than plain text.
     private var showsCard: Bool {
@@ -401,6 +459,11 @@ struct MessageBubble: View {
                     } else if let quiz = message.sharedQuiz {
                         SharedQuizCard(shared: quiz, isMine: isMine) { onOpenQuiz(quiz) }
                     }
+                    if isQuestion && !isFromBlockedUser {
+                        Label("Question", systemImage: "questionmark.bubble.fill")
+                            .font(.svMetaBold)
+                            .opacity(0.85)
+                    }
                     if !message.text.isEmpty && !isFromBlockedUser {
                         Text(message.text)
                     }
@@ -411,6 +474,10 @@ struct MessageBubble: View {
                 .background(isMine ? Color.svPurple : Color.svTeal,
                             in: RoundedRectangle(cornerRadius: 16))
 
+                if isQuestion && !isFromBlockedUser {
+                    answeredControl
+                }
+
                 if let time = message.timestamp {
                     Text(time.formatted(date: .omitted, time: .shortened))
                         .font(.svMeta)
@@ -419,6 +486,26 @@ struct MessageBubble: View {
             }
 
             if !isMine { Spacer(minLength: 60) }
+        }
+    }
+
+    /// "✓ Answered", or a "Mark answered" button for the asker, admins and tutors.
+    @ViewBuilder
+    private var answeredControl: some View {
+        let answered = message.answered ?? false
+        if canMarkAnswered {
+            Button(action: onToggleAnswered) {
+                Label(answered ? "Answered" : "Mark answered",
+                      systemImage: answered ? "checkmark.circle.fill" : "checkmark.circle")
+                    .font(.svMetaBold)
+                    .foregroundStyle(answered ? AppTheme.success : Color.svPurple)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(answered ? "Marks the question as open again" : "Marks the question as answered")
+        } else if answered {
+            Label("Answered", systemImage: "checkmark.circle.fill")
+                .font(.svMetaBold)
+                .foregroundStyle(AppTheme.success)
         }
     }
 }

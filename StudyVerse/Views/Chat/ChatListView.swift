@@ -102,7 +102,8 @@ struct ChatsListView: View {
                                         isGroup: chat.isGroup,
                                         photo: chat.groupPhoto,
                                         avatar: viewModel.avatar(for: chat),
-                                        isMuted: viewModel.isMuted(chat)
+                                        isMuted: viewModel.isMuted(chat),
+                                        isLive: chat.isSessionLive
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -224,6 +225,7 @@ struct ChatRow: View {
     var photo: String? = nil
     var avatar: AvatarConfig? = nil
     var isMuted = false         // bell with a line, and a grey badge instead of purple
+    var isLive = false          // a study session is on
 
     var body: some View {
         HStack(spacing: 12) {
@@ -234,6 +236,15 @@ struct ChatRow: View {
                     Text(title)
                         .font(.svRowTitle)
                         .lineLimit(1)
+                    if isLive {
+                        Text("Live")
+                            .font(.svBadge)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(AppTheme.success, in: Capsule())
+                            .accessibilityLabel("Study session live")
+                    }
                     if isMuted {
                         Image(systemName: "bell.slash.fill")
                             .font(.svMeta)

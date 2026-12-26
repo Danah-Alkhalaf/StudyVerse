@@ -20,6 +20,7 @@ struct ChatModel: Identifiable, Codable {
     var admins: [String]?
     var tutorsOnly: Bool?
     var groupPhoto: String?             // small base64 JPEG, see GroupPhoto.swift
+    var studySession: StudySession?     // set while a study session is live (StudySession.swift)
 
     func isMuted(by userId: String) -> Bool {
         mutedBy?.contains(userId) ?? false
