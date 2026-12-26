@@ -17,6 +17,11 @@ import FirebaseAuth
 import FirebaseFirestore
 import Combine
 
+extension Notification.Name {
+    /// Posted when a quest is added from outside the Plan tab.
+    static let studyPlanChanged = Notification.Name("studyPlanChanged")
+}
+
 @MainActor
 final class StudyPlanViewModel: ObservableObject {
     enum State: Equatable { case loading, empty, active, failed(String) }
@@ -28,11 +33,13 @@ final class StudyPlanViewModel: ObservableObject {
     @Published var feedback: FeedbackMessage?
     @Published private(set) var isSaving = false
     @Published private(set) var didLevelUp = false          // hook for Maira's Level Up screen
-    @Published var materials: [String] = []                 // TODO: connect to Dana's materials
+    @Published private(set) var materials: [String] = []    // PDFs the student uploaded in Courses
 
     private let db = Firestore.firestore()
     private let cal = Calendar.current
     private let preview: Bool
+    private var lessonListener: ListenerRegistration?
+    private var isCompleting = false
 
     init(plan: StudyPlan? = nil, tasks: [StudyTask] = [], materials: [String] = [], preview: Bool = false) {
         self.plan = plan
@@ -41,6 +48,8 @@ final class StudyPlanViewModel: ObservableObject {
         self.preview = preview
         if preview { state = plan == nil ? .empty : .active }
     }
+
+    deinit { lessonListener?.remove() }
 
     private var uid: String? { Auth.auth().currentUser?.uid }
     private var userRef: DocumentReference? { uid.map { db.collection("users").document($0) } }
@@ -70,10 +79,11 @@ final class StudyPlanViewModel: ObservableObject {
 
     // MARK: Load
 
-    func load() async {
+    func load(showSpinner: Bool = true) async {
         guard !preview else { return }
         guard let user = userRef else { state = .failed("Please sign in again."); return }
-        state = .loading
+        listenToMaterials()
+        if showSpinner { state = .loading }
         do {
             let planDoc = try await user.collection("studyPlan").document("current").getDocument()
             guard planDoc.exists, let loaded = try? planDoc.data(as: StudyPlan.self) else {
@@ -86,6 +96,25 @@ final class StudyPlanViewModel: ObservableObject {
             state = .active
         } catch {
             state = .failed("Couldn't load your study plan. Check your connection and try again.")
+        }
+    }
+
+    // MARK: Study material
+
+    /// Keeps the material picker up to date with the student's uploaded PDFs
+    /// (users/{uid}/lessons), so a new upload shows up without restarting the app.
+    private func listenToMaterials() {
+        guard !preview, lessonListener == nil, let uid else { return }
+        lessonListener = StudyCourseService.shared.listenToLessons(uid: uid) { [weak self] lessons in
+            let names = lessons
+                .sorted { ($0.createdAt ?? .now) > ($1.createdAt ?? .now) }    // newest first
+                .map(\.fileName)
+            var seen = Set<String>()
+            self?.materials = names.filter { !$0.isEmpty && seen.insert($0).inserted }
+        } onError: { [weak self] _ in
+            self?.lessonListener?.remove()
+            self?.lessonListener = nil                                        // try again on the next load
+            self?.fail("Couldn't load your study materials")
         }
     }
 
@@ -158,33 +187,38 @@ final class StudyPlanViewModel: ObservableObject {
     // MARK: Quests
 
     /// Completed quests stay completed (so XP can't be farmed by un-checking).
+    /// One at a time, so a fast double tap can't reward the same quest twice.
     func complete(_ task: StudyTask) async {
-        guard !task.isDone, let uid, let user = userRef,
-              let id = task.id, let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        guard !task.isDone, !isCompleting, let user = userRef, let id = task.id else { return }
 
         guard cal.startOfDay(for: task.date) <= cal.startOfDay(for: .now) else {
             feedback = FeedbackMessage(kind: .info, title: "Not yet", subtitle: "You can complete this quest on its day.")
             return
         }
+        isCompleting = true; defer { isCompleting = false }
+
+        let others = tasks.filter { $0.id != id && cal.isDate($0.date, inSameDayAs: task.date) }
+        let finishesDay = !others.isEmpty && others.allSatisfy(\.isDone)
+        let xp = task.xpReward + (finishesDay ? 50 : 0)
         do {
-            try await user.collection("studyTasks").document(id).updateData(["isDone": true])
-            tasks[index].isDone = true
-
-            var leveled = try await award(xp: task.xpReward, coins: CoinSource.studyPlanTaskDone.defaultAmount,
-                                          note: task.title, uid: uid)
-            var message = FeedbackMessage.success("Quest completed!", "+\(task.xpReward) XP")
-
-            let sameDay = tasks.filter { cal.isDate($0.date, inSameDayAs: task.date) }
-            if sameDay.count > 1, sameDay.allSatisfy(\.isDone) {
-                let bonus = try await award(xp: 50, coins: 0, note: "All quests done bonus", uid: uid)
-                leveled = leveled || bonus
-                message = .success("All quests done!", "+\(task.xpReward + 50) XP including the bonus")
-            }
-            if leveled { didLevelUp = true }
-            feedback = message
+            let gain = try await XPService.shared.award(
+                .studyPlanTaskDone, xp: xp, coins: CoinSource.studyPlanTaskDone.defaultAmount,
+                note: task.title, minutes: task.minutes,
+                completing: user.collection("studyTasks").document(id))
+            markDone(id)
+            feedback = finishesDay
+                ? FeedbackMessage.success("All quests done!", "+\(xp) XP including the bonus")
+                : FeedbackMessage.success("Quest completed!", "+\(xp) XP")
+            if gain.didLevelUp { didLevelUp = true }
+        } catch XPServiceError.alreadyDone {
+            markDone(id)
         } catch {
             fail("Couldn't save your progress")
         }
+    }
+
+    private func markDone(_ id: String) {
+        if let index = tasks.firstIndex(where: { $0.id == id }) { tasks[index].isDone = true }
     }
 
     func addSession(kind: StudyTaskKind, weekdayIndex: Int, minutes: Int) async -> Bool {
@@ -241,6 +275,7 @@ final class StudyPlanViewModel: ObservableObject {
             let saved = try await save(newTasks, in: user)
             tasks = Self.sorted(tasks + saved)
             _ = plan
+            NotificationCenter.default.post(name: .studyPlanChanged, object: nil)
             feedback = .success("Quiz added to your plan!",
                                 "\(title) · \(dueDate.formatted(.dateTime.weekday(.wide).hour().minute()))")
             return true
@@ -279,11 +314,5 @@ final class StudyPlanViewModel: ObservableObject {
             ids[start..<min(start + 400, ids.count)].forEach { batch.deleteDocument(collection.document($0)) }
             try await batch.commit()
         }
-    }
-
-    /// XP, coins, streak and leaderboard are all handled by XPService. Returns true if the student leveled up.
-    private func award(xp: Int, coins: Int, note: String, uid: String) async throws -> Bool {
-        let gain = try await XPService.shared.award(.studyPlanTaskDone, xp: xp, coins: coins, note: note)
-        return gain.didLevelUp
     }
 }

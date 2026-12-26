@@ -20,6 +20,9 @@ struct MainTabView: View {
     /// Screens can hide the navbar (see FloatingTabBarVisibility.swift). Malak
     @State private var tabBarState = FloatingTabBarState()
     @State private var isKeyboardVisible = false
+    /// Level-up popup (Fatima).
+    @State private var newLevel = 1
+    @State private var showLevelUp = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The logged-in user (passed down from RootView).
@@ -80,6 +83,12 @@ struct MainTabView: View {
         .sheet(isPresented: $companion.isChatOpen) {
             CompanionChatView(companion: companion)
         }
+        // Level-up popup (Fatima)
+        .onReceive(NotificationCenter.default.publisher(for: .studentLeveledUp)) { note in
+            newLevel = note.userInfo?["level"] as? Int ?? newLevel
+            showLevelUp = true
+        }
+        .sheet(isPresented: $showLevelUp) { LevelUpView(level: newLevel) }
         .task {
             try? await Task.sleep(for: .seconds(0.8))   // let Home load first
             companion.showTourIfNeeded()

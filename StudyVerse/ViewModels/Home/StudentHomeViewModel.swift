@@ -164,11 +164,22 @@ final class StudentHomeViewModel: ObservableObject {
                 }
             })
 
-        // Unread count for the bell badge
+        // Ask for notification permission once, if any reminder is switched on.
+        Task {
+            guard NotificationSettings.load().anyEnabled else { return }
+            if await NotificationService.shared.requestAuthorizationIfNeeded() {
+                await NotificationService.shared.refreshReminders()
+            }
+        }
+
+        // Unread count for the bell badge (a new notification may be a new quiz)
         listeners.append(userRef.collection("notifications")
             .whereField("isRead", isEqualTo: false)
             .addSnapshotListener { [weak self] snapshot, _ in
-                Task { @MainActor [weak self] in self?.unreadCount = snapshot?.documents.count ?? 0 }
+                Task { @MainActor [weak self] in
+                    self?.unreadCount = snapshot?.documents.count ?? 0
+                    await NotificationService.shared.refreshReminders()
+                }
             })
     }
 }
