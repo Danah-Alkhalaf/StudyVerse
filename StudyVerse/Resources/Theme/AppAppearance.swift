@@ -5,7 +5,7 @@
 //  Branch: Settings-View
 //  Owner: Maira Zaman
 //
-//  The app-wide theme (Light / Dark / System) and accent colour.
+//  The app-wide theme (Light / Dark) and accent colour.
 //  SettingsView changes it; the app's root view applies it with ONE line:
 //
 //      WindowGroup { RootView().studyverseAppearance() }
@@ -77,14 +77,7 @@ final class AppAppearance {
         didSet { UserDefaults.standard.set(accent.rawValue, forKey: Keys.accent) }
     }
 
-    /// nil = follow the iPhone's own setting (System).
-    var colorScheme: ColorScheme? {
-        switch theme {
-        case .light:  return .light
-        case .dark:   return .dark
-        case .system: return nil
-        }
-    }
+    var colorScheme: ColorScheme { theme == .dark ? .dark : .light }
 
     private enum Keys {
         static let theme = "studyverse.theme"
@@ -119,6 +112,7 @@ final class AppAppearance {
         }
         theme = settings.theme
         accent = AccentOption(saved: settings.accentColor)
+        NotificationService.shared.setSound(settings.notificationSound)
         return settings
     }
 }

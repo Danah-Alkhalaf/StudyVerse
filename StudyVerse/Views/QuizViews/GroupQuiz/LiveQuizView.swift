@@ -149,7 +149,9 @@ struct LiveQuizView: View {
 
             TimerPill(timer: viewModel.timer)
 
-            QuizAvatarView(initials: player.initials, size: 38, color: Theme.yellow)
+            SavedAvatarView(userID: store.userID, size: 38) {
+                QuizAvatarView(initials: player.initials, size: 38, color: Theme.yellow)
+            }
         }
     }
 

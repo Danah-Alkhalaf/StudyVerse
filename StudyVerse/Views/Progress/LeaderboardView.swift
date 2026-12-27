@@ -74,7 +74,7 @@ struct LeaderboardView: View {
             ForEach(Array(viewModel.rest.enumerated()), id: \.element.id) { index, entry in
                 HStack(spacing: 12) {
                     Text("\(index + 4)").font(.subheadline.bold()).frame(width: 24)
-                    InitialsAvatar(name: entry.name)
+                    SavedAvatarView(userID: entry.id, size: 40) { InitialsAvatar(name: entry.name) }
                     Text(entry.name).font(.subheadline.weight(.medium)).lineLimit(1)
                     Spacer()
                     Text("\(entry.xp.formatted()) XP").font(.subheadline.bold())
@@ -93,8 +93,10 @@ struct LeaderboardView: View {
     private func youRow(rank: Int) -> some View {
         HStack(spacing: 12) {
             Text("\(rank)").font(.subheadline.bold()).frame(width: 24)
-            Text("U").font(.footnote.bold()).foregroundStyle(AppTheme.primary)
-                .frame(width: 40, height: 40).background(AppTheme.surface, in: Circle())
+            SavedAvatarView(userID: AvatarCache.currentUserID, size: 40) {
+                Text("U").font(.footnote.bold()).foregroundStyle(AppTheme.primary)
+                    .frame(width: 40, height: 40).background(AppTheme.surface, in: Circle())
+            }
             Text("You").font(.subheadline.weight(.semibold))
             Spacer()
             Text("\(viewModel.myXP.formatted()) XP").font(.subheadline.bold())
@@ -158,7 +160,9 @@ private struct Podium: View {
             if rank == 1 {
                 Image(systemName: "crown.fill").foregroundStyle(AppTheme.coin)
             }
-            InitialsAvatar(name: entry.name, size: rank == 1 ? .title3 : .subheadline)
+            SavedAvatarView(userID: entry.id, size: 40) {
+                InitialsAvatar(name: entry.name, size: rank == 1 ? .title3 : .subheadline)
+            }
                 .scaleEffect(rank == 1 ? 1.3 : 1)
                 .padding(.bottom, rank == 1 ? 6 : 0)
             Text(entry.name).font(.footnote.weight(.semibold)).lineLimit(1)

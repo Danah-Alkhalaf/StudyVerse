@@ -26,6 +26,7 @@ final class AvatarService {
         do {
             let fields = try Firestore.Encoder().encode(avatar)
             try await db.collection("users").document(uid).updateData(["avatar": fields])
+            AvatarCache.shared.set(avatar, for: uid)      // shows on every screen straight away
         } catch {
             throw Self.friendly(error)
         }

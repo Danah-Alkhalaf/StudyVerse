@@ -178,7 +178,9 @@ struct QuizQuestionView: View {
             TimerPill(timer: viewModel.timer)
 
             if assignment == nil {
-                QuizAvatarView(initials: player.initials, size: 38, color: Theme.yellow)
+                SavedAvatarView(userID: AvatarCache.currentUserID, size: 38) {
+                    QuizAvatarView(initials: player.initials, size: 38, color: Theme.yellow)
+                }
             }
         }
     }
