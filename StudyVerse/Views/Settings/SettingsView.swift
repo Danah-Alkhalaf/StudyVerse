@@ -5,8 +5,8 @@
 //  Branch: Settings-View
 //  Owner: Maira Zaman
 //
-//  Appearance (Light / Dark / System), accent colour swatches,
-//  notifications toggle, sound toggle + volume slider.
+//  Appearance (Light / Dark), accent colour swatches,
+//  notifications toggle, notification sound toggle.
 //  Every change saves itself to users/{uid}.settings and shows "Saved".
 //
 
@@ -58,7 +58,6 @@ struct SettingsView: View {
                         appearanceSection
                         accentSection
                         notificationsSection
-                        soundSection
                     }
                     .padding(.horizontal, AppTheme.screenPadding)
                     .padding(.vertical, AppTheme.spacing)
@@ -79,7 +78,6 @@ struct SettingsView: View {
             HStack(spacing: 4) {
                 themeOption(.light, title: "Light", icon: "sun.max.fill")
                 themeOption(.dark, title: "Dark", icon: "moon.fill")
-                themeOption(.system, title: "System", icon: "circle.lefthalf.filled")
             }
             .padding(4)
             .background(AppTheme.cardInner,
@@ -146,45 +144,29 @@ struct SettingsView: View {
 
     private var notificationsSection: some View {
         SettingsCard(title: "Notifications") {
-            Toggle(isOn: $viewModel.notifications) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Push notifications")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                    Text("Quiz reminders, study plan tasks and messages.")
-                        .font(.footnote)
-                        .foregroundStyle(AppTheme.textSecondary)
-                }
-            }
-            .tint(AppTheme.primary)
-        }
-    }
-
-    private var soundSection: some View {
-        SettingsCard(title: "Sound") {
             VStack(spacing: 12) {
-                Toggle(isOn: $viewModel.soundOn.animation()) {
-                    Text("Sound effects")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
+                Toggle(isOn: $viewModel.notifications) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Push notifications")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("Quiz reminders, study plan tasks and messages.")
+                            .font(.footnote)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
                 }
                 .tint(AppTheme.primary)
-
-                if viewModel.soundOn {
-                    HStack(spacing: 12) {
-                        Image(systemName: "speaker.fill")
+                Toggle(isOn: $viewModel.notificationSound) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Notification sound")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("Play a sound with reminders. Off = silent.")
+                            .font(.footnote)
                             .foregroundStyle(AppTheme.textSecondary)
-                            .accessibilityHidden(true)
-                        Slider(value: $viewModel.volume, in: 0.05...1)
-                            .tint(AppTheme.primary)
-                            .accessibilityLabel("Volume")
-                            .accessibilityValue("\(Int(viewModel.volume * 100)) percent")
-                        Image(systemName: "speaker.wave.3.fill")
-                            .foregroundStyle(AppTheme.textSecondary)
-                            .accessibilityHidden(true)
                     }
-                    .transition(.opacity)
                 }
+                .tint(AppTheme.primary)
             }
         }
     }

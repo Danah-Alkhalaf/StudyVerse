@@ -177,12 +177,14 @@ private struct TutorPodium: View {
             if rank == 1 {
                 Image(systemName: "crown.fill").font(.subheadline).foregroundStyle(AppTheme.coin)
             }
-            Text(String(student.name.prefix(1)).uppercased())
-                .font(rank == 1 ? .title3.weight(.semibold) : .subheadline.weight(.semibold))
-                .foregroundStyle(AppTheme.textPrimary)
-                .frame(width: rank == 1 ? 56 : 44, height: rank == 1 ? 56 : 44)
-                .background(AppTheme.avatarFill, in: Circle())
-                .accessibilityHidden(true)
+            SavedAvatarView(userID: student.id, size: rank == 1 ? 56 : 44) {
+                Text(String(student.name.prefix(1)).uppercased())
+                    .font(rank == 1 ? .title3.weight(.semibold) : .subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .frame(width: rank == 1 ? 56 : 44, height: rank == 1 ? 56 : 44)
+                    .background(AppTheme.avatarFill, in: Circle())
+                    .accessibilityHidden(true)
+            }
             Text(student.name).font(.caption.weight(.semibold)).lineLimit(1)
             Text("\(student.xp.formatted()) XP").font(.caption).foregroundStyle(AppTheme.textSecondary)
 

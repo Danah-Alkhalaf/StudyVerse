@@ -125,7 +125,7 @@ extension PetConfig {
 // MARK: - Settings
 
 struct UserSettings: Codable, Equatable {
-    enum Theme: String, Codable { case light, dark, system }
+    enum Theme: String, Codable { case light, dark }
 
     /// 2 = Light + Teal became the defaults. Accounts saved before that have no
     /// settingsVersion field (read as 1) and are upgraded once (see `upgraded`).
@@ -134,12 +134,19 @@ struct UserSettings: Codable, Equatable {
     var theme: Theme = .light
     var accentColor: String = "teal"
     var notifications: Bool = true
-    var volume: Double = 0.8
+    var volume: Double = 0.8              // only on (> 0) / off (0): see notificationSound
     var settingsVersion: Int = UserSettings.currentVersion
+
+    /// Settings -> "Notification sound". Kept in the existing `volume` field, so
+    /// accounts already saved (and older app versions) keep working.
+    var notificationSound: Bool {
+        get { volume > 0 }
+        set { volume = newValue ? 0.8 : 0 }
+    }
 
     /// For an account saved before version 2: the same settings with Light + Teal
     /// and the current version, to save once. nil when nothing needs to change, so
-    /// what a version-2 user chose (including System) is kept.
+    /// what a version-2 user chose is kept.
     var upgraded: UserSettings? {
         guard settingsVersion < Self.currentVersion else { return nil }
         var copy = self
@@ -155,7 +162,8 @@ struct UserSettings: Codable, Equatable {
 extension UserSettings {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        theme           = try c.decode(Theme.self, forKey: .theme)
+        // "system" was removed: a saved "system" (or anything unknown) is Light.
+        theme           = Theme(rawValue: try c.decode(String.self, forKey: .theme)) ?? .light
         accentColor     = try c.decode(String.self, forKey: .accentColor)
         notifications   = try c.decode(Bool.self, forKey: .notifications)
         volume          = try c.decode(Double.self, forKey: .volume)

@@ -24,6 +24,13 @@ struct GroupRankingCard: View {
         store.group(id: groupID)?.name(of: store.userID) ?? player.name
     }
 
+    /// The ranking only has names, so find the player's uid in the group
+    /// (nil if two players share a name: they keep their initials).
+    private func userID(named name: String) -> String? {
+        let matches = store.group(id: groupID)?.members.filter { $0.name == name } ?? []
+        return matches.count == 1 ? matches[0].id : nil
+    }
+
     var body: some View {
         let ranking = ranking
 
@@ -45,7 +52,8 @@ struct GroupRankingCard: View {
 
             VStack(spacing: 8) {
                 ForEach(ranking.players) { ranked in
-                    RankingRow(player: ranked, isMe: ranked.name == myName)
+                    RankingRow(player: ranked, isMe: ranked.name == myName,
+                               userID: userID(named: ranked.name))
                 }
             }
 
@@ -66,13 +74,16 @@ struct GroupRankingCard: View {
 struct RankingRow: View {
     let player: RankedPlayer
     let isMe: Bool
+    var userID: String? = nil          // for their saved avatar
 
     var body: some View {
         HStack(spacing: 12) {
             placeBadge
 
-            QuizAvatarView(initials: LobbyView.initials(for: player.name), size: 36,
-                           color: isMe ? Theme.yellow : Theme.sky)
+            SavedAvatarView(userID: userID, size: 36) {
+                QuizAvatarView(initials: LobbyView.initials(for: player.name), size: 36,
+                               color: isMe ? Theme.yellow : Theme.sky)
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(isMe ? "You" : player.name)

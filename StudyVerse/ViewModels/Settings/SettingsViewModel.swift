@@ -9,9 +9,8 @@
 //  (half a second after the last change) with a "Saved" toast.
 //  Appearance and accent are applied to the whole app straight away.
 //
-//  Volume: Firestore only stores `volume` (0...1). Sound OFF is saved as 0;
-//  the last slider level is remembered on the phone so turning sound back
-//  on restores it.
+//  Notification sound is also handed to NotificationService, which uses it
+//  for every reminder (new ones and those already scheduled).
 //
 
 import Foundation
@@ -37,20 +36,15 @@ final class SettingsViewModel {
     var notifications = true {
         didSet { guard isReady, notifications != oldValue else { return }; scheduleSave() }
     }
-    var soundOn = true {
-        didSet { guard isReady, soundOn != oldValue else { return }; scheduleSave() }
-    }
-    var volume: Double = 0.8 {
-        didSet { guard isReady, volume != oldValue else { return }
-                 if volume > 0 { UserDefaults.standard.set(volume, forKey: Self.lastVolumeKey) }
-                 scheduleSave() }
+    var notificationSound = true {
+        didSet { guard isReady, notificationSound != oldValue else { return }
+                 NotificationService.shared.setSound(notificationSound); scheduleSave() }
     }
 
     private var isReady = false            // ignore didSet while loading
     private var saveTask: Task<Void, Never>?
     private let auth: AuthenticationService
     private let service: SettingsService
-    private static let lastVolumeKey = "studyverse.lastVolume"
 
     init(previewSettings: UserSettings? = nil,
          auth: AuthenticationService? = nil,
@@ -79,9 +73,7 @@ final class SettingsViewModel {
         theme = settings.theme
         accent = AccentOption(saved: settings.accentColor)
         notifications = settings.notifications
-        soundOn = settings.volume > 0
-        let remembered = UserDefaults.standard.double(forKey: Self.lastVolumeKey)
-        volume = settings.volume > 0 ? settings.volume : (remembered > 0 ? remembered : 0.8)
+        notificationSound = settings.notificationSound
         state = .loaded
         isReady = true
     }
@@ -90,14 +82,14 @@ final class SettingsViewModel {
 
     /// What gets written to Firestore.
     var currentSettings: UserSettings {
-        UserSettings(theme: theme,
-                     accentColor: accent.rawValue,
-                     notifications: notifications,
-                     volume: soundOn ? volume : 0)
+        var settings = UserSettings(theme: theme,
+                                    accentColor: accent.rawValue,
+                                    notifications: notifications)
+        settings.notificationSound = notificationSound
+        return settings
     }
 
-    /// Waits until the user stops changing things (e.g. dragging the
-    /// slider), then saves once.
+    /// Waits until the user stops changing things, then saves once.
     private func scheduleSave() {
         saveTask?.cancel()
         saveTask = Task { [weak self] in

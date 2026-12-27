@@ -118,11 +118,13 @@ struct StudentHomeView: View {
     private var profileCard: some View {
         NavigationLink(value: HomeRoute.profile) {
             HStack(spacing: 14) {
-                Image(systemName: "person")
-                    .font(.title2)
-                    .foregroundStyle(AppTheme.primary)
-                    .frame(width: 56, height: 56)
-                    .background(AppTheme.cardInner, in: Circle())
+                SavedAvatarView(userID: AvatarCache.currentUserID, size: 56) {
+                    Image(systemName: "person")
+                        .font(.title2)
+                        .foregroundStyle(AppTheme.primary)
+                        .frame(width: 56, height: 56)
+                        .background(AppTheme.cardInner, in: Circle())
+                }
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -201,7 +203,7 @@ struct StudentHomeView: View {
                     ForEach(Array(viewModel.topThree.enumerated()), id: \.element.id) { index, entry in
                         HStack(spacing: 12) {
                             Text("\(index + 1)").font(.subheadline.bold()).frame(width: 20)
-                            InitialsAvatar(name: entry.name)
+                            SavedAvatarView(userID: entry.id, size: 40) { InitialsAvatar(name: entry.name) }
                             Text(entry.name).font(.subheadline.weight(.medium)).lineLimit(1)
                             Spacer()
                             Text("\(entry.xp.formatted()) XP").font(.subheadline.bold())

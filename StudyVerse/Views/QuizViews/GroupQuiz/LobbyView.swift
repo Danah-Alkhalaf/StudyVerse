@@ -264,6 +264,7 @@ struct LobbyView: View {
                         let member = group.members[slot]
                         let isMe = member.id == store.userID
                         let slotView = PlayerSlot(
+                            userID: member.id,
                             name: isMe ? "You" : member.name,
                             initials: isMe ? player.initials : Self.initials(for: member.name),
                             isHost: group.isHost(member.id),
@@ -496,6 +497,7 @@ struct InfoChip: View {
 
 // MARK: - A player who joined
 struct PlayerSlot: View {
+    let userID: String
     let name: String
     let initials: String
     let isHost: Bool
@@ -503,7 +505,9 @@ struct PlayerSlot: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            QuizAvatarView(initials: initials, size: 56, color: isMe ? Theme.yellow : Theme.sky)
+            SavedAvatarView(userID: userID, size: 56) {
+                QuizAvatarView(initials: initials, size: 56, color: isMe ? Theme.yellow : Theme.sky)
+            }
                 .overlay(alignment: .topTrailing) {
                     if isHost {
                         Image(systemName: "crown.fill")

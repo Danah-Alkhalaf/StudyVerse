@@ -199,13 +199,35 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
         center.removePendingNotificationRequests(withIdentifiers: ["\(prefix)streak"])
     }
 
+    // MARK: Sound (Settings -> Notification sound)
+
+    private static let soundKey = "studyverse.notificationSound"
+
+    /// Saved on the phone, so reminders scheduled offline follow it too. On by default.
+    private var soundOn: Bool { UserDefaults.standard.object(forKey: Self.soundKey) as? Bool ?? true }
+
+    /// Saves the choice and applies it to the reminders that are already scheduled.
+    func setSound(_ isOn: Bool) {
+        guard isOn != soundOn else { return }
+        UserDefaults.standard.set(isOn, forKey: Self.soundKey)
+        Task {
+            for request in await center.pendingNotificationRequests() where request.identifier.hasPrefix(prefix) {
+                guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { continue }
+                content.sound = soundOn ? .default : nil
+                // Same id: replaces the old request.
+                try? await center.add(UNNotificationRequest(identifier: request.identifier, content: content,
+                                                            trigger: request.trigger))
+            }
+        }
+    }
+
     // MARK: Helpers
 
     private func add(id: String, title: String, body: String, components: DateComponents, repeats: Bool) async {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        content.sound = soundOn ? .default : nil          // Settings -> Notification sound
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: repeats)
         try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }

@@ -212,12 +212,14 @@ struct StudentRankRow: View {
                     if rank == 1 { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(AppTheme.primary) }
                 }
 
-            Text(String(student.name.prefix(1)).uppercased())
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(AppTheme.textPrimary)
-                .frame(width: 40, height: 40)
-                .background(AppTheme.avatarFill, in: Circle())
-                .accessibilityHidden(true)
+            SavedAvatarView(userID: student.id, size: 40) {
+                Text(String(student.name.prefix(1)).uppercased())
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .frame(width: 40, height: 40)
+                    .background(AppTheme.avatarFill, in: Circle())
+                    .accessibilityHidden(true)
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(student.name).font(.subheadline.weight(.semibold)).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
