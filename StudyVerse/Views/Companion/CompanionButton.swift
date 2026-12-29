@@ -61,6 +61,8 @@ struct CompanionButton: View {
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { bobs = true }
         }
+        // Load the materials in the background, so the chat is ready when it opens.
+        .task { await companion.loadLibrary() }
     }
 }
 

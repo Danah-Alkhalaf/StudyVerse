@@ -147,7 +147,7 @@ struct CompanionChatView: View {
                     if companion.isThinking {
                         thinkingBubble.id("thinking")
                     }
-                    if companion.messages.count <= 2 && !companion.isThinking {
+                    if companion.messages.count <= 2 && !companion.isAnswering {
                         suggestionList
                     }
                 }
@@ -159,7 +159,10 @@ struct CompanionChatView: View {
             .onChange(of: companion.messages.count) { _, _ in
                 withAnimation { proxy.scrollTo(companion.messages.last?.id, anchor: .bottom) }
             }
-            .onChange(of: companion.isThinking) { _, thinking in
+            .onChange(of: companion.messages.last?.text) { _, _ in
+                            proxy.scrollTo(companion.messages.last?.id, anchor: .bottom)
+                        }
+                        .onChange(of: companion.isThinking) { _, thinking in
                 if thinking { withAnimation { proxy.scrollTo("thinking", anchor: .bottom) } }
             }
         }

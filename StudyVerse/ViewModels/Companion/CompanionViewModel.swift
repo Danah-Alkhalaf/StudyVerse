@@ -32,7 +32,10 @@ final class CompanionViewModel {
     // Chat
     private(set) var messages: [CompanionMessage] = []
     var draft = ""
+    /// true until the first words of an answer arrive (shows the dots).
     private(set) var isThinking = false
+    /// true until the whole answer has arrived (no new question meanwhile).
+    private(set) var isAnswering = false
     var isChatOpen = false
 
     // Materials
@@ -64,17 +67,18 @@ final class CompanionViewModel {
 
     // MARK: - What the pet answers from
 
-    /// The materials sent with the next question.
+    /// The materials sent with the next question. One material: its whole text.
+    /// All of them: a short version of each, so answers stay fast.
     var activeMaterials: [CompanionMaterial] {
         switch focus {
         case .source(let id):
             if let source = library.first(where: { $0.id == id }) { return [source.material] }
-            return library.map(\.material)
+            return library.map(\.briefMaterial)
         case .all:
-            return library.map(\.material)
+            return library.map(\.briefMaterial)
         case .automatic:
             if let screenMaterial { return [screenMaterial] }
-            return library.map(\.material)
+            return library.map(\.briefMaterial)
         }
     }
 
@@ -107,7 +111,7 @@ final class CompanionViewModel {
     }
 
     var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isThinking
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isAnswering
     }
 
     var suggestions: [String] {
@@ -159,25 +163,74 @@ final class CompanionViewModel {
 
     func send(_ text: String? = nil) async {
         let question = (text ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isThinking else { return }
+        guard !question.isEmpty, !isAnswering else { return }
         draft = ""
         let history = messages
         messages.append(CompanionMessage(sender: .user, text: question))
-        isThinking = true
-        defer { isThinking = false }
 
+        // Common app questions are answered straight away, without asking Gemini.
+        if let instant = instantAnswer(for: question) {
+            messages.append(CompanionMessage(sender: .pet, text: instant))
+            return
+        }
+
+        isThinking = true
+        isAnswering = true
+        defer { isThinking = false; isAnswering = false }
         if libraryLoadedAt == nil { await loadLibrary() }
+
+        // The answer's bubble appears with the first words and fills in as Gemini writes.
+        var answerIndex: Int?
 
         do {
             let answer = try await CompanionService.shared.reply(
                 to: question, history: Array(history.dropFirst()),   // skip the greeting
-                role: user.role, petName: petName, materials: activeMaterials)
-            messages.append(answer)
+                role: user.role, petName: petName, materials: activeMaterials) { [weak self] partial in
+                    guard let self else { return }
+                    if let index = answerIndex, self.messages.indices.contains(index) {
+                        self.messages[index].text = partial
+                    } else {
+                        self.isThinking = false                       // the dots make way for the words
+                        self.messages.append(CompanionMessage(sender: .pet, text: partial))
+                        answerIndex = self.messages.count - 1
+                    }
+                }
+            if let index = answerIndex, messages.indices.contains(index) {
+                messages[index].text = answer.text            // same bubble, final text
+                messages[index].isRefusal = answer.isRefusal
+            } else {
+                messages.append(answer)
+            }
         } catch {
             let reason = (error as? LocalizedError)?.errorDescription ?? "Something went wrong."
-            messages.append(CompanionMessage(sender: .pet, text: "Oops, I couldn't answer that. \(reason)",
-                                             isRefusal: true))
+            let oops = CompanionMessage(sender: .pet, text: "Oops, I couldn't answer that. \(reason)", isRefusal: true)
+            if let index = answerIndex, messages.indices.contains(index) {
+                messages[index].text = oops.text
+                messages[index].isRefusal = true
+            } else {
+                messages.append(oops)
+            }
         }
+    }
+
+    /// Ready answers for the suggested app questions (shown instantly).
+    private func instantAnswer(for question: String) -> String? {
+        let answers: [String: String] = user.role == .tutor ? [
+            "How do I create a channel?":
+                "Open the Channels tab, go into a course and tap Create Channel. Give it a name, then share its join code with your students so they can join from Chats → Channels. 🐾",
+            "How do I assign a quiz?":
+                "Open a material in your channel, go to the Quiz tab and generate the quiz. Then tap Assign to Channel: set the start and end time, seconds per question and hint cost, and students will see it when it opens.",
+            "Can I edit the generated notes?":
+                "Yes! On the Generated Material screen tap Edit, change any note, summary, card or question, then tap Save. Students see the saved version."
+        ] : [
+            "How do I join a channel?":
+                "Go to the Chats tab and switch to Channels. Tap the + button and enter the code your tutor gave you. The channel's materials and quizzes will show up there. 🐾",
+            "How do I earn coins?":
+                "You earn coins by finishing study plan quests and channel quizzes (a perfect score gives extra), and you get bonus coins when you level up. Spend them in the Shop from your profile.",
+            "How does the study plan work?":
+                "Open the Plan tab and create a plan with a goal and a date. You get daily quests that give XP. Finish all of a day's quests for +50 bonus XP and to keep your streak going."
+        ]
+        return answers[question]
     }
 
     func clearChat() {
