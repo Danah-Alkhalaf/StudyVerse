@@ -12,7 +12,7 @@
 //                (PDF text in users/{uid}/lessons/{id}/source/text)
 //    Tutors    • materials in the channels they teach
 //
-//  One-time reads (no listeners), done when the chat opens.
+//  One-time reads (no listeners), done when the pet first appears.
 //
 
 import Foundation
@@ -27,9 +27,14 @@ struct CompanionSource: Identifiable, Equatable {
     let title: String
     /// Where it comes from, e.g. "Ict · It 6023" (channel) or "Networks" (course).
     let group: String
+    /// The whole PDF text (used when the user picks this one material).
     let text: String
+    /// A short version: summary and notes, or the start of the text
+    /// (used when the pet looks at all materials at once, so answers stay fast).
+    let brief: String
 
     var material: CompanionMaterial { CompanionMaterial(title: title, text: text, group: group) }
+    var briefMaterial: CompanionMaterial { CompanionMaterial(title: title, text: brief, group: group) }
 }
 
 @MainActor
@@ -75,7 +80,9 @@ final class CompanionLibraryService {
                 sources.append(CompanionSource(id: "channel:\(channelId):\(materialId)", kind: .channel,
                                                title: material.title,
                                                group: "\(channel.name) · \(channel.courseName)",
-                                               text: text))
+                                               text: text,
+                                               brief: Self.brief(text: text, notes: material.notes ?? [],
+                                                                 summary: material.summary ?? [])))
             }
         }
         return sources.sorted { $0.group == $1.group ? $0.title < $1.title : $0.group < $1.group }
@@ -103,12 +110,22 @@ final class CompanionLibraryService {
             sources.append(CompanionSource(id: "lesson:\(lessonId)", kind: .course,
                                            title: lesson.title,
                                            group: courseNames[lesson.courseId] ?? "My courses",
-                                           text: text))
+                                           text: text,
+                                           brief: Self.brief(text: text, notes: lesson.notes,
+                                                             summary: lesson.summary)))
         }
         return sources.sorted { $0.group == $1.group ? $0.title < $1.title : $0.group < $1.group }
     }
 
     // MARK: Text
+
+    /// Summary + notes when they exist (they already cover the whole PDF), otherwise the start of the text.
+    static func brief(text: String, notes: [NoteSection], summary: [SummarySection]) -> String {
+        let summaryText = summary.map { "\($0.label)\n\($0.text)" }
+        let notesText = notes.map { "\($0.heading)\n" + $0.points.joined(separator: "\n") }
+        let generated = (summaryText + notesText).joined(separator: "\n\n")
+        return String((generated.isEmpty ? text : generated).prefix(3_000))
+    }
 
     /// The PDF text, or the notes and summary when there is no text.
     static func text(original: String?, notes: [NoteSection], summary: [SummarySection]) -> String {
