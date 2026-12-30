@@ -19,11 +19,20 @@ struct QuizDetailsView: View {
     var submittedResult: QuizResultModel? = nil
     /// true while ChannelQuizFlow is still checking for a saved attempt.
     var isCheckingAttempt = false
+    /// The student already saw these details on the material's Quiz tab and tapped Start:
+    /// go straight to the first question (once we know they haven't taken it yet).
+    var startsImmediately = false
 
     @Environment(\.quizHistory) private var history
     @State private var startQuiz = false
     @State private var showResults = false
     @State private var now = Date()
+    @State private var didAutoStart = false
+
+    /// Still deciding whether to skip this page (no flash of the details screen).
+    private var isOpeningQuiz: Bool {
+        startsImmediately && !didAutoStart && isCheckingAttempt
+    }
 
     private var status: QuizModel.Status { quiz.status(at: now) }
 
@@ -80,6 +89,20 @@ struct QuizDetailsView: View {
             old == .scheduled && new == .open
         }
         .animation(.easeOut(duration: 0.25), value: status)
+        .overlay {
+            if isOpeningQuiz {
+                ZStack {
+                    AppBackground()
+                    VStack(spacing: 12) {
+                        ProgressView().tint(Theme.indigo)
+                        Text("Opening the quiz…")
+                            .scaledFont(size: 15, weight: .semibold)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+        }
+        .onChange(of: isCheckingAttempt, initial: true) { _, _ in autoStartIfNeeded() }
         .navigationDestination(isPresented: $startQuiz) {
             QuizQuestionView(
                 quiz: quiz,
@@ -100,6 +123,17 @@ struct QuizDetailsView: View {
                 )
             }
         }
+    }
+
+    /// Skips this page when the student came from the Quiz tab's Start: only if the
+    /// quiz is open and they haven't taken it (otherwise this page explains why).
+    private func autoStartIfNeeded() {
+        guard startsImmediately, !didAutoStart, canStart, !isCheckingAttempt else { return }
+        didAutoStart = true
+        guard myResult == nil, quiz.status() == .open, quiz.questionCount > 0 else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true      // open the question without sliding past this page
+        withTransaction(transaction) { startQuiz = true }
     }
 
     // MARK: - Title, channel, status

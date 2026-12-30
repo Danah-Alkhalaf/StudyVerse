@@ -43,6 +43,13 @@ struct ChannelQuizResultsView: View {
         QuizRanking(entries: attempts.map { QuizRanking.Entry(playerName: $0.studentName, result: $0.result) })
     }
 
+    /// The ranking only has names, so find the student's uid for their avatar
+    /// (nil if two students share a name: they keep their initials).
+    private func studentID(named name: String) -> String? {
+        let matches = attempts.filter { $0.studentName == name }
+        return matches.count == 1 ? matches[0].studentID : nil
+    }
+
     /// Students in the channel who haven't submitted.
     private var notSubmitted: [ChannelMemberModel] {
         let done = Set(attempts.map(\.studentID))
@@ -166,7 +173,7 @@ struct ChannelQuizResultsView: View {
 
             VStack(spacing: 8) {
                 ForEach(ranking.players) { player in
-                    RankingRow(player: player, isMe: false)
+                    RankingRow(player: player, isMe: false, userID: studentID(named: player.name))
                 }
             }
         }
@@ -208,7 +215,9 @@ struct ChannelQuizResultsView: View {
 
             ForEach(notSubmitted) { member in
                 HStack(spacing: 10) {
-                    QuizAvatarView(initials: member.initials, size: 32)
+                    SavedAvatarView(userID: member.id, size: 32) {
+                        QuizAvatarView(initials: member.initials, size: 32)
+                    }
                     Text(member.fullName)
                         .scaledFont(size: 15, weight: .semibold)
                     Spacer()

@@ -52,7 +52,9 @@ struct ReminderDetailView: View {
         .studyverseBackground()
         .toolbar(.hidden, for: .navigationBar)
         .fullScreenCover(item: $openedQuiz) { opened in
-            ChannelQuizFlow(quiz: opened.quiz, channel: opened.channel, student: opened.student) {
+            // Start Quiz goes straight to the first question (this page already showed the details).
+            ChannelQuizFlow(quiz: opened.quiz, channel: opened.channel, student: opened.student,
+                            startsImmediately: opened.quiz.status() == .open) {
                 openedQuiz = nil
             }
         }

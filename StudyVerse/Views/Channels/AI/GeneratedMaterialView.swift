@@ -16,6 +16,7 @@ struct GeneratedMaterialView: View {
     @State private var confirmsRegenerate = false
     @State private var goesToAssign = false
     @State private var showsPreview = false
+    @State private var showsResults = false
     /// The pet companion (TutorMainTabView); knows this PDF while the screen is open.
     @Environment(CompanionViewModel.self) private var companion: CompanionViewModel?
 
@@ -31,6 +32,11 @@ struct GeneratedMaterialView: View {
     }
 
     private var material: MaterialModel? { viewModel.material }
+
+    /// The quiz tab is assigned when the quiz is scheduled; the others when anything is shared.
+    private var isTabAssigned: Bool {
+        tab == .quiz ? viewModel.quiz != nil : !(material?.sharing?.isEmpty ?? true)
+    }
 
     private var hasChanges: Bool {
         guard let material else { return false }
@@ -101,6 +107,13 @@ struct GeneratedMaterialView: View {
             if !isEditing { loadDrafts() }
         }
         .companionMaterial(title: material?.title, text: material?.extractedText)
+        // Noor's results screen: who submitted, scores and the hardest questions.
+        .navigationDestination(isPresented: $showsResults) {
+            if let quiz = viewModel.quiz {
+                ChannelQuizResultsView(quiz: quiz, channel: viewModel.channel,
+                                       members: viewModel.channelVM.members)
+            }
+        }
         .navigationDestination(isPresented: $goesToAssign) {
             if tab == .quiz {
                 AssignQuizView(viewModel: viewModel)
@@ -180,7 +193,7 @@ struct GeneratedMaterialView: View {
     }
 
     private func assignedQuizBanner(_ quiz: QuizModel) -> some View {
-        HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Assigned to \(viewModel.channel.name)")
                     .font(.subheadline.weight(.bold))
@@ -194,19 +207,36 @@ struct GeneratedMaterialView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                 }
             }
-            Spacer()
-            Button {
-                showsPreview = true
-            } label: {
-                Text("Preview")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 32)
-                    .background(AppTheme.primary, in: Capsule())
+
+            HStack(spacing: 10) {
+                // Results: who submitted, scores, ranking and the hardest questions.
+                Button {
+                    showsResults = true
+                } label: {
+                    Label("Results", systemImage: "chart.bar.fill")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
+                        .background(AppTheme.primary, in: Capsule())
+                }
+                .accessibilityHint("Shows who submitted and their scores")
+
+                Button {
+                    showsPreview = true
+                } label: {
+                    Label("Preview", systemImage: "eye")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(AppTheme.primary)
+                        .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize)
+                        .background(AppTheme.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(AppTheme.primary.opacity(0.25), lineWidth: 1))
+                }
+                .accessibilityHint("Shows the quiz the way students see it")
             }
+            .buttonStyle(.plain)
         }
         .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
@@ -234,7 +264,7 @@ struct GeneratedMaterialView: View {
             }
             .disabled(!hasChanges)
 
-            barButton("Assign to Channel", style: .dark) {
+            barButton(isTabAssigned ? "Edit Assignment" : "Assign to Channel", style: .dark) {
                 if hasChanges {
                     viewModel.banner = .error("Save your changes first")
                 } else {

@@ -94,7 +94,10 @@ struct MembersListView: View {
 
     private func row(_ member: ChannelMemberModel) -> some View {
         HStack(spacing: 12) {
-            ChannelInitialsCircle(text: member.initials, size: 40)
+            // The student's saved avatar (initials until they make one). Member ids are their uids.
+            SavedAvatarView(userID: member.id, size: 40) {
+                ChannelInitialsCircle(text: member.initials, size: 40)
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(member.fullName)

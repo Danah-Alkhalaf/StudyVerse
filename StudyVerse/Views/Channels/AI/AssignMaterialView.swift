@@ -35,11 +35,12 @@ struct AssignMaterialView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ChannelHeader(title: "Assign Material")
+            ChannelHeader(title: isUpdate ? "Edit Assignment" : "Assign Material")
 
             ScrollView {
                 VStack(alignment: .leading, spacing: AppTheme.spacing) {
                     if let material { fileCard(material) }
+                    if isUpdate, let material { assignedCard(material) }
 
                     sectionLabel("What to share")
                     VStack(spacing: 8) {
@@ -70,7 +71,7 @@ struct AssignMaterialView: View {
                     }
 
                     PrimaryButton(title: sharing.isEmpty && isUpdate ? "Hide from Students"
-                                        : (isUpdate ? "Update Assignment" : "Assign Material"),
+                                        : (isUpdate ? "Save Changes" : "Assign Material"),
                                   isLoading: viewModel.isSaving) {
                         Task {
                             let date = visibleLater ? visibleFrom : Date()
@@ -136,6 +137,39 @@ struct AssignMaterialView: View {
         }
         .padding(14)
         .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    /// Shown when the material is already assigned: what students see now, and since when.
+    private func assignedCard(_ material: MaterialModel) -> some View {
+        let shared = material.sharedChips.filter { $0 != "Quiz" }.joined(separator: ", ")
+        let when: String = {
+            guard let from = material.visibleFrom else { return "Visible to students" }
+            return from > Date()
+                ? "Visible from \(from.formatted(date: .abbreviated, time: .shortened))"
+                : "Visible since \(from.formatted(date: .abbreviated, time: .shortened))"
+        }()
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.title3)
+                .foregroundStyle(AppTheme.success)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Assigned to \(viewModel.channel.name)")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                Text("\(shared) · \(when)")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                Text("Change what's shared below, or turn everything off to hide it.")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private func sectionLabel(_ text: String) -> some View {

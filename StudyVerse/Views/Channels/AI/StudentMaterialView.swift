@@ -87,7 +87,10 @@ struct StudentMaterialView: View {
         // one attempt, and the result is saved for the tutor.
         .fullScreenCover(isPresented: $showsQuiz) {
             if let quiz {
-                ChannelQuizFlow(quiz: quiz, channel: viewModel.channel, student: viewModel.user) {
+                // "Start" goes straight to the first question: the Quiz tab already
+                // showed the details. ("View Quiz" still opens the details page.)
+                ChannelQuizFlow(quiz: quiz, channel: viewModel.channel, student: viewModel.user,
+                                startsImmediately: quiz.status() == .open) {
                     showsQuiz = false
                 }
             }

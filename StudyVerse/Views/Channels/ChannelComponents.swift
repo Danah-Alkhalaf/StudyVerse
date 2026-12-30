@@ -133,23 +133,33 @@ struct ChannelInitialsCircle: View {
     var size: CGFloat = 44
 
     var body: some View {
+        // White circle (dark grey in dark mode) with a thin border, so it stands out on
+        // the theme-coloured cards and rows; indigo initials keep strong contrast.
         Text(text)
-            .font(.system(size: size * 0.34, weight: .bold))
+            .font(.system(size: size * 0.36, weight: .bold, design: .rounded))
             .foregroundStyle(AppTheme.primary)
+            .minimumScaleFactor(0.7)
+            .lineLimit(1)
             .frame(width: size, height: size)
-            .background(AppTheme.avatarFill, in: Circle())
+            .background(AppTheme.surface, in: Circle())
+            .overlay(Circle().strokeBorder(AppTheme.primary.opacity(0.18), lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
 
 extension ChannelModel {
-    /// "Section A" -> "SA"
+    /// "Section A" -> "SA", one word like "Ict" -> "IC"
     var initials: String {
-        let letters = name.split(separator: " ")
-            .compactMap { $0.first(where: { $0.isLetter || $0.isNumber }) }
-            .prefix(2)
-        let result = String(letters).uppercased()
-        return result.isEmpty ? "CH" : result
+        let words = name.split(separator: " ")
+            .map { $0.filter { $0.isLetter || $0.isNumber } }
+            .filter { !$0.isEmpty }
+        let result: String
+        if words.count == 1 {
+            result = String(words[0].prefix(2))
+        } else {
+            result = String(words.prefix(2).compactMap(\.first))
+        }
+        return result.isEmpty ? "CH" : result.uppercased()
     }
 }
 
@@ -189,26 +199,65 @@ struct ChannelTabBar: View {
 
 // MARK: - Search field
 
+/// The iOS search field look: magnifying glass, placeholder, a clear (x) button
+/// while there's text, and Cancel while typing (Human Interface Guidelines: Search fields).
 struct ChannelSearchField: View {
     let placeholder: String
     @Binding var text: String
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.footnote)
-                .foregroundStyle(AppTheme.textSecondary)
-                .accessibilityHidden(true)
-            TextField(placeholder, text: $text)
-                .font(.subheadline)
-                .foregroundStyle(AppTheme.textPrimary)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .accessibilityHidden(true)
+                TextField(placeholder, text: $text)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($isFocused)
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .frame(width: 32, height: AppTheme.minTapSize)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+                }
+            }
+            .font(.body)
+            .padding(.leading, 12)
+            .padding(.trailing, text.isEmpty ? 12 : 4)
+            .frame(minHeight: AppTheme.minTapSize)
+            .background(AppTheme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+            .onTapGesture { isFocused = true }
+
+            if isFocused {
+                Button("Cancel") {
+                    text = ""
+                    isFocused = false
+                }
+                .font(.body)
+                .foregroundStyle(AppTheme.primary)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: AppTheme.minTapSize)
-        .background(AppTheme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .animation(.easeOut(duration: 0.2), value: isFocused)
     }
+}
+
+/// Does any of these texts contain the search (ignoring case and accents)?
+func channelSearchMatches(_ query: String, _ texts: String?...) -> Bool {
+    let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !query.isEmpty else { return true }
+    return texts.contains { ($0 ?? "").localizedStandardContains(query) }
 }
 
 // MARK: - Stat tile and chip
@@ -251,8 +300,7 @@ struct ChannelChip: View {
 
 // MARK: - Course heading above a group of channels
 
-/// "📚  Data Structures / IT8108 · 2 channels": a small card-like heading,
-/// so a course stands out from the channel cards under it.
+/// "📚  Data Structures / IT8108 · 2 channels": the heading of one course's group.
 struct CourseSectionHeader: View {
     let name: String
     var code: String = ""
@@ -270,10 +318,10 @@ struct CourseSectionHeader: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "books.vertical.fill")
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .frame(width: 32, height: 32)
+                .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -282,61 +330,113 @@ struct CourseSectionHeader: View {
                     .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(2)
                 Text(details)
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote)
                     .foregroundStyle(AppTheme.textSecondary)
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, 6)
+        .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// Channel card: initials circle, name, "Course · 48 students", chevron and chips.
-/// Under a course heading pass showsCourse: false, so the course name isn't repeated.
+/// One course: its heading, then its channels in a single rounded group with
+/// thin separators, like an inset grouped list (instead of a card per channel).
+struct ChannelGroupSection<Row: View>: View {
+    let name: String
+    var code: String = ""
+    let channels: [ChannelModel]
+    var emptyText = "No channels in this course yet."
+    @ViewBuilder let row: (ChannelModel) -> Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CourseSectionHeader(name: name, code: code, channelCount: channels.count)
+
+            VStack(spacing: 0) {
+                if channels.isEmpty {
+                    Text(emptyText)
+                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: AppTheme.minTapSize, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                } else {
+                    ForEach(Array(channels.enumerated()), id: \.offset) { index, channel in
+                        row(channel)
+                        if index < channels.count - 1 {
+                            Divider()
+                                .overlay(AppTheme.textSecondary.opacity(0.15))
+                                .padding(.leading, 68)      // starts under the text, like iOS lists
+                        }
+                    }
+                }
+            }
+            .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+    }
+}
+
+/// One channel in a course group: initials, name, one line of details, chevron.
+/// Students see the tutor; tutors see the join code. Archived channels are marked.
 struct ChannelRow: View {
     let channel: ChannelModel
     var showsTutor = false
     var showsCourse = true
+    var showsJoinCode = false
 
     private var subtitle: String {
-        let students = "\(channel.memberCount) student\(channel.memberCount == 1 ? "" : "s")"
-        return showsCourse ? "\(channel.courseName) · \(students)" : students
+        var parts: [String] = []
+        if showsCourse, !channel.courseName.isEmpty { parts.append(channel.courseName) }
+        if showsTutor, !channel.tutorName.isEmpty { parts.append(channel.tutorName) }
+        parts.append("\(channel.memberCount) student\(channel.memberCount == 1 ? "" : "s")")
+        if showsJoinCode, !channel.isArchived { parts.append("Code \(channel.joinCode)") }
+        return parts.joined(separator: " · ")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                ChannelInitialsCircle(text: channel.initials, size: 44)
+        HStack(spacing: 12) {
+            ChannelInitialsCircle(text: channel.initials, size: 40)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(channel.name)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(channel.name)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Text(subtitle)
+                    .font(.subheadline)
                     .foregroundStyle(AppTheme.textSecondary)
-                    .accessibilityHidden(true)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
             }
 
-            HStack(spacing: 6) {
-                if channel.isArchived {
-                    ChannelChip(text: "Archived")
-                } else {
-                    ChannelChip(text: "Code \(channel.joinCode)")
-                }
-                if showsTutor { ChannelChip(text: channel.tutorName) }
+            Spacer(minLength: 8)
+
+            if channel.isArchived {
+                ChannelChip(text: "Archived")
             }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(AppTheme.textSecondary.opacity(0.7))
+                .accessibilityHidden(true)
         }
-        .padding(14)
-        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the channel")
+    }
+}
+
+/// Pressed rows dim a little, like a list row, instead of not reacting at all.
+struct ChannelRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(AppTheme.textSecondary.opacity(configuration.isPressed ? 0.12 : 0))
     }
 }
 
