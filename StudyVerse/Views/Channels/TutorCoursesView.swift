@@ -5,6 +5,9 @@
 //  Owner: Dana Alkhalaf
 //
 //  The tutor's Channels tab: every course with its channels.
+//  - Search filters by course name or code, channel name, or join code.
+//  - Each course is one rounded group; tap a channel to open it, or touch and
+//    hold it to copy or share its join code.
 //  The + button opens CreateChannelView. (Profile is opened from Home.)
 //
 
@@ -12,6 +15,7 @@ import SwiftUI
 
 struct TutorCoursesView: View {
     @State private var viewModel: ChannelViewModel
+    @State private var search = ""
     let tutor: UserModel
     var onLoggedOut: () -> Void = {}
     var onPasswordChanged: () -> Void = {}
@@ -55,6 +59,25 @@ struct TutorCoursesView: View {
             .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
+    // MARK: - Search
+
+    /// A course matching the search keeps all its channels; otherwise only the
+    /// channels that match are shown, and courses with none are hidden.
+    private var visibleCourses: [(course: CourseModel, channels: [ChannelModel])] {
+        viewModel.courses.compactMap { course in
+            let channels = viewModel.channels(in: course)
+            if channelSearchMatches(search, course.name, course.code) { return (course, channels) }
+            let matching = channels.filter { channelSearchMatches(search, $0.name, $0.joinCode) }
+            return matching.isEmpty ? nil : (course, matching)
+        }
+    }
+
+    private var channelCount: Int {
+        viewModel.courses.reduce(0) { $0 + viewModel.channels(in: $1).count }
+    }
+
+    // MARK: - Content
+
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
@@ -78,36 +101,55 @@ struct TutorCoursesView: View {
             .padding(.horizontal, AppTheme.screenPadding)
             Spacer()
         } else {
-            ScrollView {
-                VStack(spacing: 20) {
-                    ForEach(viewModel.courses) { course in
-                        courseSection(course)
-                    }
-                }
+            ChannelSearchField(placeholder: "Search courses, channels or codes", text: $search)
                 .padding(.horizontal, AppTheme.screenPadding)
-                .padding(.vertical, AppTheme.spacing)
-                .padding(.bottom, 80)           // room for the floating tab bar
+                .padding(.bottom, 8)
+
+            let courses = visibleCourses
+            if courses.isEmpty {
+                ContentUnavailableView.search(text: search)
+                    .frame(maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        if search.isEmpty {
+                            Text("\(viewModel.courses.count) course\(viewModel.courses.count == 1 ? "" : "s") · \(channelCount) channel\(channelCount == 1 ? "" : "s")")
+                                .font(.footnote)
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .padding(.horizontal, 4)
+                        }
+                        ForEach(courses, id: \.course.id) { item in
+                            ChannelGroupSection(name: item.course.name, code: item.course.code,
+                                                channels: item.channels) { channel in
+                                channelLink(channel)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, AppTheme.screenPadding)
+                    .padding(.vertical, 8)
+                    .padding(.bottom, 80)           // room for the floating tab bar
+                }
+                .scrollDismissesKeyboard(.interactively)
             }
         }
     }
 
-    private func courseSection(_ course: CourseModel) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            let items = viewModel.channels(in: course)
-            CourseSectionHeader(name: course.name, code: course.code, channelCount: items.count)
-
-            if items.isEmpty {
-                Text("No channels in this course yet.")
-                    .font(.subheadline)
-                    .foregroundStyle(AppTheme.textSecondary)
-            } else {
-                ForEach(items) { channel in
-                    NavigationLink {
-                        ChannelDashboardView(channel: channel, tutor: tutor)
-                    } label: {
-                        ChannelRow(channel: channel, showsCourse: false)
-                    }
-                    .buttonStyle(.plain)
+    private func channelLink(_ channel: ChannelModel) -> some View {
+        NavigationLink {
+            ChannelDashboardView(channel: channel, tutor: tutor)
+        } label: {
+            ChannelRow(channel: channel, showsCourse: false, showsJoinCode: true)
+        }
+        .buttonStyle(ChannelRowButtonStyle())
+        .contextMenu {
+            if !channel.isArchived {
+                Button {
+                    UIPasteboard.general.string = channel.joinCode
+                } label: {
+                    Label("Copy Join Code", systemImage: "doc.on.doc")
+                }
+                ShareLink(item: "Join my StudyVerse channel with the code \(channel.joinCode)") {
+                    Label("Share Join Code", systemImage: "square.and.arrow.up")
                 }
             }
         }

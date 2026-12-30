@@ -123,14 +123,18 @@ struct StudentCoursesView: View {
             .background(AppTheme.card.opacity(0.6), in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
             .accessibilityElement(children: .combine)
 
-            ForEach(group.channels) { channel in
-                NavigationLink {
-                    StudentChannelDashboardView(channel: channel, student: student)
-                } label: {
-                    ChannelRow(channel: channel, showsTutor: true, showsCourse: false)
+            VStack(spacing: 0) {
+                ForEach(group.channels) { channel in
+                    NavigationLink {
+                        StudentChannelDashboardView(channel: channel, student: student)
+                    } label: {
+                        ChannelRow(channel: channel, showsTutor: true, showsCourse: false)
+                    }
+                    .buttonStyle(ChannelRowButtonStyle())
                 }
-                .buttonStyle(.plain)
             }
+            .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
     }
 }

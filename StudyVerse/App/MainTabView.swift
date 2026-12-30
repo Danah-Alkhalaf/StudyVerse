@@ -195,17 +195,29 @@ private enum CommunicationSection: String, CaseIterable, Identifiable {
 }
 
 /// Student's joined channels, embedded in the Communication navigation stack.
+/// Search by course, channel or tutor; each course is one rounded group of channels.
 private struct StudentCommunicationChannelsView: View {
     let student: UserModel
     @State private var viewModel: StudentChannelViewModel
+    @State private var search = ""
 
     init(student: UserModel) {
         self.student = student
         _viewModel = State(initialValue: StudentChannelViewModel(student: student))
     }
 
+    /// A course matching the search keeps all its channels; otherwise only matching channels show.
+    private var visibleGroups: [CourseGroup] {
+        viewModel.courseGroups.compactMap { group in
+            if channelSearchMatches(search, group.name, group.code) { return group }
+            var filtered = group
+            filtered.channels = group.channels.filter { channelSearchMatches(search, $0.name, $0.tutorName) }
+            return filtered.channels.isEmpty ? nil : filtered
+        }
+    }
+
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if viewModel.isLoading {
                 Spacer()
                 ProgressView().tint(AppTheme.primary)
@@ -215,33 +227,41 @@ private struct StudentCommunicationChannelsView: View {
                 EmptyStateCard(
                     systemImage: "bubble.left.and.bubble.right",
                     title: "No channels yet",
-                    message: "Join a channel using the code shared by your tutor."
+                    message: "Tap + to join a channel with the code your tutor shared."
                 )
                 .padding(.horizontal, AppTheme.screenPadding)
                 Spacer()
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 20) {
-                        ForEach(viewModel.courseGroups) { group in
-                            VStack(alignment: .leading, spacing: 10) {
-                                CourseSectionHeader(name: group.name, code: group.code, channelCount: group.channels.count)
+                ChannelSearchField(placeholder: "Search courses, channels or tutors", text: $search)
+                    .padding(.horizontal, AppTheme.screenPadding)
+                    .padding(.bottom, 8)
 
-                                ForEach(group.channels) { channel in
+                let groups = visibleGroups
+                if groups.isEmpty {
+                    ContentUnavailableView.search(text: search)
+                        .frame(maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 24) {
+                            ForEach(groups) { group in
+                                ChannelGroupSection(name: group.name, code: group.code,
+                                                    channels: group.channels) { channel in
                                     NavigationLink {
                                         StudentChannelDashboardView(channel: channel, student: student)
                                     } label: {
                                         ChannelRow(channel: channel, showsTutor: true, showsCourse: false)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(ChannelRowButtonStyle())
                                 }
                             }
                         }
+                        .padding(.horizontal, AppTheme.screenPadding)
+                        .padding(.top, 8)
+                        .padding(.bottom, 96)       // room for the floating tab bar
                     }
-                    .padding(.horizontal, AppTheme.screenPadding)
-                    .padding(.top, 8)
-                    .padding(.bottom, 24)
+                    .scrollIndicators(.hidden)
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollIndicators(.hidden)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
