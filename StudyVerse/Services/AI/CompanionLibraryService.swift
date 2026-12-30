@@ -65,6 +65,7 @@ final class CompanionLibraryService {
         var sources: [CompanionSource] = []
         for channel in channels {
             guard let channelId = channel.id else { continue }
+            if user.role == .student && channel.isArchived { continue }    // hidden from students
             // One channel that can't be read shouldn't hide the others.
             let documents = (try? await db.collection("channels").document(channelId)
                 .collection("materials").getDocuments().documents) ?? []

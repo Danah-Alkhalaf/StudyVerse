@@ -8,6 +8,7 @@ struct ChatUser: Identifiable {
     let email: String
     let role: String
     var avatar: AvatarConfig? = nil     // Maira's avatar (nil = initials)
+    var status: String = ""             // account status, e.g. "approved" or "pending"
 
     /// "@noori" if the user has a username, otherwise their full name.
     var handle: String {
@@ -17,5 +18,10 @@ struct ChatUser: Identifiable {
 
     var isTutor: Bool {
         role.lowercased() == "tutor"
+    }
+
+    /// Tutors can only be added to groups once an admin has approved them.
+    var canBeAddedToGroups: Bool {
+        !isTutor || status == AccountStatus.approved.rawValue
     }
 }

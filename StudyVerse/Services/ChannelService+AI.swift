@@ -80,15 +80,48 @@ extension ChannelService {
     }
 
     /// Takes the quiz out of the channel. The generated questions stay on the material.
+    /// Students' reminders for it are removed too.
     func unassignQuiz(_ quizId: String, fromMaterial materialId: String, in channelId: String) async throws {
         let batch = store.batch()
         batch.deleteDocument(quizzes(of: channelId).document(quizId))
         batch.updateData(["quizId": FieldValue.delete()], forDocument: materialRef(materialId, in: channelId))
         try await batch.commit()
+        await removeQuizReminders(quizId: quizId, channelId: channelId)
     }
 
+    /// Deletes the quiz (used when its material is deleted) and students' reminders for it.
     func deleteQuiz(_ quizId: String, from channelId: String) async throws {
         try await quizzes(of: channelId).document(quizId).delete()
+        await removeQuizReminders(quizId: quizId, channelId: channelId)
+    }
+
+    // MARK: - Remove reminders
+
+    /// Removes the "New quiz" notification from every student in the channel.
+    /// Each student's phone drops the matching local reminder the next time it
+    /// refreshes its reminders (NotificationService.refreshReminders).
+    func removeQuizReminders(quizId: String, channelId: String) async {
+        guard let snapshot = try? await store.collection("channels").document(channelId).getDocument(),
+              let channel = try? snapshot.data(as: ChannelModel.self) else { return }
+        await removeQuizReminders(quizId: quizId, studentIds: channel.memberIds)
+    }
+
+    /// Same, for a list of students. Best effort: a student whose notice can't be
+    /// removed doesn't stop the others (and doesn't fail the quiz change).
+    func removeQuizReminders(quizId: String, studentIds: [String]) async {
+        for uid in studentIds {
+            let notices = store.collection("users").document(uid).collection("notifications")
+            guard let found = try? await notices.whereField("quiz.quizId", isEqualTo: quizId).getDocuments() else {
+                continue
+            }
+            for document in found.documents {
+                do {
+                    try await document.reference.delete()
+                } catch {
+                    print("❌ Couldn't remove quiz reminder for \(uid):", error.localizedDescription)
+                }
+            }
+        }
     }
 
     // MARK: - Notify students

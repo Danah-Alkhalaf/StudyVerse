@@ -78,6 +78,29 @@ final class ChatViewModel {
         chat.isGroup && (isCurrentUserAdmin || isTutor(currentUserId))
     }
 
+    // MARK: - "Only tutors can post"
+
+    /// Every tutor in the group gets this toggle, also one a student added.
+    var canChangeTutorsOnly: Bool { chat.isGroup && isTutor(currentUserId) }
+
+    /// A tutor starting a session opens the group, so students can ask questions.
+    var opensWhenSessionStarts: Bool { chat.isTutorsOnly && isTutor(currentUserId) }
+
+    /// Changes the toggle straight away, and puts it back if saving fails.
+    func setTutorsOnly(_ tutorsOnly: Bool) async -> Bool {
+        guard let chatId = chat.id, canChangeTutorsOnly else { return false }
+        let previous = chat.tutorsOnly
+        chat.tutorsOnly = tutorsOnly
+        do {
+            try await ChatService.shared.setTutorsOnly(tutorsOnly, chatId: chatId)
+            return true
+        } catch {
+            print("❌ Couldn't change who can post:", error.localizedDescription)
+            chat.tutorsOnly = previous
+            return false
+        }
+    }
+
     /// Messages people typed during a session (not the started / ended lines).
     func messages(inSession sessionId: String) -> [MessageModel] {
         messages.filter { $0.sessionId == sessionId && !$0.isEvent }
@@ -94,8 +117,12 @@ final class ChatViewModel {
     func startSession(topic: String) async -> Bool {
         let cleanTopic = topic.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try await ChatService.shared.startStudySession(topic: cleanTopic, in: chat, by: currentUserId,
-                                                           handle: users[currentUserId]?.handle ?? "Someone")
+            let opens = opensWhenSessionStarts
+            let started = try await ChatService.shared.startStudySession(
+                topic: cleanTopic, in: chat, by: currentUserId,
+                handle: users[currentUserId]?.handle ?? "Someone", opensToEveryone: opens)
+            chat.studySession = started         // shows straight away in Group Info
+            if opens { chat.tutorsOnly = false }
             return true
         } catch {
             print("❌ Couldn't start study session:", error.localizedDescription)
@@ -116,6 +143,7 @@ final class ChatViewModel {
             unansweredQuestions: questions.filter(\.isOpenQuestion).prefix(5).map(\.text))
         do {
             try await ChatService.shared.endStudySession(summary, in: chat, by: currentUserId)
+            chat.studySession = nil
             return true
         } catch {
             print("❌ Couldn't end study session:", error.localizedDescription)
@@ -219,10 +247,31 @@ final class ChatViewModel {
             .map(\.element)
     }
 
+    /// Who becomes the group admin if you leave, or nil if another admin stays
+    /// (or nobody is left). Tutors first, then whoever joined first.
+    var nextAdminId: String? {
+        let otherAdmins = (chat.admins ?? []).filter { $0 != currentUserId }
+        guard isCurrentUserAdmin, otherAdmins.isEmpty else { return nil }
+        return sortedMemberIds.first { $0 != currentUserId }
+    }
+
+    /// True if you're the last tutor in an "Only tutors can post" group:
+    /// once you leave, nobody could write in it anymore.
+    var isLastTutorInTutorsOnlyGroup: Bool { locksGroupIfLeaving(currentUserId) }
+
+    private func locksGroupIfLeaving(_ userId: String) -> Bool {
+        guard chat.isTutorsOnly, isTutor(userId) else { return false }
+        let others = chat.participants.filter { $0 != userId }
+        // Someone who hasn't loaded yet might be a tutor, so then nothing changes.
+        return others.allSatisfy { users[$0] != nil && !isTutor($0) }
+    }
+
     func leaveGroup() async -> Bool {
         guard let chatId = chat.id else { return false }
         do {
-            try await ChatService.shared.leaveGroup(chatId: chatId, userId: currentUserId)
+            try await ChatService.shared.leaveGroup(chatId: chatId, userId: currentUserId,
+                                                    nextAdmins: sortedMemberIds,
+                                                    opensToEveryone: isLastTutorInTutorsOnlyGroup)
             return true
         } catch {
             print("❌ Couldn't leave group:", error.localizedDescription)
@@ -250,7 +299,9 @@ final class ChatViewModel {
     func removeMember(_ userId: String) async -> Bool {
         guard let chatId = chat.id else { return false }
         do {
-            try await ChatService.shared.leaveGroup(chatId: chatId, userId: userId)
+            let opens = locksGroupIfLeaving(userId)
+            try await ChatService.shared.leaveGroup(chatId: chatId, userId: userId, opensToEveryone: opens)
+            if opens { chat.tutorsOnly = false }
             chat.participants.removeAll { $0 == userId }
             chat.admins?.removeAll { $0 == userId }
             return true
@@ -384,6 +435,7 @@ final class ChatViewModel {
                     self?.newMessageText = caption
                 }
             } catch {
+                print("❌ Attachment upload failed:", error.localizedDescription)   // e.g. a wrong Cloudinary preset
                 errorMessage = "Your attachment wasn't sent. Check your connection and try again."
             }
         }

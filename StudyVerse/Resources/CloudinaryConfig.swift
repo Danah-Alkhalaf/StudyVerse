@@ -13,10 +13,10 @@ import Foundation
 
 enum CloudinaryConfig {
     /// Dashboard -> top left, "Cloud name".
-    static let cloudName = "YOUR_CLOUD_NAME"
+    static let cloudName = "rqlaccld"
 
     /// Settings -> Upload -> Upload presets -> an UNSIGNED preset.
-    static let uploadPreset = "YOUR_UNSIGNED_PRESET"
+    static let uploadPreset = "studyverse_chat"
 
     /// Folder inside your Cloudinary library.
     static let folder = "studyverse/materials"

@@ -113,6 +113,7 @@ final class AppAppearance {
         theme = settings.theme
         accent = AccentOption(saved: settings.accentColor)
         NotificationService.shared.setSound(settings.notificationSound)
+        NotificationService.shared.setPushEnabled(settings.notifications)
         return settings
     }
 }

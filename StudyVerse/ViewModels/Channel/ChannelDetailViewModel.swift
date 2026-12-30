@@ -15,7 +15,9 @@ import FirebaseFirestore
 @MainActor
 @Observable
 final class ChannelDetailViewModel {
-    let channel: ChannelModel
+    /// var: the tutor can rename or archive it from the channel screen.
+    private(set) var channel: ChannelModel
+    var isSavingChannel = false
     let user: UserModel
     let isTutor: Bool
 
@@ -161,6 +163,56 @@ final class ChannelDetailViewModel {
             banner = .success("Material removed")
         } catch {
             banner = .error("Couldn't remove the material", error.localizedDescription)
+        }
+    }
+
+    // MARK: - Tutor: edit, archive, delete the channel
+
+    func updateChannel(name: String, description: String) async -> Bool {
+        guard isTutor, !isSavingChannel else { return false }
+        isSavingChannel = true
+        defer { isSavingChannel = false }
+        do {
+            try await ChannelService.shared.updateChannel(channel, name: name, description: description)
+            channel.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            channel.description = description.trimmingCharacters(in: .whitespacesAndNewlines)
+            banner = .success("Channel updated")
+            return true
+        } catch {
+            banner = .error("Couldn't update the channel", error.localizedDescription)
+            return false
+        }
+    }
+
+    func setArchived(_ archived: Bool) async {
+        guard isTutor, !isSavingChannel else { return }
+        isSavingChannel = true
+        defer { isSavingChannel = false }
+        do {
+            try await ChannelService.shared.setArchived(archived, channel: channel)
+            channel.archived = archived
+            banner = archived
+                ? .success("Channel archived", "Students can't see it and the join code is off.")
+                : .success("Channel restored", "Students can see it and join with the code again.")
+        } catch {
+            banner = .error(archived ? "Couldn't archive the channel" : "Couldn't restore the channel",
+                            error.localizedDescription)
+        }
+    }
+
+    /// true when it was deleted (the screen then closes).
+    func deleteChannel() async -> Bool {
+        guard isTutor, !isSavingChannel else { return false }
+        isSavingChannel = true
+        defer { isSavingChannel = false }
+        stopListening()
+        do {
+            try await ChannelService.shared.deleteChannel(channel)
+            return true
+        } catch {
+            startListening()
+            banner = .error("Couldn't delete the channel", error.localizedDescription)
+            return false
         }
     }
 

@@ -93,9 +93,9 @@ struct TutorCoursesView: View {
 
     private func courseSection(_ course: CourseModel) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: course.title)
-
             let items = viewModel.channels(in: course)
+            CourseSectionHeader(name: course.name, code: course.code, channelCount: items.count)
+
             if items.isEmpty {
                 Text("No channels in this course yet.")
                     .font(.subheadline)
@@ -105,7 +105,7 @@ struct TutorCoursesView: View {
                     NavigationLink {
                         ChannelDashboardView(channel: channel, tutor: tutor)
                     } label: {
-                        ChannelRow(channel: channel)
+                        ChannelRow(channel: channel, showsCourse: false)
                     }
                     .buttonStyle(.plain)
                 }
