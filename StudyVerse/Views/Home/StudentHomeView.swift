@@ -86,7 +86,7 @@ struct StudentHomeView: View {
         HStack(spacing: 12) {
             StudyverseLogoMark(size: 44)     // theme-coloured logo (Dana)
 
-            Text("Studyverse")
+            Text("StudyVerse")
                 .font(.title2.bold())
                 .foregroundStyle(AppTheme.textPrimary)
                 .accessibilityAddTraits(.isHeader)

@@ -82,7 +82,7 @@ struct NotificationsView: View {
         case .loaded:
             if viewModel.items.isEmpty {
                 EmptyStateCard(systemImage: "bell", title: "No notifications yet",
-                               message: "Reminders from your teacher and Studyverse will appear here.")
+                               message: "Reminders from your teacher and StudyVerse will appear here.")
                     .padding(.horizontal, AppTheme.screenPadding)
                     .padding(.top, 8)
                 Spacer()
