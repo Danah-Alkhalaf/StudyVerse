@@ -51,7 +51,7 @@ final class XPService {
         case .quizPerfectScore:  return CoinSource.quizPerfectScore.defaultAmount
         case .multiplayerWin:    return CoinSource.multiplayerWin.defaultAmount
         case .studyPlanTaskDone: return CoinSource.studyPlanTaskDone.defaultAmount
-        case .materialStudied, .flashcardsReviewed, .dailyLogin: return 0
+        case .materialStudied, .flashcardsReviewed, .dailyLogin, .groupPodium: return 0
         }
     }
 
@@ -102,11 +102,11 @@ final class XPService {
                     model.stats.quizzesCompleted += 1
                     model.stats.perfectScores += 1
                 case .multiplayerWin:
-                    model.stats.quizzesCompleted += 1
+                    // A bonus on top of the quiz, which was already counted as completed.
                     model.stats.multiplayerWins += 1
                 case .materialStudied, .flashcardsReviewed:
                     model.stats.materialsStudied += 1
-                case .studyPlanTaskDone, .dailyLogin:
+                case .studyPlanTaskDone, .dailyLogin, .groupPodium:
                     break
                 }
                 model.stats.totalStudyMinutes += max(minutes, 0)

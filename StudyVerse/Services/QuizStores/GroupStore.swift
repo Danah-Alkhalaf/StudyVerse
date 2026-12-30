@@ -189,6 +189,8 @@ final class GroupStore: ObservableObject {
 
     /// A player leaves. If the host leaves, the group is deleted for everyone
     /// (that's also how the host removes a finished group).
+    /// In a live quiz the other phones see the group disappear and end the quiz
+    /// ("The quiz has ended", LiveQuizView).
     func leave(groupID: UUID) async {
         guard let group = self.group(id: groupID) else { return }
         let uid = userID

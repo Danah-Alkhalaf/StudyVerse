@@ -16,7 +16,7 @@ struct QuizScreenHeader: View {
             BackButton()
             Spacer()
             Text(title)
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(size: 18, weight: .bold)
             Spacer()
             Color.clear.frame(width: 44, height: 44) // balances the back button
         }

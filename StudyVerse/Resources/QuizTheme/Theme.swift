@@ -86,7 +86,7 @@ struct AppButtonLabel: View {
 
     var body: some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .scaledFont(size: 17, weight: .semibold)        // grows with the phone's text size
             .foregroundStyle(isEnabled ? foreground : Theme.disabledText)
             .frame(maxWidth: .infinity, minHeight: 56)
             .background(

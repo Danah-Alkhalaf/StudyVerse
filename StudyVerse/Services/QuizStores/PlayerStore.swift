@@ -124,6 +124,25 @@ final class PlayerStore: ObservableObject {
         return XPLevels.level(forXP: self.xp) - levelBefore
     }
 
+    /// Bonus for finishing 1st, 2nd or 3rd in a group quiz (GroupRankingCard gives it once).
+    /// 1st place also counts as a group quiz win for the profile badges.
+    func earnPodiumBonus(place: Int, xp: Int, coins: Int, groupName: String) {
+        let reason = "\(QuizRanking.ordinal(place)) place · \(groupName)"
+        self.xp += max(0, xp)
+        self.coins += max(0, coins)
+        if coins > 0 { record(coins, reason: reason) }
+
+        guard isConnected else { return }
+        Task {
+            _ = try? await XPService.shared.award(
+                place == 1 ? .multiplayerWin : .groupPodium,
+                xp: xp,
+                coins: coins,
+                note: reason
+            )
+        }
+    }
+
     // MARK: - Private
 
     private func record(_ amount: Int, reason: String) {

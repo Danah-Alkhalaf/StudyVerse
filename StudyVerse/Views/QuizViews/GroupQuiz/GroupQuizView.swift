@@ -83,9 +83,9 @@ struct GroupQuizView: View {
             MascotImage(size: 84)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Play with friends")
-                    .font(.system(size: 20, weight: .bold))
+                    .scaledFont(size: 20, weight: .bold)
                 Text("Create a group and share the code, or join one with a code from a friend.")
-                    .font(.system(size: 14))
+                    .scaledFont(size: 14)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -113,19 +113,19 @@ struct GroupQuizView: View {
         NavigationLink(value: GroupQuizRoute.history) {
             HStack(spacing: 12) {
                 Image(systemName: "clock.arrow.circlepath")
-                    .font(.system(size: 18, weight: .semibold))
+                    .scaledFont(size: 18, weight: .semibold)
                     .frame(width: 40, height: 40)
                     .background(Theme.sky, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Quiz history")
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(size: 16, weight: .semibold)
                     Text("Every group and channel quiz you've finished")
-                        .font(.system(size: 13))
+                        .scaledFont(size: 13)
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(size: 13, weight: .semibold)
                     .foregroundStyle(Theme.muted)
             }
             .card(padding: 12)
@@ -139,7 +139,7 @@ struct GroupQuizView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Your groups")
-                    .font(.system(size: 20, weight: .bold))
+                    .scaledFont(size: 20, weight: .bold)
                 Spacer()
                 if isBusy {
                     ProgressView().tint(Theme.indigo)
@@ -149,7 +149,7 @@ struct GroupQuizView: View {
 
             if let message = store.errorMessage {
                 Label(message, systemImage: "exclamationmark.circle")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(size: 13, weight: .semibold)
                     .foregroundStyle(Theme.error)
             }
 
@@ -194,9 +194,9 @@ struct GroupRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.name)
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(size: 16, weight: .semibold)
                 Text(detail)
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(2)
             }
@@ -205,7 +205,7 @@ struct GroupRow: View {
 
             NavigationLink(value: GroupQuizRoute.lobby(group.id)) {
                 Text(buttonTitle)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(size: 14, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .frame(height: 36)
@@ -222,7 +222,7 @@ struct GroupRow: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 16, weight: .bold))
+                    .scaledFont(size: 16, weight: .bold)
                     .frame(width: 32, height: 36)
                     .contentShape(Rectangle())
             }
@@ -258,15 +258,15 @@ struct EmptyGroupsCard: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: "person.2.slash")
-                .font(.system(size: 24, weight: .semibold))
+                .scaledFont(size: 24, weight: .semibold)
                 .frame(width: 60, height: 60)
                 .background(Theme.mint, in: Circle())
 
             Text("No groups yet")
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(size: 18, weight: .bold)
 
             Text("Create a group and share the code, or join one with a code from a friend. Your groups show up here.")
-                .font(Theme.serif(15))
+                .scaledFont(size: 15, design: .serif)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -280,7 +280,7 @@ struct EmptyGroupsCard: View {
                     }
                     Text("Refresh")
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(size: 15, weight: .semibold)
                 .padding(.horizontal, 20)
                 .frame(height: 44)
                 .background(Theme.mint, in: Capsule())

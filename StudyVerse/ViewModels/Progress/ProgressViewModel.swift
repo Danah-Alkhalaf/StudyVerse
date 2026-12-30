@@ -133,7 +133,8 @@ final class ProgressViewModel: ObservableObject {
     private static func icon(for source: XPSource) -> String {
         switch source {
         case .quizCompleted, .quizPerfectScore: return "questionmark.circle"
-        case .multiplayerWin:                   return "person.2"
+        case .multiplayerWin:                   return "trophy"
+        case .groupPodium:                      return "medal"
         case .studyPlanTaskDone:                return "checklist"
         case .materialStudied:                  return "doc.text"
         case .flashcardsReviewed:               return "rectangle.stack"
@@ -145,7 +146,8 @@ final class ProgressViewModel: ObservableObject {
         switch source {
         case .quizCompleted:      return "Quiz completed"
         case .quizPerfectScore:   return "Perfect score"
-        case .multiplayerWin:     return "Group quiz played"
+        case .multiplayerWin:     return "Group quiz win"
+        case .groupPodium:        return "Group quiz podium"
         case .studyPlanTaskDone:  return "Quest completed"
         case .materialStudied:    return "Material studied"
         case .flashcardsReviewed: return "Flashcards reviewed"

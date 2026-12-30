@@ -128,6 +128,15 @@ final class QuizPlayerViewModel: ObservableObject {
         }
     }
 
+    /// The student leaves a channel quiz with ✕: their answers so far are submitted
+    /// (questions left count as skipped), so the attempt is saved and the tutor sees it.
+    func submitEarly() {
+        guard !isFinished else { return }
+        wrapUpEarly()
+        isTimeUp = false
+        result = makeResult()
+    }
+
     /// Called from the "This quiz has closed" alert.
     func showResults() {
         guard let pendingResult else { return }
@@ -192,7 +201,15 @@ final class QuizPlayerViewModel: ObservableObject {
     /// The quiz closed mid-way: save the current answer, mark the rest as skipped, and submit.
     private func handleDeadline() {
         guard !isFinished else { return }
+        wrapUpEarly()
+        isTimeUp = true
+        pendingResult = makeResult()
+        quizClosed = true
+    }
 
+    /// Stops the timers, saves the current answer and marks the questions left as skipped.
+    /// Used when the quiz closes mid-way and when the student leaves a channel quiz early.
+    private func wrapUpEarly() {
         let secondsLeft = isTimeUp ? 0 : timer.secondsLeft
         timer.stop()
         advanceTask?.cancel()
@@ -214,10 +231,6 @@ final class QuizPlayerViewModel: ObservableObject {
                 points: 0
             ))
         }
-
-        isTimeUp = true
-        pendingResult = makeResult()
-        quizClosed = true
     }
 
     private func finish() {

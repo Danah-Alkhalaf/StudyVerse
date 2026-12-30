@@ -58,9 +58,9 @@ struct JoinGroupView: View {
         VStack(spacing: 10) {
             MascotImage(size: 110)
             Text("A squad is waiting for you")
-                .font(.system(size: 22, weight: .bold))
+                .scaledFont(size: 22, weight: .bold)
             Text("Enter the 6-character code your friend shared.")
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
                 .foregroundStyle(Theme.muted)
         }
         .multilineTextAlignment(.center)
@@ -101,10 +101,10 @@ struct JoinGroupView: View {
         if viewModel.hasError {
             VStack(spacing: 6) {
                 Label(viewModel.errorTitle, systemImage: "exclamationmark.circle")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .foregroundStyle(Theme.error)
                 Text(viewModel.errorDetail)
-                    .font(Theme.serif(15))
+                    .scaledFont(size: 15, design: .serif)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
             }
@@ -112,13 +112,13 @@ struct JoinGroupView: View {
         } else {
             VStack(spacing: 10) {
                 Text("Codes aren't case-sensitive.")
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .foregroundStyle(Theme.muted)
                 Button {
                     viewModel.pasteFromClipboard()
                 } label: {
                     Label("Paste code", systemImage: "doc.on.clipboard")
-                        .font(.system(size: 14, weight: .semibold))
+                        .scaledFont(size: 14, weight: .semibold)
                 }
             }
         }
@@ -156,7 +156,7 @@ struct CodeBox: View {
 
     var body: some View {
         Text(character)
-            .font(.system(size: 24, weight: .bold))
+            .scaledFont(size: 24, weight: .bold)
             .foregroundStyle(hasError ? Theme.error : Theme.indigo)
             .frame(maxWidth: .infinity)
             .frame(height: 58)
