@@ -114,8 +114,9 @@ struct ChatsListView: View {
                     }
                 }
                 .padding(.horizontal)
-                .padding(.bottom)
+                .padding(.bottom, 88)                    // so the last chat scrolls clear of the pet button
             }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 

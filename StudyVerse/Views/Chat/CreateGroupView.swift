@@ -86,6 +86,7 @@ struct AddMembersStep: View {
                     }
                     .padding(.bottom)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
         }
         .padding(.horizontal)
@@ -231,6 +232,7 @@ struct GroupDetailsStep: View {
             }
             .padding()
         }
+        .scrollDismissesKeyboard(.interactively)
         .foregroundStyle(Color.svPurple)
         .navigationTitle("Group Details")
         .navigationBarTitleDisplayMode(.inline)

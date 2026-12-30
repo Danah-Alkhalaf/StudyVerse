@@ -108,6 +108,7 @@ struct NewMessageView: View {
                 .padding(.horizontal)
                 .padding(.bottom)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 

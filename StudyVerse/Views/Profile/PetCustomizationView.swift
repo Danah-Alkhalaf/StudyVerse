@@ -95,6 +95,7 @@ struct PetCustomizationView: View {
                     .padding(.horizontal, AppTheme.screenPadding)
                     .padding(.vertical, 8)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .scrollIndicators(.hidden)
 
                 PrimaryButton(title: "Save", isLoading: viewModel.isSaving) {
