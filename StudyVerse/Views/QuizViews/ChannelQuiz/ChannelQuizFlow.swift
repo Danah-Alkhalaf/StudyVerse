@@ -23,6 +23,8 @@ struct ChannelQuizFlow: View {
     let student: UserModel
     /// Closes the full-screen cover.
     let onClose: () -> Void
+    /// Opened with the Quiz tab's Start button: skip the details page and begin.
+    var startsImmediately = false
 
     @StateObject private var playerStore: PlayerStore
     @StateObject private var historyStore: QuizHistoryStore
@@ -33,10 +35,12 @@ struct ChannelQuizFlow: View {
     @State private var listener: ListenerRegistration?
     @State private var submitError: String?
 
-    init(quiz: QuizModel, channel: ChannelModel, student: UserModel, onClose: @escaping () -> Void) {
+    init(quiz: QuizModel, channel: ChannelModel, student: UserModel,
+         startsImmediately: Bool = false, onClose: @escaping () -> Void) {
         self.quiz = quiz
         self.channel = channel
         self.student = student
+        self.startsImmediately = startsImmediately
         self.onClose = onClose
         let name = student.username.isEmpty ? student.fullName : student.username
         _playerStore = StateObject(wrappedValue: PlayerStore(name: name))
@@ -60,7 +64,8 @@ struct ChannelQuizFlow: View {
                 channelName: channel.name,
                 tutorName: channel.tutorName,
                 submittedResult: myResult,
-                isCheckingAttempt: isChecking
+                isCheckingAttempt: isChecking,
+                startsImmediately: startsImmediately
             )
             .navigationBarBackButtonHidden(true)
             .toolbar(.hidden, for: .navigationBar)
