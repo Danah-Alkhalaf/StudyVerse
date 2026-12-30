@@ -126,7 +126,7 @@ struct StudyPlanView: View {
                 .cardStyle(padding: 14)
             }
             .padding(.horizontal, AppTheme.screenPadding)
-            .padding(.bottom, 24)
+            .padding(.bottom, 88)                        // so the last item scrolls clear of the pet button
         }
         .scrollIndicators(.hidden)
     }
@@ -144,7 +144,7 @@ struct StudyPlanView: View {
                 tipCard
             }
             .padding(.horizontal, AppTheme.screenPadding)
-            .padding(.bottom, 24)
+            .padding(.bottom, 88)                        // so the last item scrolls clear of the pet button
         }
         .scrollIndicators(.hidden)
         .refreshable { await viewModel.load() }
@@ -166,6 +166,7 @@ struct StudyPlanView: View {
             }
         }
         .scrollIndicators(.hidden)
+        .scrollClipDisabled()           // chips slide to the screen edge instead of being cut off
     }
 
     private func planChip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {

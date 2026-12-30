@@ -109,6 +109,7 @@ struct QuestSheet: View {
                 .padding(.horizontal, AppTheme.screenPadding)
                 .padding(.bottom, 24)
             }
+            .scrollIndicators(.hidden)
         } else {
             message("doc.text", "No summary yet", "Open this lesson in Courses and create a summary, or read your PDF.")
         }
@@ -187,6 +188,7 @@ private struct RedoMistakesView: View {
             .padding(.horizontal, AppTheme.screenPadding)
             .padding(.bottom, 24)
         }
+        .scrollIndicators(.hidden)
     }
 
     private func questionCard(_ question: PracticeQuestion) -> some View {

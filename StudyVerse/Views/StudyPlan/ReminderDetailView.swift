@@ -45,7 +45,7 @@ struct ReminderDetailView: View {
                     buttons
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
-                .padding(.bottom, 24)
+                .padding(.bottom, 88)                    // so the last item scrolls clear of the pet button
             }
             .scrollIndicators(.hidden)
         }

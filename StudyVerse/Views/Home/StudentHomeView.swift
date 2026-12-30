@@ -48,7 +48,7 @@ struct StudentHomeView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
-                .padding(.bottom, 24)
+                .padding(.bottom, 88)                    // so the last item scrolls clear of the pet button
                 .frame(maxWidth: 700)                    // readable width on iPad
                 .frame(maxWidth: .infinity)
             }
