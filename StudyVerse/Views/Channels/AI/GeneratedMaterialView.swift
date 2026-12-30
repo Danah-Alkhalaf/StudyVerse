@@ -33,6 +33,11 @@ struct GeneratedMaterialView: View {
 
     private var material: MaterialModel? { viewModel.material }
 
+    /// The quiz tab is assigned when the quiz is scheduled; the others when anything is shared.
+    private var isTabAssigned: Bool {
+        tab == .quiz ? viewModel.quiz != nil : !(material?.sharing?.isEmpty ?? true)
+    }
+
     private var hasChanges: Bool {
         guard let material else { return false }
         return notes != (material.notes ?? [])
@@ -259,7 +264,7 @@ struct GeneratedMaterialView: View {
             }
             .disabled(!hasChanges)
 
-            barButton("Assign to Channel", style: .dark) {
+            barButton(isTabAssigned ? "Edit Assignment" : "Assign to Channel", style: .dark) {
                 if hasChanges {
                     viewModel.banner = .error("Save your changes first")
                 } else {

@@ -376,24 +376,30 @@ struct LessonMaterialView: View {
     private func assignRow(title: String, detail: String, isAssigned: Bool,
                            isEnabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 12) {
+                // Green check = already assigned to this channel.
+                Image(systemName: isAssigned ? "checkmark.circle.fill" : "circle.dashed")
+                    .font(.title3)
+                    .foregroundStyle(isAssigned ? AppTheme.success : AppTheme.textSecondary.opacity(0.6))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(AppTheme.textPrimary)
-                    Text(detail)
+                    Text(isAssigned ? "Assigned · \(detail)" : detail)
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(2)
                 }
                 Spacer()
                 if isAssigned {
-                    Label("Assigned", systemImage: "checkmark")
+                    Text("Edit")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(AppTheme.primary)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 16)
                         .frame(minHeight: 32)
-                        .background(AppTheme.surface.opacity(0.85), in: Capsule())
+                        .background(AppTheme.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(AppTheme.primary.opacity(0.35), lineWidth: 1))
                 } else {
                     Text("Assign")
                         .font(.caption.weight(.bold))
@@ -412,5 +418,6 @@ struct LessonMaterialView: View {
         .disabled(!isEnabled)
         .accessibilityElement(children: .combine)
         .accessibilityValue(isAssigned ? "Assigned" : "Not assigned")
+        .accessibilityHint(isAssigned ? "Edits the assignment" : "Assigns it to the channel")
     }
 }

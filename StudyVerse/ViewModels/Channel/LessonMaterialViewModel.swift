@@ -375,7 +375,14 @@ final class LessonMaterialViewModel {
                 await ChannelService.shared.removeQuizReminders(quizId: quiz.id.uuidString, studentIds: studentIds)
             }
 
-            var message = "Opens \(start.formatted(date: .abbreviated, time: .shortened))."
+            // "Start now" saves the current time as the start.
+            let opensNow = start <= Date().addingTimeInterval(60)
+            let whenText = opensNow
+                ? "is open now until \(end.formatted(date: .abbreviated, time: .shortened))"
+                : "opens \(start.formatted(date: .abbreviated, time: .shortened))"
+            var message = opensNow
+                ? "Open now until \(end.formatted(date: .abbreviated, time: .shortened))."
+                : "Opens \(start.formatted(date: .abbreviated, time: .shortened))."
             if notifyStudents {
                 let reminder = QuizReminder(quizId: quiz.id.uuidString,
                                             title: quiz.title,
@@ -386,7 +393,7 @@ final class LessonMaterialViewModel {
                                             message: quiz.instructions)
                 let note = AppNotification(kind: .quizReminder,
                                            title: "New quiz from \(tutor.fullName)",
-                                           body: "\(quiz.title) in \(channel.name) opens \(start.formatted(date: .abbreviated, time: .shortened)).",
+                                           body: "\(quiz.title) in \(channel.name) \(whenText).",
                                            quiz: reminder,
                                            channelId: channelVM.channelId)
                 do {
