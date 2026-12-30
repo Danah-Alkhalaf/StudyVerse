@@ -81,9 +81,11 @@ struct AppNotification: Identifiable, Codable, Equatable {
     var createdAt: Date = Date()
     var isRead: Bool = false
     var quiz: QuizReminder? = nil          // only for quizReminder
-    /// The channel it came from (material and quiz notices), so the notice
-    /// can be found and removed when the quiz or the channel is removed.
-    var channelId: String? = nil
+    var channelId: String? = nil           // tapping opens this channel (new material)
+
+    /// A tutor can date a notification for when the material opens: it stays hidden until then.
+    /// (5 minutes of slack, because phone clocks differ a little.)
+    static func isDue(_ createdAt: Date) -> Bool { createdAt <= Date().addingTimeInterval(300) }
 
     var timeAgo: String {
         let formatter = RelativeDateTimeFormatter()

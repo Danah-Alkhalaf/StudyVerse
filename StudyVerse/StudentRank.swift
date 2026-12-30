@@ -47,6 +47,29 @@ struct StudentRank: Identifiable, Equatable {
     }
 }
 
+// MARK: - The tutor's own students
+
+/// Students are the members of the channels this tutor created.
+enum TutorStudents {
+    static func channels(ofTutor uid: String) async throws -> [ChannelModel] {
+        try await Firestore.firestore().collection("channels")
+            .whereField("tutorId", isEqualTo: uid).getDocuments()
+            .documents.compactMap { try? $0.data(as: ChannelModel.self) }
+    }
+
+    /// Leaderboard documents of these students (Firestore allows 30 ids per query).
+    static func leaderboard(of ids: Set<String>) async throws -> [QueryDocumentSnapshot] {
+        let all = Array(ids)
+        var found: [QueryDocumentSnapshot] = []
+        for start in stride(from: 0, to: all.count, by: 30) {
+            let chunk = Array(all[start..<min(start + 30, all.count)])
+            found += try await Firestore.firestore().collection("leaderboard")
+                .whereField(FieldPath.documentID(), in: chunk).getDocuments().documents
+        }
+        return found
+    }
+}
+
 // MARK: - Sample data (previews only)
 
 extension StudentRank {

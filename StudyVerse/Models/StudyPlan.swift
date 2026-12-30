@@ -85,9 +85,7 @@ extension PlanDraft {
 // MARK: - Quest generator
 
 enum QuestGenerator {
-    private static let rotation: [(kind: StudyTaskKind, minutes: Int)] = [
-        (.summary, 5), (.flashcards, 8), (.mistakes, 7)
-    ]
+    private static let rotation: [StudyTaskKind] = [.summary, .flashcards, .mistakes]
 
     static func makeTask(kind: StudyTaskKind, material: String, minutes: Int, date: Date, order: Int) -> StudyTask {
         let title: String
@@ -113,6 +111,7 @@ enum QuestGenerator {
         let n = plan.studyDaysPerWeek
         var result: [StudyTask] = []
         var counter = 0
+        let minutes = plan.minutesPerDay / plan.questsPerDay      // so a day adds up to the time they chose
 
         for offset in 0...span {
             let date = cal.date(byAdding: .day, value: offset, to: first)!
@@ -120,10 +119,10 @@ enum QuestGenerator {
             guard ((weekday + 1) * n) / 7 > (weekday * n) / 7 else { continue } // is this a study day?
 
             for slot in 0..<plan.questsPerDay {
-                let item = rotation[counter % rotation.count]
+                let kind = rotation[counter % rotation.count]
                 counter += 1
-                result.append(makeTask(kind: item.kind, material: plan.displayMaterial,
-                                       minutes: item.minutes, date: date, order: slot))
+                result.append(makeTask(kind: kind, material: plan.displayMaterial,
+                                       minutes: minutes, date: date, order: slot))
             }
         }
         return result

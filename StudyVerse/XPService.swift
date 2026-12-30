@@ -94,6 +94,21 @@ final class XPService {
                 if coinsToAdd > 0 { try model.coins.earn(coinsToAdd) }
                 model.registerActivity()
                 if quest != nil { model.stats.tasksCompleted += 1 }
+                // Counters for the profile badges and the admin analytics
+                switch source {
+                case .quizCompleted:
+                    model.stats.quizzesCompleted += 1
+                case .quizPerfectScore:
+                    model.stats.quizzesCompleted += 1
+                    model.stats.perfectScores += 1
+                case .multiplayerWin:
+                    model.stats.quizzesCompleted += 1
+                    model.stats.multiplayerWins += 1
+                case .materialStudied, .flashcardsReviewed:
+                    model.stats.materialsStudied += 1
+                case .studyPlanTaskDone, .dailyLogin:
+                    break
+                }
                 model.stats.totalStudyMinutes += max(minutes, 0)
                 transaction.setData(try Firestore.Encoder().encode(model), forDocument: progressRef)
 

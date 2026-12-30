@@ -7,7 +7,7 @@
 //
 //  Live data for the tutor home screen:
 //  - users/{uid}                  -> tutor name
-//  - leaderboard (top 5 by xp)    -> "My Students Leaderboard" (read once, 10 s timeout)
+//  - leaderboard (top 5 of the students in this tutor's channels) -> "My Students Leaderboard" (read once, 10 s timeout)
 //  - users/{uid}/notifications    -> unread count for the bell badge
 //
 
@@ -111,10 +111,13 @@ final class TutorHomeViewModel: ObservableObject {
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let snapshot = try await self.db.collection("leaderboard")
-                    .order(by: "xp", descending: true).limit(to: 5).getDocuments()
+                let uid = Auth.auth().currentUser?.uid ?? ""
+                let ids = Set(try await TutorStudents.channels(ofTutor: uid).flatMap(\.memberIds))
+                let documents = try await TutorStudents.leaderboard(of: ids)
                 guard !Task.isCancelled else { return }
-                self.topStudents = snapshot.documents.compactMap { StudentRank(document: $0, xpField: "xp") }
+                let ranked = documents.compactMap { StudentRank(document: $0, xpField: "xp") }
+                    .sorted { $0.xp > $1.xp }
+                self.topStudents = Array(ranked.prefix(5))
             } catch {
                 guard !Task.isCancelled else { return }
                 print("❌ Tutor leaderboard:", error.localizedDescription)

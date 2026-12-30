@@ -6,11 +6,13 @@
 //  Owner: Fatima Hajeeh
 //
 //  Opened from a quiz reminder: who sent it, quiz details, the teacher's
-//  message, a "remind me 1 hour before" switch, Start Quiz and Add to Study Plan.
+//  message, a "remind me 1 hour before" switch, Start Quiz (opens Noor's
+//  ChannelQuizFlow) and Add to Study Plan.
 //
 
 import SwiftUI
 import Combine
+import FirebaseFirestore
 
 struct ReminderDetailView: View {
     let notification: AppNotification
@@ -21,7 +23,8 @@ struct ReminderDetailView: View {
     @State private var remindHourBefore = NotificationSettings.load().hourBefore
     @State private var suppressNext = false
     @State private var showAddToPlan = false
-    @State private var showOverview = false
+    @State private var openedQuiz: OpenedChannelQuiz?
+    @State private var isOpeningQuiz = false
     @State private var feedback: FeedbackMessage?
 
     private var reminderTimeText: String {
@@ -48,7 +51,11 @@ struct ReminderDetailView: View {
         }
         .studyverseBackground()
         .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(isPresented: $showOverview) { QuizOverviewView(quiz: quiz) }
+        .fullScreenCover(item: $openedQuiz) { opened in
+            ChannelQuizFlow(quiz: opened.quiz, channel: opened.channel, student: opened.student) {
+                openedQuiz = nil
+            }
+        }
         .sheet(isPresented: $showAddToPlan) {
             AddQuizToPlanSheet(quiz: quiz, planVM: planVM, remind: remindHourBefore)
         }
@@ -121,9 +128,13 @@ struct ReminderDetailView: View {
 
     private var buttons: some View {
         VStack(spacing: 12) {
-            Button("Start Quiz") { showOverview = true }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(quiz.isPastDue)
+            Button {
+                Task { await openQuiz() }
+            } label: {
+                if isOpeningQuiz { ProgressView().tint(.white) } else { Text("Start Quiz") }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(quiz.isPastDue || isOpeningQuiz)
             Button("Add to Study Plan") { showAddToPlan = true }
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(quiz.isPastDue)
@@ -135,6 +146,22 @@ struct ReminderDetailView: View {
     }
 
     // MARK: Actions
+
+    /// Finds the quiz in the student's channels and opens it.
+    private func openQuiz() async {
+        guard !isOpeningQuiz else { return }
+        isOpeningQuiz = true
+        defer { isOpeningQuiz = false }
+        do {
+            if let found = try await OpenedChannelQuiz.find(quizId: quiz.quizId) {
+                openedQuiz = found
+            } else {
+                feedback = .error("Quiz not available", "Your tutor removed it, or you left the channel.")
+            }
+        } catch {
+            feedback = .error("Couldn't open the quiz", "Check your connection and try again.")
+        }
+    }
 
     private func reminderChanged(_ isOn: Bool) async {
         if suppressNext { suppressNext = false; return }
@@ -153,6 +180,35 @@ struct ReminderDetailView: View {
         }
         await service.setHourBeforeReminder(for: quiz, enabled: true)
         feedback = .success("Reminder set", "We'll remind you \(reminderTimeText.lowercased()).")
+    }
+}
+
+// MARK: - The channel quiz behind a reminder
+
+private struct OpenedChannelQuiz: Identifiable {
+    let quiz: QuizModel
+    let channel: ChannelModel
+    let student: UserModel
+    var id: UUID { quiz.id }
+
+    /// The reminder only stores the quiz id, so look in the channels the student joined.
+    static func find(quizId: String?) async throws -> OpenedChannelQuiz? {
+        guard let quizId, !quizId.isEmpty else { return nil }
+        let student = try await AuthenticationService.shared.fetchCurrentUser()
+        guard let uid = student.id else { return nil }
+
+        let channels = Firestore.firestore().collection("channels")
+        let joined = try await channels.whereField("memberIds", arrayContains: uid).getDocuments()
+        for document in joined.documents {
+            let snapshot = try await channels.document(document.documentID)
+                .collection("quizzes").document(quizId).getDocument()
+            if snapshot.exists {
+                return OpenedChannelQuiz(quiz: try snapshot.data(as: QuizModel.self),
+                                         channel: try document.data(as: ChannelModel.self),
+                                         student: student)
+            }
+        }
+        return nil
     }
 }
 

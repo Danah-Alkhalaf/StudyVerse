@@ -51,6 +51,9 @@ struct StudyPlanView: View {
         }
         .feedbackBanner($viewModel.feedback)
         .task { await viewModel.load() }
+        .onReceive(NotificationCenter.default.publisher(for: .studyPlanChanged)) { _ in
+            Task { await viewModel.load(showSpinner: false) }
+        }
     }
 
     /// Wait for the edit screen to finish closing, then ask.
@@ -131,6 +134,7 @@ struct StudyPlanView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 goalCard(plan)
+                weekHeader
                 weekStrip
                 quests
                 tipCard
@@ -168,6 +172,33 @@ struct StudyPlanView: View {
         .foregroundStyle(AppTheme.textPrimary)
         .cardStyle()
         .accessibilityElement(children: .contain)
+    }
+
+    /// "29 Dec – 4 Jan" with previous / next week.
+    private var weekHeader: some View {
+        HStack {
+            weekButton("chevron.backward", label: "Previous week", by: -1)
+            Spacer()
+            if let first = viewModel.weekDates.first, let last = viewModel.weekDates.last {
+                Text("\(first.formatted(.dateTime.day().month(.abbreviated))) – \(last.formatted(.dateTime.day().month(.abbreviated)))")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+            }
+            Spacer()
+            weekButton("chevron.forward", label: "Next week", by: 1)
+        }
+    }
+
+    private func weekButton(_ icon: String, label: String, by weeks: Int) -> some View {
+        Button { viewModel.moveWeek(by: weeks) } label: {
+            Image(systemName: icon)
+                .font(.footnote.bold())
+                .foregroundStyle(AppTheme.primary)
+                .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var weekStrip: some View {
@@ -234,9 +265,9 @@ struct StudyPlanView: View {
         HStack(alignment: .top, spacing: 12) {
             IconBadge(systemImage: "bolt", tint: AppTheme.coin)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Finish all quests: +50 bonus XP and keep your streak")
+                Text("Finish all daily quests: +50 bonus XP")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
-                Text("Skipping planned days can lower your pet's power and streak.")
+                Text("Study every day to keep your streak. Missing a day resets it.")
                     .font(.footnote).foregroundStyle(AppTheme.textSecondary)
             }
             Spacer(minLength: 0)

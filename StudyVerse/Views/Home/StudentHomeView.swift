@@ -13,22 +13,25 @@
 import SwiftUI
 
 enum HomeRoute: Hashable {
-    case leaderboard, progress, notifications, profile
+    case leaderboard, progress, notifications, profile, shop
 }
 
 struct StudentHomeView: View {
     @StateObject private var viewModel: StudentHomeViewModel
     @Environment(\.dynamicTypeSize) private var typeSize
     var onOpenPlan: () -> Void = {}
+    var onOpenChats: () -> Void = {}
     var onLoggedOut: () -> Void = {}
     var onPasswordChanged: () -> Void = {}
 
     init(viewModel: StudentHomeViewModel? = nil,
          onOpenPlan: @escaping () -> Void = {},
+         onOpenChats: @escaping () -> Void = {},
          onLoggedOut: @escaping () -> Void = {},
          onPasswordChanged: @escaping () -> Void = {}) {
         _viewModel = StateObject(wrappedValue: viewModel ?? StudentHomeViewModel())
         self.onOpenPlan = onOpenPlan
+        self.onOpenChats = onOpenChats
         self.onLoggedOut = onLoggedOut
         self.onPasswordChanged = onPasswordChanged
     }
@@ -56,7 +59,8 @@ struct StudentHomeView: View {
                 switch route {
                 case .leaderboard:    LeaderboardView()
                 case .progress:       ProgressTrackingView()
-                case .notifications:  NotificationsView()
+                case .notifications:  NotificationsView(onOpenChat: onOpenChats)
+                case .shop:           ShopView().hidesFloatingTabBar()   // Maira's Shop
                 case .profile:        // Maira's Profile; Progress is a row inside it
                     ProfileView(showsBack: true, onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged)
                         .navigationBarBackButtonHidden(true)
@@ -157,24 +161,32 @@ struct StudentHomeView: View {
     private var statTiles: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
-            statTile(icon: "flame", tint: AppTheme.streak, title: "Daily Streak",
+            statTile(route: .progress, hint: "Opens your progress",
+                     icon: "flame", tint: AppTheme.streak, title: "Daily Streak",
                      value: "\(viewModel.currentStreak) \(viewModel.currentStreak == 1 ? "day" : "days")")
-            statTile(icon: "bitcoinsign.circle", tint: AppTheme.coin, title: "Coins",
+            statTile(route: .shop, hint: "Opens the shop",
+                     icon: "bitcoinsign.circle", tint: AppTheme.coin, title: "Coins",
                      value: viewModel.progress.coins.balance.formatted())
         }
     }
 
-    private func statTile(icon: String, tint: Color, title: String, value: String) -> some View {
-        HStack(spacing: 12) {
-            IconBadge(systemImage: icon, tint: tint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.caption).foregroundStyle(AppTheme.textSecondary)
-                Text(value).font(.headline).foregroundStyle(AppTheme.textPrimary)
+    /// Streak opens Progress, coins open the Shop.
+    private func statTile(route: HomeRoute, hint: String, icon: String, tint: Color,
+                          title: String, value: String) -> some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 12) {
+                IconBadge(systemImage: icon, tint: tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.caption).foregroundStyle(AppTheme.textSecondary)
+                    Text(value).font(.headline).foregroundStyle(AppTheme.textPrimary)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .cardStyle(padding: 12)
         }
-        .cardStyle(padding: 12)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(hint)
     }
 
     // MARK: Leaderboard preview
