@@ -74,8 +74,8 @@ StudyVerse/
 ├── Services/        # Firebase, Gemini and other services by feature
 │                    # (Account, Admin, AI, Channel, Chat, Quiz, Progress, ...)
 ├── Theme/           # AppTheme, AppAppearance (accent colours) and the quiz theme
-├── Resources/       # Images and data files (mascot, avatar parts)
-├── Assets.xcassets  # App icon, mascot, pet art
+├── Resources/       # Data files (avatar parts)
+├── Assets.xcassets  # All images: app icon, logo, mascots, pet art
 ├── GoogleService-Info.plist   # Firebase config
 └── Secrets.plist    # Gemini API key (not in Git; see README.txt)
 ```
