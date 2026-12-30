@@ -56,6 +56,9 @@ enum PetCatalog {
     // Cartoon pets (Pet art: Freepik.com). `symbol` is the image name in
     // Assets.xcassets/Pets.
     static let types: [PetOption] = [
+        // The StudyVerse alien mascot: the default pet for everyone (free).
+        // It wears its own cap and bow tie, so hats and neck items aren't drawn on it.
+        PetOption(kind: .type, id: "alien",     name: "Alien",        symbol: "pet_alien"),
         PetOption(kind: .type, id: "cat",       name: "Cat",          symbol: "pet_cat"),
         PetOption(kind: .type, id: "dog",       name: "Dog",          symbol: "pet_dog"),
         PetOption(kind: .type, id: "bunny",     name: "Bunny",        symbol: "pet_bunny"),

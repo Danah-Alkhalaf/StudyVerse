@@ -127,13 +127,8 @@ struct AppLogo: View {
     var size: CGFloat = 180
 
     var body: some View {
-        Image(uiImage: UIImage(named: "studyverse-logo") ?? UIImage())
-            .resizable()
-            .scaledToFill()
-            .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
-            .shadow(color: AppTheme.primary.opacity(0.18), radius: 20, y: 10)
-            .accessibilityHidden(true)   // "StudyVerse" title right below says it
+        // Same logo as the Home screens, on a tile in the theme's colours.
+        StudyverseLogoMark(size: size)
     }
 }
 

@@ -102,7 +102,7 @@ extension AvatarConfig {
 
 struct PetConfig: Codable, Equatable {
     var name: String = "Pet"
-    var type: String = "cat"
+    var type: String = "alien"          // StudyVerse mascot is the default pet
     var color: String = "blue"            // round background behind the pet
     var collar: String = "none"
     var hat: String = "none"

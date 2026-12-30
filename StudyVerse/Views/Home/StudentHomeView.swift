@@ -84,16 +84,7 @@ struct StudentHomeView: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            Group {
-                if UIImage(named: "StudyverseLogo") != nil {       // add the logo to Assets.xcassets
-                    Image("StudyverseLogo").resizable().scaledToFit()
-                } else {
-                    Image(systemName: "graduationcap.fill").font(.title2).foregroundStyle(AppTheme.primary)
-                }
-            }
-            .frame(width: 40, height: 40)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .accessibilityHidden(true)
+            StudyverseLogoMark(size: 44)     // theme-coloured logo (Dana)
 
             Text("Studyverse")
                 .font(.title2.bold())
