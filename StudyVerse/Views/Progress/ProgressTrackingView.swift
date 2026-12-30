@@ -43,11 +43,12 @@ struct ProgressTrackingView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         levelCard
                         studyHoursCard
+                        QuizInsightsCard()
                         streakCard
                         recentActivity
                     }
                     .padding(.horizontal, AppTheme.screenPadding)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 88)   // room for the pet button
                 }
                 .scrollIndicators(.hidden)
             }
