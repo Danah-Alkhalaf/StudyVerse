@@ -18,7 +18,7 @@
 //  female -> long hair, scoop-neck tee; male -> short hair, crew-neck tee.
 //
 //  Art: "Avataaars" by Pablo Stanley (https://avataaars.com/), free for
-//  personal and commercial use. See Avataaars/AvataaarsRenderer.swift.
+//  personal and commercial use. See Views/Components/Avatar/AvataaarsRenderer.swift.
 //
 
 import SwiftUI
@@ -183,7 +183,7 @@ enum AvatarCatalog {
 
     // Face parts (eyes, eyebrows, mouth) are named after the face presets;
     // each preset has a female and a male version in the parts file.
-    // Avatar art: Vecteezy.com (see Avataaars/AvataaarsRenderer.swift).
+    // Avatar art: Vecteezy.com (see Views/Components/Avatar/AvataaarsRenderer.swift).
     private static let facePartIDs: [(id: String, name: String)] = [
         ("friendly", "Friendly"),
         ("calm", "Calm"),

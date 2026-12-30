@@ -10,7 +10,7 @@
 //    notes      -> [NoteSection]      (StudyCourseModels.swift)
 //    summary    -> [SummarySection]
 //    flashcards -> [Flashcard]
-//    quiz       -> [QuestionModel]    (QuizModels/QuestionModel.swift)
+//    quiz       -> [QuestionModel]    (Models/Quiz/QuestionModel.swift)
 //
 //  Setup: see GeminiConfig.swift (the API key goes in Secrets.plist).
 //

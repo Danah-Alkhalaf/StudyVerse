@@ -119,10 +119,8 @@ struct WelcomeView: View {
 
 // MARK: - App logo
 
-/// The official StudyVerse logo (studyverse-logo.png): about 180pt,
-/// rounded corners and a soft shadow.
-/// UIImage(named:) finds the file both in Assets.xcassets and as a loose
-/// file in the app bundle, so it works either way the project adds it.
+/// The StudyVerse logo: the mascot (Assets.xcassets → StudyverseMascotLogo)
+/// on a tile in the current theme's colours (StudyverseLogoMark).
 struct AppLogo: View {
     var size: CGFloat = 180
 
