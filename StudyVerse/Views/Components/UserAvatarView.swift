@@ -6,7 +6,7 @@
 //  Owner: Maira Zaman
 //
 //  Reusable round avatar. Draws the user's AvatarConfig in the Avataaars
-//  style (offline, see Avataaars/AvataaarsRenderer.swift), or their initials
+//  style (offline, see Views/Components/Avatar/AvataaarsRenderer.swift), or their initials
 //  in a circle when they have not saved an avatar yet.
 //
 //  Usage:

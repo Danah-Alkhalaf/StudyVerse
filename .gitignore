@@ -8,3 +8,6 @@ build/
 # Gemini API key (never commit)
 StudyVerse/Secrets.plist
 **/Secrets.plist
+
+# Submission README with test passwords (Moodle zip only, never public)
+README.txt

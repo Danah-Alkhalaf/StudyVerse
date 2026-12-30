@@ -65,11 +65,19 @@ Tutors create channels and share materials. Students join with a code, study, ta
 
 ```
 StudyVerse/
-├── Models/          # UserModel, CourseModel, ChannelModel, QuizModel, ChatModel, ...
-├── ViewModels/      # ChannelViewModel and other view models
-├── Views/           # SwiftUI screens, grouped by feature
-├── Services/        # AuthenticationService, AIService, notification service
-└── Resources/       # Assets and configuration
+├── App/             # StudyVerseApp, RootView, main tab views, AppSession
+│   └── Config/      # GeminiConfig, CloudinaryConfig
+├── Models/          # Data models by feature: Admin, Channel, Chat, Courses,
+│                    # Notifications, Profile, Progress, Quiz, StudyPlan, User
+├── ViewModels/      # One folder per feature (Auth, Channel, Chat, Home, Quiz, ...)
+├── Views/           # SwiftUI screens by feature; shared pieces in Views/Components
+├── Services/        # Firebase, Gemini and other services by feature
+│                    # (Account, Admin, AI, Channel, Chat, Quiz, Progress, ...)
+├── Theme/           # AppTheme, AppAppearance (accent colours) and the quiz theme
+├── Resources/       # Images and data files (logo, mascot, avatar parts)
+├── Assets.xcassets  # App icon, mascot, pet art
+├── GoogleService-Info.plist   # Firebase config
+└── Secrets.plist    # Gemini API key (not in Git; see README.txt)
 ```
 ## Team
 
