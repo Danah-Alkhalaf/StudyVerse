@@ -34,7 +34,8 @@ final class SettingsViewModel {
                  AppAppearance.shared.accent = accent; scheduleSave() }
     }
     var notifications = true {
-        didSet { guard isReady, notifications != oldValue else { return }; scheduleSave() }
+        didSet { guard isReady, notifications != oldValue else { return }
+                 NotificationService.shared.setPushEnabled(notifications); scheduleSave() }
     }
     var notificationSound = true {
         didSet { guard isReady, notificationSound != oldValue else { return }
