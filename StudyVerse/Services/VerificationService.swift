@@ -80,6 +80,11 @@ final class VerificationService {
 
             let fields = try Firestore.Encoder().encode(verification)
             try await db.collection("tutorVerifications").document(uid).setData(fields)
+            // A resubmit (after "rejected" or "more info") goes back to the admin's Pending list.
+            try await db.collection("users").document(uid).updateData([
+                "status": AccountStatus.pending.rawValue,
+                "infoRequested": false
+            ])
         } catch let error as NSError where error.domain == FirestoreErrorDomain
                                         && error.code == FirestoreErrorCode.unavailable.rawValue {
             throw VerificationError.network
