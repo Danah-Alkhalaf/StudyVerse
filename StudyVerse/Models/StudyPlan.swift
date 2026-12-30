@@ -5,7 +5,7 @@
 //  Branch: feature/study-plan
 //  Owner: Fatima Hajeeh
 //
-//  Firestore: users/{uid}/studyPlan/current   (the goal)
+//  Firestore: users/{uid}/studyPlan/{id}       (up to 3 goals; the first one is "current")
 //             users/{uid}/studyTasks/{id}     (the daily quests, see StudyTask)
 //
 
@@ -33,6 +33,14 @@ struct StudyPlan: Identifiable, Codable, Equatable {
 
     /// "Chapter 3 notes.pdf" -> "Chapter 3 notes"
     var displayMaterial: String { (materialName as NSString).deletingPathExtension }
+
+    /// A student can have this many plans at once.
+    static let maxPlans = 3
+    static let firstID = "current"
+
+    /// The plan's document id, saved on its quests.
+    var key: String { id ?? Self.firstID }
+    func owns(_ task: StudyTask) -> Bool { (task.planID ?? Self.firstID) == key }
 
     /// About 10 minutes per quest.
     var questsPerDay: Int { max(minutesPerDay / 10, 1) }
@@ -100,6 +108,12 @@ enum QuestGenerator {
         return StudyTask(title: title, kind: kind, minutes: minutes, xpReward: xp, date: date, order: order)
     }
 
+    /// Spreads the study days evenly over the week (Monday first).
+    static func isStudyDay(_ date: Date, daysPerWeek n: Int) -> Bool {
+        let weekday = (Calendar.current.component(.weekday, from: date) + 5) % 7        // Monday = 0
+        return ((weekday + 1) * n) / 7 > (weekday * n) / 7
+    }
+
     /// Spreads quests evenly over the study days of each week until the goal date.
     static func generate(for plan: StudyPlan, from start: Date = .now) -> [StudyTask] {
         let cal = Calendar.current
@@ -108,21 +122,21 @@ enum QuestGenerator {
         guard last >= first else { return [] }
 
         let span = min(cal.dateComponents([.day], from: first, to: last).day ?? 0, 120)
-        let n = plan.studyDaysPerWeek
         var result: [StudyTask] = []
         var counter = 0
         let minutes = plan.minutesPerDay / plan.questsPerDay      // so a day adds up to the time they chose
 
         for offset in 0...span {
             let date = cal.date(byAdding: .day, value: offset, to: first)!
-            let weekday = (cal.component(.weekday, from: date) + 5) % 7        // Monday = 0
-            guard ((weekday + 1) * n) / 7 > (weekday * n) / 7 else { continue } // is this a study day?
+            guard isStudyDay(date, daysPerWeek: plan.studyDaysPerWeek) else { continue }
 
             for slot in 0..<plan.questsPerDay {
                 let kind = rotation[counter % rotation.count]
                 counter += 1
-                result.append(makeTask(kind: kind, material: plan.displayMaterial,
-                                       minutes: minutes, date: date, order: slot))
+                var task = makeTask(kind: kind, material: plan.displayMaterial,
+                                    minutes: minutes, date: date, order: slot)
+                task.planID = plan.key
+                result.append(task)
             }
         }
         return result

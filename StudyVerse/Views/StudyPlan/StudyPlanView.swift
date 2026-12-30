@@ -6,6 +6,7 @@
 //  Owner: Fatima Hajeeh
 //
 //  States: loading, error, empty ("No plan yet"), active (goal, week strip, quests).
+//  Up to 3 plans: chips at the top switch between them. Tapping a quest opens it (QuestSheet).
 //  The "+" opens the Add Study Session sheet, "Edit Goal" opens the edit form,
 //  and deleting asks for confirmation first.
 //
@@ -18,6 +19,7 @@ struct StudyPlanView: View {
     @State private var showEdit = false
     @State private var showAddSession = false
     @State private var showDeleteAlert = false
+    @State private var openedQuest: StudyTask?
 
     init(viewModel: StudyPlanViewModel? = nil) {
         _viewModel = StateObject(wrappedValue: viewModel ?? StudyPlanViewModel())
@@ -42,6 +44,7 @@ struct StudyPlanView: View {
                 CreatePlanView(mode: .edit, viewModel: viewModel, onDelete: requestDelete)
             }
             .sheet(isPresented: $showAddSession) { AddSessionSheet(viewModel: viewModel) }
+            .sheet(item: $openedQuest) { QuestSheet(task: $0, viewModel: viewModel) }
             .alert("Delete this plan?", isPresented: $showDeleteAlert) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete Plan", role: .destructive) { Task { await viewModel.deletePlan() } }
@@ -133,6 +136,7 @@ struct StudyPlanView: View {
     private func activeContent(_ plan: StudyPlan) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                planPicker(plan)
                 goalCard(plan)
                 weekHeader
                 weekStrip
@@ -144,6 +148,37 @@ struct StudyPlanView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await viewModel.load() }
+    }
+
+    /// One chip per plan, and "New plan" while there is room.
+    private func planPicker(_ current: StudyPlan) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(viewModel.plans, id: \.key) { plan in
+                    let isSelected = plan.key == current.key
+                    planChip(plan.goalName, isSelected: isSelected) { viewModel.select(plan) }
+                        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                }
+                if viewModel.canAddPlan {
+                    planChip("+ New plan", isSelected: false) { showCreate = true }
+                        .accessibilityLabel("New plan")
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func planChip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(isSelected ? Color.white : AppTheme.primary)
+                .padding(.horizontal, 16)
+                .frame(minHeight: AppTheme.minTapSize)
+                .background(isSelected ? AppTheme.primary : AppTheme.card, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func goalCard(_ plan: StudyPlan) -> some View {
@@ -252,7 +287,7 @@ struct StudyPlanView: View {
                 VStack(spacing: 0) {
                     let list = viewModel.selectedTasks
                     ForEach(Array(list.enumerated()), id: \.offset) { index, task in
-                        QuestRow(task: task) { Task { await viewModel.complete(task) } }
+                        QuestRow(task: task, onOpen: { openedQuest = task }) { Task { await viewModel.complete(task) } }
                         if index < list.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
                     }
                 }
@@ -281,7 +316,8 @@ struct StudyPlanView: View {
 
 struct QuestRow: View {
     let task: StudyTask
-    let action: () -> Void
+    var onOpen: () -> Void = {}         // tap the text: do the quest
+    let action: () -> Void              // tap the box: tick it
 
     var body: some View {
         HStack(spacing: 4) {
@@ -305,16 +341,23 @@ struct QuestRow: View {
             .accessibilityValue(task.isDone ? "Completed" : "Not completed")
             .accessibilityHint(task.isDone ? "" : "Double tap to mark as done")
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).font(.subheadline.weight(.semibold))
-                Text("\(task.kind.title) · \(task.minutes) min").font(.caption).foregroundStyle(AppTheme.textSecondary)
+            Button(action: onOpen) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(task.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                        Text("\(task.kind.title) · \(task.minutes) min").font(.caption).foregroundStyle(AppTheme.textSecondary)
+                    }
+                    .foregroundStyle(AppTheme.textPrimary)
+                    Spacer(minLength: 0)
+                    Text("+\(task.xpReward) XP").font(.subheadline.bold()).foregroundStyle(AppTheme.accent)
+                    Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(AppTheme.primary)
+                }
+                .contentShape(Rectangle())
             }
-            .foregroundStyle(AppTheme.textPrimary)
-            .accessibilityHidden(true)
-
-            Spacer()
-            Text("+\(task.xpReward) XP").font(.subheadline.bold()).foregroundStyle(AppTheme.accent)
-                .accessibilityHidden(true)
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Open \(task.title)")
+            .accessibilityAddTraits(.isButton)
         }
         .padding(.vertical, 2)
     }
