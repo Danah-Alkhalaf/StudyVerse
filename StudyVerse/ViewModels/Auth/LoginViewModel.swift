@@ -25,6 +25,8 @@ final class LoginViewModel {
     var identifierError: String?
     var passwordError: String?
     var banner: FeedbackMessage?
+    /// Set when a tutor who isn't approved yet logs in (see LoginView).
+    var tutorReview: TutorReview?
 
     private let auth: AuthenticationService
 
@@ -54,10 +56,16 @@ final class LoginViewModel {
         isLoading = true
         defer { isLoading = false }
 
+        tutorReview = nil
         do {
             let user = try await auth.logIn(usernameOrEmail: usernameOrEmail, password: password)
             AppAppearance.shared.apply(user.settings)      // their saved theme
             return user
+        } catch AuthError.tutorNeedsReview {
+            // Logged in, but not approved yet: send them to the form or the review screen.
+            tutorReview = (try? await auth.tutorReview())
+                ?? TutorReview(hasSubmitted: true, isRejected: false, infoRequested: false, adminNote: nil)
+            return nil
         } catch {
             show(AuthError.from(error))
             return nil
