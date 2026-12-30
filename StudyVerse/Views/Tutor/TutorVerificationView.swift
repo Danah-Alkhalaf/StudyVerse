@@ -17,6 +17,8 @@ import UniformTypeIdentifiers
 
 struct TutorVerificationView: View {
     var onSubmitted: () -> Void = {}
+    /// "Finish later": logs out; the tutor can log in again and continue here.
+    var onBack: () -> Void = {}
 
     @State private var viewModel = TutorVerificationViewModel()
     @State private var photoItem: PhotosPickerItem?
@@ -27,8 +29,9 @@ struct TutorVerificationView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // No back button: the account already exists, the tutor finishes here.
-            ScreenHeader(title: "Tutor Verification")
+            // Back = finish later. The account already exists, so logging in again
+            // brings the tutor straight back to this form.
+            ScreenHeader(title: "Tutor Verification", showsBack: true, onBack: onBack)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: AppTheme.spacing) {

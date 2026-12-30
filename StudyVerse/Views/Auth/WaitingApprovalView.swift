@@ -15,6 +15,8 @@
 import SwiftUI
 
 struct WaitingApprovalView: View {
+    /// nil right after submitting; set when a tutor logs in before being approved.
+    var review: TutorReview? = nil
     var onBackToLogIn: () -> Void = {}
     var onEditDetails: () -> Void = {}
 
@@ -27,11 +29,34 @@ struct WaitingApprovalView: View {
         let isDone: Bool
     }
 
-    private let steps = [
-        Step(id: 1, title: "Account created", detail: "Your tutor account is set up.", isDone: true),
-        Step(id: 2, title: "Details submitted", detail: "We received your details and proof of employment.", isDone: true),
-        Step(id: 3, title: "Admin review", detail: "An admin is checking your details. You can log in once you're approved.", isDone: false),
-    ]
+    private var isRejected: Bool { review?.isRejected ?? false }
+    private var needsInfo: Bool { !isRejected && (review?.infoRequested ?? false) }
+
+    private var steps: [Step] {
+        let reviewDetail: String
+        if isRejected {
+            reviewDetail = "An admin didn't approve your details. Fix them and resubmit."
+        } else if needsInfo {
+            reviewDetail = "An admin needs more information. Edit your details and resubmit."
+        } else {
+            reviewDetail = "An admin is checking your details. You can log in once you're approved."
+        }
+        return [
+            Step(id: 1, title: "Account created", detail: "Your tutor account is set up.", isDone: true),
+            Step(id: 2, title: "Details submitted", detail: "We received your details and proof of employment.", isDone: true),
+            Step(id: 3, title: "Admin review", detail: reviewDetail, isDone: false),
+        ]
+    }
+
+    private var title: String {
+        isRejected ? "Not approved" : needsInfo ? "More information needed" : "Waiting for approval"
+    }
+
+    private var message: String {
+        if isRejected { return "Your tutor account was not approved yet. You can fix your details and send them again." }
+        if needsInfo { return "An admin asked for more information before approving your account." }
+        return "Your tutor account is waiting for admin approval."
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,7 +64,7 @@ struct WaitingApprovalView: View {
 
             ScrollView {
                 VStack(spacing: AppTheme.spacing) {
-                    Image(systemName: "hourglass")
+                    Image(systemName: isRejected ? "xmark" : needsInfo ? "questionmark" : "hourglass")
                         .resizable()
                         .scaledToFit()
                         .foregroundStyle(AppTheme.primary)
@@ -49,13 +74,13 @@ struct WaitingApprovalView: View {
                         .accessibilityHidden(true)
                         .padding(.top, 24)
 
-                    Text("Waiting for approval")
+                    Text(title)
                         .font(.largeTitle.bold())
                         .foregroundStyle(AppTheme.textPrimary)
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
 
-                    Text("Your tutor account is waiting for admin approval.")
+                    Text(message)
                         .font(.body)
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -70,9 +95,29 @@ struct WaitingApprovalView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(AppTheme.card, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
 
+                    if let note = review?.adminNote, isRejected || needsInfo {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(isRejected ? "Reason from the admin" : "Message from the admin")
+                                .font(.headline)
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text(note)
+                                .font(.body)
+                                .foregroundStyle(AppTheme.textPrimary)
+                        }
+                        .padding(AppTheme.spacing)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(AppTheme.cardInner, in: RoundedRectangle(cornerRadius: AppTheme.cardRadius, style: .continuous))
+                        .accessibilityElement(children: .combine)
+                    }
+
                     VStack(spacing: 12) {
-                        PrimaryButton(title: "Back to Log In", action: onBackToLogIn)
-                        SecondaryButton(title: "Edit Details", action: onEditDetails)
+                        if isRejected || needsInfo {
+                            PrimaryButton(title: "Edit and Resubmit", action: onEditDetails)
+                            SecondaryButton(title: "Back to Log In", action: onBackToLogIn)
+                        } else {
+                            PrimaryButton(title: "Back to Log In", action: onBackToLogIn)
+                            SecondaryButton(title: "Edit Details", action: onEditDetails)
+                        }
                     }
                     .padding(.top, 8)
                 }

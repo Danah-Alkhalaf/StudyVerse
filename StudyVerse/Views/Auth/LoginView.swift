@@ -17,6 +17,8 @@ struct LoginView: View {
     var onLoggedIn: (UserModel) -> Void = { _ in }
     var onForgotPassword: () -> Void = {}
     var onSignUp: () -> Void = {}
+    /// A tutor who isn't approved yet: open the form or the review screen.
+    var onTutorReview: (TutorReview) -> Void = { _ in }
 
     @State private var viewModel: LoginViewModel
     @Environment(\.dismiss) private var dismiss
@@ -27,11 +29,13 @@ struct LoginView: View {
     init(passwordJustUpdated: Bool = false,
          onLoggedIn: @escaping (UserModel) -> Void = { _ in },
          onForgotPassword: @escaping () -> Void = {},
-         onSignUp: @escaping () -> Void = {}) {
+         onSignUp: @escaping () -> Void = {},
+         onTutorReview: @escaping (TutorReview) -> Void = { _ in }) {
         _viewModel = State(initialValue: LoginViewModel(passwordJustUpdated: passwordJustUpdated))
         self.onLoggedIn = onLoggedIn
         self.onForgotPassword = onForgotPassword
         self.onSignUp = onSignUp
+        self.onTutorReview = onTutorReview
     }
 
     var body: some View {
@@ -108,6 +112,8 @@ struct LoginView: View {
         Task {
             if let user = await viewModel.logIn() {
                 onLoggedIn(user)
+            } else if let review = viewModel.tutorReview {
+                onTutorReview(review)
             }
         }
     }
