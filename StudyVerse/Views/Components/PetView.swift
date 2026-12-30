@@ -31,7 +31,7 @@ struct PetView: View {
                 .frame(width: size * 0.62, height: size * 0.62)
                 .position(x: size * 0.5, y: size * 0.6)
 
-            Image(type.symbol ?? "pet_cat")
+            Image(type.symbol ?? "pet_alien")
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()

@@ -22,49 +22,58 @@ struct RootView: View {
     /// .task on a Group runs again each time the screen inside it changes,
     /// so this makes sure the saved login is only restored once.
     @State private var didRestore = false
+    /// The splash screen stays up while the saved login is restored, and for
+    /// at least 1.2 seconds so it doesn't just flash.
+    @State private var showSplash = true
 
     var body: some View {
         Group {
-            switch session.state {
-            case .loading:
-                ProgressView()
-                    .tint(AppTheme.primary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .studyverseBackground()
+            if showSplash {
+                SplashView()
+                    .transition(.opacity)
+            } else {
+                switch session.state {
+                case .loading:
+                    SplashView()
 
-            case .loggedOut:
-                WelcomeView(
-                    startAt: session.passwordJustChanged ? [.login(passwordJustUpdated: true)] : [],
-                    onLoggedIn: { session.didLogIn($0) })
+                case .loggedOut:
+                    WelcomeView(
+                        startAt: session.passwordJustChanged ? [.login(passwordJustUpdated: true)] : [],
+                        onLoggedIn: { session.didLogIn($0) })
 
-            case .loggedIn(let user):
-                if user.role == .admin {
-                    // Admins go to Amnah's admin screens
-                    AdminTabView(
-                        adminName: user.fullName,
-                        onLoggedOut: { session.didLogOut() })
-                        .id(user.id)
-                } else if user.role == .tutor {
-                    // Tutors: Home | Chats | Channels (3 tabs)
-                    TutorMainTabView(
-                        user: user,
-                        onLoggedOut: { session.didLogOut() },
-                        onPasswordChanged: { session.didLogOut(passwordChanged: true) })
-                        .id(user.id)
-                } else {
-                    // Students: Home | Courses | Chats | Plan (4 tabs)
-                    MainTabView(
-                        user: user,
-                        onLoggedOut: { session.didLogOut() },
-                        onPasswordChanged: { session.didLogOut(passwordChanged: true) })
-                        .id(user.id)
+                case .loggedIn(let user):
+                    if user.role == .admin {
+                        // Admins go to Amnah's admin screens
+                        AdminTabView(
+                            adminName: user.fullName,
+                            onLoggedOut: { session.didLogOut() })
+                            .id(user.id)
+                    } else if user.role == .tutor {
+                        // Tutors: Home | Chats | Channels (3 tabs)
+                        TutorMainTabView(
+                            user: user,
+                            onLoggedOut: { session.didLogOut() },
+                            onPasswordChanged: { session.didLogOut(passwordChanged: true) })
+                            .id(user.id)
+                    } else {
+                        // Students: Home | Courses | Chats | Plan (4 tabs)
+                        MainTabView(
+                            user: user,
+                            onLoggedOut: { session.didLogOut() },
+                            onPasswordChanged: { session.didLogOut(passwordChanged: true) })
+                            .id(user.id)
+                    }
                 }
             }
         }
         .task {
             guard !didRestore else { return }
             didRestore = true
+            let start = Date()
             await session.restore()
+            let left = 1.2 - Date().timeIntervalSince(start)
+            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+            withAnimation(.easeOut(duration: 0.35)) { showSplash = false }
         }
     }
 }
