@@ -89,7 +89,10 @@ struct QuizPlayContent: View {
     let viewModel: PracticeQuizViewModel
     var onClose: () -> Void
 
-    /// The mascot explains hints and the timer once, the first time this
+    /// The student's own pet from My Pet (shared by the tabs). nil in previews → the app's mascot.
+    @Environment(CompanionViewModel.self) private var companion: CompanionViewModel?
+
+    /// The pet explains hints and the timer once, the first time this
     /// student starts a practice quiz (remembered on this device).
     @State private var showsFirstTimeTip = !UserDefaults.standard.bool(forKey: QuizPlayContent.tipKey)
     private static var tipKey: String { "practiceQuizTipSeen.\(CurrentUser.id)" }
@@ -130,6 +133,7 @@ struct QuizPlayContent: View {
             .padding(.horizontal, AppTheme.screenPadding)
             .padding(.bottom, 12)
         }
+        .task { await companion?.refreshPet() }     // picks up a pet just changed in My Pet
     }
 
     // MARK: Top
@@ -316,9 +320,20 @@ struct QuizPlayContent: View {
         }
     }
 
+    /// The pet the student picked, with its colour, hat and neck item.
+    @ViewBuilder
+    private var quizPet: some View {
+        if let companion {
+            PetView(pet: companion.pet, size: 64)
+                .accessibilityHidden(true)          // decoration, like the mascot was
+        } else {
+            MascotImage(size: 52)
+        }
+    }
+
     private func mascotRow<Content: View>(plain: Bool = false, @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .bottom, spacing: 10) {
-            MascotImage(size: 52)
+            quizPet
             content()
                 .foregroundStyle(plain ? AppTheme.textPrimary : Color.white)
                 .padding(12)
