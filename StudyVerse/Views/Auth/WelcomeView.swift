@@ -87,7 +87,13 @@ struct WelcomeView: View {
                 case .checkEmail(let email):
                     CheckEmailView(email: email, onBackToLogIn: { path = [.login()] })
                 case .tutorVerification:
-                    TutorVerificationView(onSubmitted: { path.append(.waitingApproval()) })
+                    TutorVerificationView(
+                        onSubmitted: { path.append(.waitingApproval()) },
+                        onBack: {
+                            // Not approved yet, so log out; logging in again reopens this form.
+                            try? AuthenticationService.shared.logOut()
+                            path = [.login()]
+                        })
                 case .waitingApproval(let review):
                     WaitingApprovalView(
                         review: review,
