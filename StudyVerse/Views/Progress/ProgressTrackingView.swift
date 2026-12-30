@@ -68,7 +68,7 @@ struct ProgressTrackingView: View {
                 Text("\(xp.totalXP.formatted()) / \(xp.xpForNextLevel.formatted()) XP")
                     .font(.headline).foregroundStyle(AppTheme.textPrimary)
             }
-            XPBar(progress: xp.levelProgress)
+            XPBar(progress: min(Double(xp.totalXP) / Double(max(xp.xpForNextLevel, 1)), 1))   // same as Home
             Text("\(viewModel.xpToNextLevel.formatted()) XP to reach Level \(xp.level + 1)")
                 .font(.footnote).foregroundStyle(AppTheme.textSecondary)
         }
