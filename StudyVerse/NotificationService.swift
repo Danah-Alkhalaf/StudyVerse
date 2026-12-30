@@ -79,6 +79,7 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
         var streak = 0
         var studiedToday = false
         var quizzes: [QuizReminder] = []
+        var questDays: Set<Date> = []
 
         if let snapshot = try? await user.collection("progress").document("summary").getDocument(),
            let progress = try? snapshot.data(as: ProgressModel.self),
@@ -94,18 +95,30 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
                 .compactMap { try? $0.data(as: AppNotification.self).quiz }
                 .filter { $0.dueDate > .now }
         }
+        // Days in the next week that still have unfinished quests
+        let today = Calendar.current.startOfDay(for: .now)
+        if let end = Calendar.current.date(byAdding: .day, value: 7, to: today),
+           let snapshot = try? await user.collection("studyTasks")
+            .whereField("date", isGreaterThanOrEqualTo: Timestamp(date: today))
+            .whereField("date", isLessThan: Timestamp(date: end)).getDocuments() {
+            questDays = Set(snapshot.documents
+                .compactMap { try? $0.data(as: StudyTask.self) }
+                .filter { !$0.isDone }
+                .map { Calendar.current.startOfDay(for: $0.date) })
+        }
         await reschedule(settings: .load(), upcomingQuizzes: quizzes, streak: streak,
-                         studiedToday: studiedToday, keepingHourReminders: keepingHourReminders)
+                         studiedToday: studiedToday, questDays: questDays, keepingHourReminders: keepingHourReminders)
     }
 
     func reschedule(settings: NotificationSettings, upcomingQuizzes: [QuizReminder], streak: Int,
-                    studiedToday: Bool = false, keepingHourReminders: Bool = false) async {
+                    studiedToday: Bool = false, questDays: Set<Date> = [],
+                    keepingHourReminders: Bool = false) async {
         // "Remind me 1 hour before" switches set on one quiz survive an automatic refresh.
         await removeAll(keepingHourReminders: keepingHourReminders && settings.quizReminders)
         await refreshStatus()
         guard isAllowed else { return }
 
-        if settings.taskReminders { await addDailyTaskReminder(settings) }
+        if settings.taskReminders { await addTaskReminders(on: questDays, settings) }
         if settings.weeklySummary { await addWeeklySummary(settings) }
         if settings.streakAlerts  { await addStreakAlert(streak: streak, studiedToday: studiedToday, settings) }
         if settings.quizReminders {
@@ -161,14 +174,19 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
 
     // MARK: Studyverse reminders
 
-    private func addDailyTaskReminder(_ settings: NotificationSettings) async {
+    /// One reminder for each coming day that still has unfinished quests (rebuilt when a
+    /// quest is completed or the plan changes), so it never fires after they're done.
+    private func addTaskReminders(on days: Set<Date>, _ settings: NotificationSettings) async {
         let minutes = adjustedMinutes(settings.dailyReminderMinutes, settings)
-        var parts = DateComponents()
-        parts.hour = minutes / 60
-        parts.minute = minutes % 60
-        await add(id: "\(prefix)daily-task", title: "Time to study",
-                  body: "You haven't finished today's quests yet. A few minutes keeps your streak alive.",
-                  components: parts, repeats: true)
+        let cal = Calendar.current
+        for day in days {
+            guard let fire = cal.date(byAdding: .minute, value: minutes, to: day), fire > .now else { continue }
+            let parts = cal.dateComponents([.year, .month, .day], from: day)
+            await add(id: "\(prefix)daily-task-\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)",
+                      title: "Time to study",
+                      body: "You haven't finished today's quests yet. A few minutes keeps your streak alive.",
+                      components: components(for: fire), repeats: false)
+        }
     }
 
     private func addWeeklySummary(_ settings: NotificationSettings) async {
@@ -199,13 +217,52 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
         center.removePendingNotificationRequests(withIdentifiers: ["\(prefix)streak"])
     }
 
+    // MARK: Sound (Settings -> Notification sound)
+
+    private static let soundKey = "studyverse.notificationSound"
+
+    /// Saved on the phone, so reminders scheduled offline follow it too. On by default.
+    private var soundOn: Bool { UserDefaults.standard.object(forKey: Self.soundKey) as? Bool ?? true }
+
+    /// Saves the choice and applies it to the reminders that are already scheduled.
+    func setSound(_ isOn: Bool) {
+        guard isOn != soundOn else { return }
+        UserDefaults.standard.set(isOn, forKey: Self.soundKey)
+        Task {
+            for request in await center.pendingNotificationRequests() where request.identifier.hasPrefix(prefix) {
+                guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { continue }
+                content.sound = soundOn ? .default : nil
+                // Same id: replaces the old request.
+                try? await center.add(UNNotificationRequest(identifier: request.identifier, content: content,
+                                                            trigger: request.trigger))
+            }
+        }
+    }
+
+    // MARK: On / off (Settings -> Push notifications)
+
+    private static let pushKey = "studyverse.pushNotifications"
+
+    /// Saved on the phone. On by default.
+    private var pushOn: Bool { UserDefaults.standard.object(forKey: Self.pushKey) as? Bool ?? true }
+
+    /// Off: removes every scheduled reminder and adds no new ones. On: schedules them again.
+    func setPushEnabled(_ isOn: Bool) {
+        guard isOn != pushOn else { return }
+        UserDefaults.standard.set(isOn, forKey: Self.pushKey)
+        Task {
+            if isOn { await refreshReminders() } else { await removeAll() }
+        }
+    }
+
     // MARK: Helpers
 
     private func add(id: String, title: String, body: String, components: DateComponents, repeats: Bool) async {
+        guard pushOn else { return }                       // Settings -> Push notifications
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        content.sound = soundOn ? .default : nil          // Settings -> Notification sound
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: repeats)
         try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
