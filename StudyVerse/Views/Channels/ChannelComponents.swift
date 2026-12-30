@@ -133,23 +133,33 @@ struct ChannelInitialsCircle: View {
     var size: CGFloat = 44
 
     var body: some View {
+        // White circle (dark grey in dark mode) with a thin border, so it stands out on
+        // the theme-coloured cards and rows; indigo initials keep strong contrast.
         Text(text)
-            .font(.system(size: size * 0.34, weight: .bold))
+            .font(.system(size: size * 0.36, weight: .bold, design: .rounded))
             .foregroundStyle(AppTheme.primary)
+            .minimumScaleFactor(0.7)
+            .lineLimit(1)
             .frame(width: size, height: size)
-            .background(AppTheme.avatarFill, in: Circle())
+            .background(AppTheme.surface, in: Circle())
+            .overlay(Circle().strokeBorder(AppTheme.primary.opacity(0.18), lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
 
 extension ChannelModel {
-    /// "Section A" -> "SA"
+    /// "Section A" -> "SA", one word like "Ict" -> "IC"
     var initials: String {
-        let letters = name.split(separator: " ")
-            .compactMap { $0.first(where: { $0.isLetter || $0.isNumber }) }
-            .prefix(2)
-        let result = String(letters).uppercased()
-        return result.isEmpty ? "CH" : result
+        let words = name.split(separator: " ")
+            .map { $0.filter { $0.isLetter || $0.isNumber } }
+            .filter { !$0.isEmpty }
+        let result: String
+        if words.count == 1 {
+            result = String(words[0].prefix(2))
+        } else {
+            result = String(words.prefix(2).compactMap(\.first))
+        }
+        return result.isEmpty ? "CH" : result.uppercased()
     }
 }
 
