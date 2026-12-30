@@ -50,7 +50,7 @@ struct AddMembersStep: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Color.svSecondary)
-                TextField("Search students by name", text: $viewModel.searchText)
+                TextField("Search by name", text: $viewModel.searchText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
@@ -63,11 +63,11 @@ struct AddMembersStep: View {
             }
 
             if viewModel.isLoading {
-                ProgressView("Loading students…")
+                ProgressView("Loading people…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if viewModel.visibleSuggested.isEmpty && viewModel.visibleEveryone.isEmpty {
+            } else if viewModel.hasNoResults {
                 ContentUnavailableView(
-                    viewModel.searchText.isEmpty ? "No students yet" : "No results for “\(viewModel.searchText)”",
+                    viewModel.searchText.isEmpty ? "No one to add yet" : "No results for “\(viewModel.searchText)”",
                     systemImage: "person.crop.circle.badge.questionmark"
                 )
                 .frame(maxHeight: .infinity)
@@ -77,8 +77,11 @@ struct AddMembersStep: View {
                         if !viewModel.visibleSuggested.isEmpty {
                             memberSection("Suggested", users: viewModel.visibleSuggested)
                         }
-                        if !viewModel.visibleEveryone.isEmpty {
-                            memberSection("All Students", users: viewModel.visibleEveryone)
+                        if !viewModel.visibleTutors.isEmpty {
+                            memberSection("Tutors", users: viewModel.visibleTutors)
+                        }
+                        if !viewModel.visibleStudents.isEmpty {
+                            memberSection("All Students", users: viewModel.visibleStudents)
                         }
                     }
                     .padding(.bottom)
@@ -138,8 +141,18 @@ struct SelectableStudentRow: View {
             HStack(spacing: 12) {
                 AvatarView(name: user.handle, size: AvatarSize.medium, avatar: user.avatar)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(user.handle)
-                        .font(.svRowTitle)
+                    HStack(spacing: 6) {
+                        Text(user.handle)
+                            .font(.svRowTitle)
+                        if user.isTutor {
+                            Text("Tutor")
+                                .font(.svBadge)
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.svPurple, in: Capsule())
+                        }
+                    }
                     if !user.username.isEmpty && !user.fullName.isEmpty {
                         Text(user.fullName)
                             .font(.svRowSubtitle)

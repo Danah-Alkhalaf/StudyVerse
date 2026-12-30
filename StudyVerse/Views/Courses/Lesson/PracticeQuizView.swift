@@ -59,21 +59,25 @@ struct PracticeQuizView: View {
         guard let viewModel else { return }
         let answered = viewModel.answeredCount
         let score = viewModel.scorePercent
-        let attempt = viewModel.makeAttempt()
+        var attempt = viewModel.makeAttempt()
+        attempt.xpEarned = 0                               // filled in below, once the XP is really added
         store.updateProgress(of: lessonId) { progress in
             progress.quizAnswered = max(progress.quizAnswered, answered)
             progress.bestScore = max(progress.bestScore ?? 0, score)
             progress.lastAttempt = attempt                 // kept for "Review last attempt"
         }
 
-        let xp = viewModel.xpEarned
-        guard xp > 0 else { xpMessage = "+0 XP"; return }
-        xpMessage = "+\(xp) XP"
+        // A retry only gives the improvement over the best attempt (QuizRewardService).
+        let finishedAt = attempt.finishedAt
         Task {
             do {
-                try await XPService.shared.award(.quizCompleted, xp: xp, note: "Practice quiz: \(viewModel.lessonTitle)")
+                let reward = try await QuizRewardService.shared.reward(viewModel, note: "Practice quiz: \(viewModel.lessonTitle)")
+                store.updateProgress(of: lessonId) { progress in
+                    if progress.lastAttempt?.finishedAt == finishedAt { progress.lastAttempt?.xpEarned = reward.xp }
+                }
+                if self.viewModel === viewModel { xpMessage = reward.message }
             } catch {
-                xpMessage = "Couldn't add your XP"
+                if self.viewModel === viewModel { xpMessage = "Couldn't add your XP" }
             }
         }
     }

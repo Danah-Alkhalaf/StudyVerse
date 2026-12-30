@@ -186,6 +186,18 @@ struct ChatsListView: View {
                     .padding(.vertical, 12)
                     .background(Color.svPurple, in: Capsule())
             }
+            // Also here, so a tutor (or student) without any chats can make their first group
+            Button {
+                createdGroup = nil
+                showCreateGroup = true
+            } label: {
+                Text("Create Group")
+                    .font(.headline)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .background(Color.svTeal, in: Capsule())
+            }
+            .buttonStyle(.plain)
             Spacer()
         }
         .foregroundStyle(Color.svPurple)

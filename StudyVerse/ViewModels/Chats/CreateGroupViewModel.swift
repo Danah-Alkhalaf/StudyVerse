@@ -37,13 +37,13 @@ final class CreateGroupViewModel {
         let allUsers = await ChatService.shared.fetchAllUsers()
         me = allUsers.first { $0.id == currentUserId }
 
-        let students = allUsers
-            .filter { $0.id != currentUserId && !$0.isTutor }
+        let people = allUsers
+            .filter { $0.id != currentUserId && $0.canBeAddedToGroups }
             .sorted { $0.handle.localizedCaseInsensitiveCompare($1.handle) == .orderedAscending }
 
         let recentIds = await ChatService.shared.recentDirectContacts(for: currentUserId)
-        suggested = Array(recentIds.compactMap { id in students.first { $0.id == id } }.prefix(3))
-        everyone = students.filter { student in !suggested.contains { $0.id == student.id } }
+        suggested = Array(recentIds.compactMap { id in people.first { $0.id == id } }.prefix(3))
+        everyone = people.filter { person in !suggested.contains { $0.id == person.id } }
         isLoading = false
     }
 
@@ -60,7 +60,9 @@ final class CreateGroupViewModel {
     // MARK: - Search
 
     var visibleSuggested: [ChatUser] { suggested.filter(matchesSearch) }
-    var visibleEveryone: [ChatUser] { everyone.filter(matchesSearch) }
+    var visibleTutors: [ChatUser] { everyone.filter { $0.isTutor && matchesSearch($0) } }
+    var visibleStudents: [ChatUser] { everyone.filter { !$0.isTutor && matchesSearch($0) } }
+    var hasNoResults: Bool { visibleSuggested.isEmpty && visibleTutors.isEmpty && visibleStudents.isEmpty }
 
     private func matchesSearch(_ user: ChatUser) -> Bool {
         guard !BlockList.shared.isBlocked(user.id) else { return false }   // blocked people are hidden

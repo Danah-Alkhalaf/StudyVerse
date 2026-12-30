@@ -82,12 +82,13 @@ final class CoursesStore {
     // MARK: - Writing
 
     enum StoreError: LocalizedError {
-        case notLoggedIn, missingName, duplicateName
+        case notLoggedIn, missingName, duplicateName, missingLessonName
         var errorDescription: String? {
             switch self {
             case .notLoggedIn:   return "Please log in again."
             case .missingName:   return "Enter a course name."
             case .duplicateName: return "You already have a course with this name."
+            case .missingLessonName: return "Enter a lesson name."
             }
         }
     }
@@ -103,6 +104,45 @@ final class CoursesStore {
         return try await service.addCourse(name: cleanName,
                                            description: description.trimmingCharacters(in: .whitespacesAndNewlines),
                                            uid: uid)
+    }
+
+    func renameCourse(id: String, to name: String) async throws {
+        guard let uid else { throw StoreError.notLoggedIn }
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { throw StoreError.missingName }
+        guard !courses.contains(where: { $0.id != id && $0.name.caseInsensitiveCompare(cleanName) == .orderedSame }) else {
+            throw StoreError.duplicateName
+        }
+        try await service.renameCourse(id: id, name: cleanName, uid: uid)
+    }
+
+    func renameLesson(id: String, to title: String) async throws {
+        guard let uid else { throw StoreError.notLoggedIn }
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty else { throw StoreError.missingLessonName }
+        try await service.renameLesson(id: id, title: cleanTitle, uid: uid)
+    }
+
+    /// Deletes a lesson; the listener takes it off the screen. The result shows as a banner.
+    func deleteLesson(id: String) async {
+        guard let uid else { return }
+        do {
+            try await service.deleteLesson(id: id, uid: uid)
+            banner = .success("Lesson deleted")
+        } catch {
+            banner = .error("Couldn't delete the lesson", "Check your connection and try again.")
+        }
+    }
+
+    /// Deletes a course and its lessons. The result shows as a banner.
+    func deleteCourse(id: String) async {
+        guard let uid else { return }
+        do {
+            try await service.deleteCourse(id: id, uid: uid)
+            banner = .success("Course deleted")
+        } catch {
+            banner = .error("Couldn't delete the course", "Check your connection and try again.")
+        }
     }
 
     /// Saves a new lesson and shows it straight away (before the listener catches up).

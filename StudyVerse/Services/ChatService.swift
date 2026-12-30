@@ -209,9 +209,11 @@ final class ChatService {
     // MARK: - Study sessions (StudySession.swift)
 
     /// Starts a session: saves it on the chat, adds a "started" line, and notifies
-    /// every member who hasn't muted the group.
-    func startStudySession(topic: String, in chat: ChatModel, by userId: String, handle: String) async throws {
-        guard let chatId = chat.id else { return }
+    /// every member who hasn't muted the group. `opensToEveryone` also turns off
+    /// "Only tutors can post", so students can ask questions.
+    func startStudySession(topic: String, in chat: ChatModel, by userId: String, handle: String,
+                           opensToEveryone: Bool = false) async throws -> StudySession? {
+        guard let chatId = chat.id else { return nil }
         let session = StudySession(id: UUID().uuidString, topic: topic, startedBy: userId, startedAt: .now)
         let line = topic.isEmpty ? "\(handle) started a study session"
                                  : "\(handle) started a study session: \(topic)"
@@ -234,6 +236,7 @@ final class ChatService {
         for id in chat.participants where id != userId {
             updates["unreadCounts.\(id)"] = FieldValue.increment(Int64(1))
         }
+        if opensToEveryone { updates["tutorsOnly"] = false }
         batch.updateData(updates, forDocument: chatsCollection.document(chatId))
         try await batch.commit()
 
@@ -242,28 +245,42 @@ final class ChatService {
             let about = topic.isEmpty ? "" : " on \(topic)"
             return ("Study session started", "\(group) is revising\(about) now. Join in and ask your questions!")
         }
+        return session
     }
 
     /// Ends the session: removes it from the chat and adds an "ended" line with the summary.
+    /// Does nothing if someone else already ended it, so there's only ever one summary.
     func endStudySession(_ summary: SessionSummary, in chat: ChatModel, by userId: String) async throws {
         guard let chatId = chat.id else { return }
         let encodedSummary = try Firestore.Encoder().encode(summary)
-        let batch = db.batch()
-        batch.setData([
-            "senderId": userId,
-            "text": "Study session ended",
-            "kind": ChatEventKind.sessionEnded.rawValue,
-            "sessionId": summary.sessionId,
-            "summary": encodedSummary,
-            "timestamp": FieldValue.serverTimestamp()
-        ], forDocument: messagesCollection(in: chatId).document())
-        batch.updateData([
-            "studySession": FieldValue.delete(),
-            "lastMessage": "Study session ended",
-            "lastSenderId": userId,
-            "lastMessageTime": FieldValue.serverTimestamp()
-        ], forDocument: chatsCollection.document(chatId))
-        try await batch.commit()
+        let sessionId = summary.sessionId
+        let eventKind = ChatEventKind.sessionEnded.rawValue
+        let chatRef = chatsCollection.document(chatId)
+        let messageRef = messagesCollection(in: chatId).document()
+
+        _ = try await db.runTransaction { transaction, errorPointer -> Any? in
+            do {
+                let live = try transaction.getDocument(chatRef).data()?["studySession"] as? [String: Any]
+                guard live?["id"] as? String == sessionId else { return nil }     // already ended
+                transaction.setData([
+                    "senderId": userId,
+                    "text": "Study session ended",
+                    "kind": eventKind,
+                    "sessionId": sessionId,
+                    "summary": encodedSummary,
+                    "timestamp": FieldValue.serverTimestamp()
+                ], forDocument: messageRef)
+                transaction.updateData([
+                    "studySession": FieldValue.delete(),
+                    "lastMessage": "Study session ended",
+                    "lastSenderId": userId,
+                    "lastMessageTime": FieldValue.serverTimestamp()
+                ], forDocument: chatRef)
+            } catch {
+                errorPointer?.pointee = error as NSError
+            }
+            return nil
+        }
     }
 
     func setAnswered(_ answered: Bool, messageId: String, chatId: String) async throws {
@@ -342,7 +359,8 @@ final class ChatService {
             role: data["role"] as? String ?? "",
             avatar: (data["avatar"] as? [String: Any]).flatMap {
                 try? Firestore.Decoder().decode(AvatarConfig.self, from: $0)
-            }
+            },
+            status: data["status"] as? String ?? ""
         )
     }
 
@@ -375,6 +393,11 @@ final class ChatService {
         return try await newGroup.getDocument(as: ChatModel.self)
     }
 
+    /// Turns "Only tutors can post" on or off.
+    func setTutorsOnly(_ tutorsOnly: Bool, chatId: String) async throws {
+        try await chatsCollection.document(chatId).updateData(["tutorsOnly": tutorsOnly])
+    }
+
     /// Sets the group photo, or removes it when `photo` is nil.
     func updateGroupPhoto(chatId: String, photo: String?) async throws {
         let value: Any = photo.map { $0 as Any } ?? FieldValue.delete()
@@ -390,25 +413,53 @@ final class ChatService {
         try await chatsCollection.document(chatId).updateData(updates)
     }
 
-    /// Removes you from a group (members, admins and unread counts).
-    func leaveGroup(chatId: String, userId: String) async throws {
-        try await chatsCollection.document(chatId).updateData([
-            "participants": FieldValue.arrayRemove([userId]),
-            "admins": FieldValue.arrayRemove([userId]),
-            "mutedBy": FieldValue.arrayRemove([userId]),
-            "unreadCounts.\(userId)": FieldValue.delete()
-        ])
+    /// Removes someone from a group (members, admins and unread counts).
+    /// If no admin is left, the first person in `nextAdmins` who is still a member
+    /// becomes the admin, so a group always has someone who can manage it.
+    /// `opensToEveryone` turns off "Only tutors can post" (used when the last tutor leaves).
+    func leaveGroup(chatId: String, userId: String,
+                    nextAdmins: [String] = [], opensToEveryone: Bool = false) async throws {
+        let chatRef = chatsCollection.document(chatId)
+        // A transaction, so two admins leaving at the same moment can't leave the group without one.
+        _ = try await db.runTransaction { transaction, errorPointer -> Any? in
+            do {
+                let data = try transaction.getDocument(chatRef).data() ?? [:]
+                let members = (data["participants"] as? [String] ?? []).filter { $0 != userId }
+                var admins = (data["admins"] as? [String] ?? []).filter { members.contains($0) }
+                if admins.isEmpty, let next = nextAdmins.first(where: { members.contains($0) }) ?? members.first {
+                    admins = [next]
+                }
+                var updates: [String: Any] = [
+                    "participants": members,
+                    "admins": admins,
+                    "mutedBy": FieldValue.arrayRemove([userId]),
+                    "unreadCounts.\(userId)": FieldValue.delete()
+                ]
+                if opensToEveryone { updates["tutorsOnly"] = false }
+                transaction.updateData(updates, forDocument: chatRef)
+            } catch {
+                errorPointer?.pointee = error as NSError
+            }
+            return nil
+        }
     }
 
-    /// Deletes a group and all its messages.
+    /// Deletes a group and all its messages, 400 at a time (a Firestore batch holds
+    /// at most 500 writes). The group itself goes last, so if the connection drops
+    /// halfway the admin still sees it and can delete it again.
     func deleteGroup(chatId: String) async throws {
-        let messages = try await messagesCollection(in: chatId).getDocuments()
-        let batch = db.batch()
-        for message in messages.documents {
-            batch.deleteDocument(message.reference)
+        while true {
+            let messages = try await messagesCollection(in: chatId)
+                .limit(to: 400)
+                .getDocuments(source: .server)
+            if messages.isEmpty { break }
+            let batch = db.batch()
+            for message in messages.documents {
+                batch.deleteDocument(message.reference)
+            }
+            try await batch.commit()
         }
-        batch.deleteDocument(chatsCollection.document(chatId))
-        try await batch.commit()
+        try await chatsCollection.document(chatId).delete()
     }
 
     /// Groups that both people are in (for Contact Info).

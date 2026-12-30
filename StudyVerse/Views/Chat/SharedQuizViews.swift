@@ -251,14 +251,14 @@ struct SharedQuizView: View {
 
     private func awardXP() {
         guard earnsXP else { return }
-        let xp = viewModel.xpEarned
-        xpMessage = "+\(xp) XP"
-        guard xp > 0 else { return }
+        let attempt = viewModel
         Task {
             do {
-                try await XPService.shared.award(.quizCompleted, xp: xp, note: "Shared quiz: \(shared.title)")
+                // A retry only gives the improvement over the best attempt.
+                let reward = try await QuizRewardService.shared.reward(attempt, note: "Shared quiz: \(shared.title)")
+                if viewModel === attempt { xpMessage = reward.message }
             } catch {
-                xpMessage = "Couldn't add your XP"
+                if viewModel === attempt { xpMessage = "Couldn't add your XP" }
             }
         }
     }
