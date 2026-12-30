@@ -95,7 +95,7 @@ struct StudyPlanView: View {
             VStack(alignment: .leading, spacing: 20) {
                 EmptyStateCard(systemImage: "calendar.badge.checkmark",
                                title: "No plan yet",
-                               message: "Create a plan and Studyverse will spread your summaries, flashcards and mistake reviews across the days before your goal.") {
+                               message: "Create a plan and StudyVerse will spread your summaries, flashcards and mistake reviews across the days before your goal.") {
                     Button("Create Study Plan") { showCreate = true }
                         .buttonStyle(PrimaryButtonStyle())
                 }

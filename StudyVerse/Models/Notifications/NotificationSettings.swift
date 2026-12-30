@@ -17,7 +17,7 @@ struct NotificationSettings: Codable, Equatable {
     var dayBefore = true
     var hourBefore = true
 
-    // From Studyverse
+    // From StudyVerse
     var taskReminders = true
     var streakAlerts = true
     var weeklySummary = false

@@ -35,7 +35,7 @@ struct StudyverseLogoMark: View {
             }
             .frame(width: size, height: size)
             .shadow(color: AppTheme.primary.opacity(0.15), radius: size * 0.12, y: size * 0.05)
-            .accessibilityHidden(true)      // the "Studyverse" title next to it says it
+            .accessibilityHidden(true)      // the "StudyVerse" title next to it says it
     }
 }
 

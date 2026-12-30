@@ -172,7 +172,7 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
 
     private func quizID(_ quiz: QuizReminder, _ suffix: String) -> String { "\(prefix)quiz-\(quiz.key)-\(suffix)" }
 
-    // MARK: Studyverse reminders
+    // MARK: StudyVerse reminders
 
     /// One reminder for each coming day that still has unfinished quests (rebuilt when a
     /// quest is completed or the plan changes), so it never fires after they're done.
