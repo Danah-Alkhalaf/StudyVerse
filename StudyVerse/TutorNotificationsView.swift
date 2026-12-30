@@ -6,7 +6,7 @@
 //  Owner: Fatima Hajeeh
 //
 //  Matches Figma "Tutor Notifications": "Today" / "Earlier" groups, unread dot,
-//  time, message preview, a small "Chat" label, and "Mark all as read".
+//  time, message preview and a small "Chat" label.
 //  Reads users/{uid}/notifications. The chat feature (Malak) writes a document
 //  with kind "chat", title = sender name, body = message preview, createdAt, isRead.
 //  Includes loading, empty and error states, and success / error banners.
@@ -81,19 +81,11 @@ struct TutorNotificationsView: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text(today.isEmpty ? "Earlier" : "Today")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button("Mark all as read") { Task { await viewModel.markAllRead() } }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(AppTheme.primary)
-                        .frame(minHeight: AppTheme.minTapSize)
-                        .disabled(viewModel.unreadCount == 0)
-                        .opacity(viewModel.unreadCount == 0 ? 0.5 : 1)
-                }
+                Text(today.isEmpty ? "Earlier" : "Today")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader)
 
                 ForEach(today) { card($0) }
 

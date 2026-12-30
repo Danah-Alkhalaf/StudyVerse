@@ -18,21 +18,25 @@ struct AddQuizToPlanSheet: View {
     let remind: Bool
 
     @Environment(\.dismiss) private var dismiss
-    @State private var weekdayIndex: Int
+    @State private var day: Date
     @State private var addRevision = true
     @State private var remindMe: Bool
-
-    private let letters = ["M", "T", "W", "T", "F", "S", "S"]
-    private let dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
     init(quiz: QuizReminder, planVM: StudyPlanViewModel, remind: Bool) {
         self.quiz = quiz
         _planVM = ObservedObject(wrappedValue: planVM)
         self.remind = remind
         _remindMe = State(initialValue: remind)
-        let target = max(quiz.dueDate, .now)
-        _weekdayIndex = State(initialValue: (Calendar.current.component(.weekday, from: target) + 5) % 7)
+        _day = State(initialValue: max(quiz.dueDate, .now))
     }
+
+    /// Today up to the due date.
+    private var dayRange: ClosedRange<Date> {
+        let today = Calendar.current.startOfDay(for: .now)
+        return today...max(quiz.dueDate, .now)
+    }
+    /// A revision the day before only fits if the quiz isn't today.
+    private var canAddRevision: Bool { !Calendar.current.isDateInToday(day) }
 
     private var reminderTimeText: String {
         let fire = quiz.dueDate.addingTimeInterval(-3_600)
@@ -63,16 +67,11 @@ struct AddQuizToPlanSheet: View {
             .cardStyle(padding: 14)
             .accessibilityElement(children: .combine)
 
-            VStack(alignment: .leading, spacing: 8) {
+            DatePicker(selection: $day, in: dayRange, displayedComponents: .date) {
                 Text("Do the quiz on").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
-                HStack(spacing: 0) {
-                    ForEach(0..<7, id: \.self) { index in
-                        OptionCircle(title: letters[index], accessibilityName: dayNames[index],
-                                     isSelected: weekdayIndex == index) { weekdayIndex = index }
-                        if index < 6 { Spacer(minLength: 0) }
-                    }
-                }
             }
+            .tint(AppTheme.primary)
+            .frame(minHeight: AppTheme.minTapSize)
 
             Toggle(isOn: $addRevision) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -82,6 +81,8 @@ struct AddQuizToPlanSheet: View {
                 .foregroundStyle(AppTheme.textPrimary)
             }
             .tint(AppTheme.primary)
+            .disabled(!canAddRevision)
+            .opacity(canAddRevision ? 1 : 0.5)
 
             Toggle(isOn: $remindMe) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -114,7 +115,7 @@ struct AddQuizToPlanSheet: View {
 
     private func add() async {
         let added = await planVM.addQuizToPlan(title: quiz.title, dueDate: quiz.dueDate, minutes: quiz.minutes,
-                                               weekdayIndex: weekdayIndex, addRevision: addRevision)
+                                               on: day, addRevision: addRevision && canAddRevision)
         guard added else { return }
 
         if remindMe {

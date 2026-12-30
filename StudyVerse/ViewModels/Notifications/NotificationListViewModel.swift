@@ -5,8 +5,8 @@
 //  Branch: feature/notifications
 //  Owner: Fatima Hajeeh
 //
-//  Live list of users/{uid}/notifications (newest first) with mark-as-read,
-//  mark-all-as-read and delete. Failures show an error banner.
+//  Live list of users/{uid}/notifications (newest first) with mark-as-read
+//  and delete. Failures show an error banner.
 //
 
 import Foundation
@@ -49,7 +49,8 @@ final class NotificationListViewModel: ObservableObject {
                         self.state = .failed("Couldn't load your notifications. Check your connection and try again.")
                         return
                     }
-                    self.items = snapshot?.documents.compactMap { try? $0.data(as: AppNotification.self) } ?? []
+                    self.items = (snapshot?.documents.compactMap { try? $0.data(as: AppNotification.self) } ?? [])
+                        .filter { AppNotification.isDue($0.createdAt) }
                     self.state = .loaded
                 }
             }
@@ -63,20 +64,6 @@ final class NotificationListViewModel: ObservableObject {
         guard !item.isRead, !preview, let id = item.id, let collection else { return }
         do { try await collection.document(id).updateData(["isRead": true]) }
         catch { feedback = .error("Couldn't update the notification", "Check your connection and try again.") }
-    }
-
-    func markAllRead() async {
-        guard !preview, let collection else { return }
-        let unread = items.filter { !$0.isRead }.compactMap(\.id)
-        guard !unread.isEmpty else { return }
-        do {
-            let batch = db.batch()
-            unread.forEach { batch.updateData(["isRead": true], forDocument: collection.document($0)) }
-            try await batch.commit()
-            feedback = .success("All caught up", "Everything is marked as read.")
-        } catch {
-            feedback = .error("Couldn't mark all as read", "Check your connection and try again.")
-        }
     }
 
     func delete(_ item: AppNotification) async {
