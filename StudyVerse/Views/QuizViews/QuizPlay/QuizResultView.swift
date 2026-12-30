@@ -101,13 +101,13 @@ struct QuizResultsView: View {
         VStack(spacing: 8) {
             MascotImage(size: 88)
             Text(headline)
-                .font(.system(size: 26, weight: .bold))
+                .scaledFont(size: 26, weight: .bold)
             Text(result.quizTitle)
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
                 .foregroundStyle(Theme.muted)
             if isReview {
                 Text("Taken \(result.completedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))")
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -136,10 +136,10 @@ struct QuizResultsView: View {
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 0) {
                     Text("\(result.percentage)%")
-                        .font(.system(size: 26, weight: .bold))
+                        .scaledFont(size: 26, weight: .bold)
                         .monospacedDigit()
                     Text("score")
-                        .font(.system(size: 12))
+                        .scaledFont(size: 12)
                         .foregroundStyle(Theme.muted)
                 }
             }
@@ -149,13 +149,13 @@ struct QuizResultsView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(result.points)")
-                    .font(.system(size: 36, weight: .bold))
+                    .scaledFont(size: 36, weight: .bold)
                     .monospacedDigit()
                 Text("points")
-                    .font(.system(size: 14))
+                    .scaledFont(size: 14)
                     .foregroundStyle(Theme.muted)
                 Text("\(result.correctCount) of \(result.totalQuestions) correct")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .padding(.top, 4)
             }
             .accessibilityElement(children: .combine)
@@ -188,7 +188,7 @@ struct QuizResultsView: View {
     private var rewardsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(isReview ? "EARNED" : "REWARDS")
-                .font(.system(size: 13, weight: .bold))
+                .scaledFont(size: 13, weight: .bold)
                 .tracking(0.6)
 
             HStack(spacing: 10) {
@@ -215,7 +215,7 @@ struct QuizResultsView: View {
 
             if !isReview {
                 Text("You now have \(player.coins) coins")
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -235,7 +235,7 @@ struct QuizResultsView: View {
         return VStack(alignment: .leading, spacing: 12) {
             if leveledUp {
                 Label("Level up! You reached Level \(info.level)", systemImage: "arrow.up.circle.fill")
-                    .font(.system(size: 15, weight: .bold))
+                    .scaledFont(size: 15, weight: .bold)
                     .padding(.horizontal, 14)
                     .frame(height: 38)
                     .background(Theme.yellow, in: Capsule())
@@ -243,13 +243,13 @@ struct QuizResultsView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Level \(info.level)")
-                    .font(.system(size: 20, weight: .bold))
+                    .scaledFont(size: 20, weight: .bold)
                 Text(info.title)
-                    .font(.system(size: 15))
+                    .scaledFont(size: 15)
                     .foregroundStyle(Theme.muted)
                 Spacer()
                 Text("\(info.totalXP) XP")
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(size: 14, weight: .semibold)
                     .monospacedDigit()
             }
 
@@ -268,7 +268,7 @@ struct QuizResultsView: View {
             .accessibilityValue("\(Int((info.progress * 100).rounded())) percent")
 
             Text("\(info.xpToNext) XP to Level \(info.level + 1)")
-                .font(.system(size: 13))
+                .scaledFont(size: 13)
                 .foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -279,7 +279,7 @@ struct QuizResultsView: View {
     private var reviewSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Review answers")
-                .font(.system(size: 20, weight: .bold))
+                .scaledFont(size: 20, weight: .bold)
                 .padding(.top, 6)
 
             ForEach(Array(result.questionResults.enumerated()), id: \.element.id) { index, record in
@@ -327,7 +327,7 @@ struct BreakdownBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 12, weight: .bold))
+                .scaledFont(size: 12, weight: .bold)
                 .foregroundStyle(Theme.muted)
 
             ForEach(rows) { row in
@@ -339,7 +339,7 @@ struct BreakdownBox: View {
                         .monospacedDigit()
                         .foregroundStyle(row.isSpending ? ResultColors.wrong : Theme.indigo)
                 }
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
             }
         }
         .padding(12)
@@ -357,7 +357,7 @@ struct RewardChip: View {
 
     var body: some View {
         Label(text, systemImage: systemImage)
-            .font(.system(size: 15, weight: .bold))
+            .scaledFont(size: 15, weight: .bold)
             .padding(.horizontal, 14)
             .frame(height: 38)
             .background(color, in: Capsule())
@@ -374,17 +374,17 @@ struct ReviewRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: statusIcon)
-                    .font(.system(size: 18, weight: .semibold))
+                    .scaledFont(size: 18, weight: .semibold)
                     .foregroundStyle(statusColor)
 
                 Text("\(number). \(question.text)")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 8)
 
                 Text("+\(record.points)")
-                    .font(.system(size: 13, weight: .bold))
+                    .scaledFont(size: 13, weight: .bold)
                     .monospacedDigit()
                     .padding(.horizontal, 8)
                     .frame(height: 24)
@@ -399,7 +399,7 @@ struct ReviewRow: View {
 
             if record.usedHint {
                 Label("Hint used", systemImage: "lightbulb.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(size: 12, weight: .semibold)
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -410,10 +410,10 @@ struct ReviewRow: View {
     private func answerLine(label: String, text: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 12))
+                .scaledFont(size: 12)
                 .foregroundStyle(Theme.muted)
             Text(text)
-                .font(.system(size: 14, weight: .semibold))
+                .scaledFont(size: 14, weight: .semibold)
                 .foregroundStyle(color)
                 .fixedSize(horizontal: false, vertical: true)
         }

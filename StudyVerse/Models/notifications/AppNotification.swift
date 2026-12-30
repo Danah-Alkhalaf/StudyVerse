@@ -14,6 +14,7 @@ import FirebaseFirestore
 enum AppNotificationKind: String, Codable {
     case quizReminder, taskReminder, streakAlert, weeklySummary
     case chat                       // a new message (written by the chat feature, shown to tutors)
+    case groupInvite                // a friend invited you to a group quiz (Lobby → Invite)
     case unknown                    // any other kind: the notification still shows instead of disappearing
 
     /// Never fails: an unrecognised kind string becomes `.unknown` ("message" counts as chat).
@@ -29,6 +30,7 @@ enum AppNotificationKind: String, Codable {
         case .streakAlert:  return "flame"
         case .weeklySummary: return "chart.bar"
         case .chat:         return "bubble.left"
+        case .groupInvite:  return "person.3"
         case .unknown:      return "bell"
         }
     }
@@ -41,6 +43,7 @@ enum AppNotificationKind: String, Codable {
         case .streakAlert:   return "Streak"
         case .weeklySummary: return "Summary"
         case .chat:          return "Chat"
+        case .groupInvite:   return "Group quiz"
         case .unknown:       return "Notification"
         }
     }

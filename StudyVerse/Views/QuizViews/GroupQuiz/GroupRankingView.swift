@@ -19,6 +19,17 @@ struct GroupRankingCard: View {
 
     private var ranking: QuizRanking { store.ranking(for: groupID) }
 
+    /// Bonus for the podium, given once everyone in the round has finished.
+    static let podiumBonus: [Int: (xp: Int, coins: Int)] = [1: (30, 15), 2: (20, 10), 3: (10, 5)]
+
+    /// This student's place, once everyone finished (nil while friends are still playing,
+    /// or when playing alone: a podium needs at least two players).
+    private func podiumPlace(in ranking: QuizRanking) -> Int? {
+        guard ranking.everyoneFinished, ranking.players.count >= 2,
+              let rank = ranking.player(named: myName)?.rank, Self.podiumBonus[rank] != nil else { return nil }
+        return rank
+    }
+
     /// The name this student has in the group (to mark their row as "You").
     private var myName: String {
         store.group(id: groupID)?.name(of: store.userID) ?? player.name
@@ -37,17 +48,17 @@ struct GroupRankingCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("GROUP RANKING")
-                    .font(.system(size: 13, weight: .bold))
+                    .scaledFont(size: 13, weight: .bold)
                     .tracking(0.6)
                 Spacer()
                 Text("\(ranking.finishedCount) of \(ranking.players.count) finished")
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .foregroundStyle(Theme.muted)
             }
 
             if ranking.player(named: myName)?.hasFinished == true {
                 Text(ranking.placementText(for: myName))
-                    .font(.system(size: 20, weight: .bold))
+                    .scaledFont(size: 20, weight: .bold)
             }
 
             VStack(spacing: 8) {
@@ -57,16 +68,41 @@ struct GroupRankingCard: View {
                 }
             }
 
+            if let place = podiumPlace(in: ranking), let bonus = Self.podiumBonus[place] {
+                Label("\(QuizRanking.ordinal(place)) place bonus: +\(bonus.xp) XP · +\(bonus.coins) coins",
+                      systemImage: "medal.fill")
+                    .scaledFont(size: 14, weight: .bold)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Theme.yellow, in: Capsule())
+                    .foregroundStyle(Color(hex: 0x494381))
+            }
+
             if !ranking.everyoneFinished {
                 Label("Updates as your friends finish", systemImage: "dot.radiowaves.left.and.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(size: 12, weight: .semibold)
                     .foregroundStyle(Theme.muted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 18)
         .animation(.easeOut(duration: 0.25), value: ranking.finishedCount)
-        .onAppear { store.listenToResults(of: groupID) }
+        .onAppear {
+            store.listenToResults(of: groupID)
+            claimPodiumBonus()
+        }
+        .onChange(of: ranking.everyoneFinished) { _, _ in claimPodiumBonus() }
+    }
+
+    /// Gives the 1st / 2nd / 3rd place bonus once per round. The card shows in the lobby
+    /// and on the results screen, so the round is remembered on this phone.
+    private func claimPodiumBonus() {
+        guard let place = podiumPlace(in: ranking), let bonus = Self.podiumBonus[place],
+              let group = store.group(id: groupID) else { return }
+        let key = "podiumBonus.\(store.userID).\(groupID.uuidString).\(group.currentRound)"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        player.earnPodiumBonus(place: place, xp: bonus.xp, coins: bonus.coins, groupName: group.name)
     }
 }
 
@@ -87,15 +123,15 @@ struct RankingRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(isMe ? "You" : player.name)
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .lineLimit(1)
                 if let result = player.result {
                     Text("\(result.correctCount)/\(result.totalQuestions) correct · \(result.percentage)%")
-                        .font(.system(size: 12))
+                        .scaledFont(size: 12)
                         .foregroundStyle(Theme.muted)
                 } else {
                     Text("Still playing…")
-                        .font(.system(size: 12))
+                        .scaledFont(size: 12)
                         .foregroundStyle(Theme.muted)
                 }
             }
@@ -104,7 +140,7 @@ struct RankingRow: View {
 
             if player.hasFinished {
                 Text("\(player.points)")
-                    .font(.system(size: 16, weight: .bold))
+                    .scaledFont(size: 16, weight: .bold)
                     .monospacedDigit()
             }
         }
@@ -120,13 +156,13 @@ struct RankingRow: View {
         Group {
             if let rank = player.rank {
                 Text("\(rank)")
-                    .font(.system(size: 14, weight: .bold))
+                    .scaledFont(size: 14, weight: .bold)
                     .foregroundStyle(Theme.indigo)
                     .frame(width: 30, height: 30)
                     .background(medalColor, in: Circle())
             } else {
                 Image(systemName: "hourglass")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(size: 12, weight: .semibold)
                     .foregroundStyle(Theme.muted)
                     .frame(width: 30, height: 30)
                     .background(Theme.disabled, in: Circle())

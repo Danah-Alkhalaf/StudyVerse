@@ -97,7 +97,8 @@ final class PlayerStore: ObservableObject {
     /// When connected, the reward is saved through XPService (which also updates
     /// the streak and the leaderboard, and shows the Level Up screen).
     @discardableResult
-    func earn(xp: Int, coins: Int, reason: String = "Quiz reward") -> Int {
+    func earn(xp: Int, coins: Int, reason: String = "Quiz reward",
+              minutes: Int = 0, isPerfect: Bool = false) -> Int {
         let earnedXP = max(0, xp)
         let earnedCoins = max(0, coins)
 
@@ -111,15 +112,35 @@ final class PlayerStore: ObservableObject {
         if isConnected {
             Task {
                 _ = try? await XPService.shared.award(
-                    .quizCompleted,
+                    isPerfect ? .quizPerfectScore : .quizCompleted,
                     xp: earnedXP,
                     coins: earnedCoins,
-                    note: reason
+                    note: reason,
+                    minutes: minutes
                 )
             }
         }
 
         return XPLevels.level(forXP: self.xp) - levelBefore
+    }
+
+    /// Bonus for finishing 1st, 2nd or 3rd in a group quiz (GroupRankingCard gives it once).
+    /// 1st place also counts as a group quiz win for the profile badges.
+    func earnPodiumBonus(place: Int, xp: Int, coins: Int, groupName: String) {
+        let reason = "\(QuizRanking.ordinal(place)) place · \(groupName)"
+        self.xp += max(0, xp)
+        self.coins += max(0, coins)
+        if coins > 0 { record(coins, reason: reason) }
+
+        guard isConnected else { return }
+        Task {
+            _ = try? await XPService.shared.award(
+                place == 1 ? .multiplayerWin : .groupPodium,
+                xp: xp,
+                coins: coins,
+                note: reason
+            )
+        }
     }
 
     // MARK: - Private

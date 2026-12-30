@@ -28,6 +28,7 @@ struct LobbyView: View {
     @State private var isStarting = false
     @State private var startError: String?
     @State private var showPlayAgain = false
+    @State private var showInvite = false
     /// The player the host tapped to remove.
     @State private var memberToRemove: (id: String, name: String)?
 
@@ -129,6 +130,12 @@ struct LobbyView: View {
         } message: {
             Text("They can join again with the code \(group?.inviteCode ?? "") while the lobby is open.")
         }
+        .sheet(isPresented: $showInvite) {
+            if let group {
+                InviteFriendsSheet(group: group, senderID: store.userID,
+                                   senderName: group.name(of: store.userID) ?? player.name)
+            }
+        }
         .sheet(isPresented: $showPlayAgain) {
             PlayAgainSheet(groupID: groupID, currentQuiz: quiz) { error in
                 startError = error
@@ -171,7 +178,7 @@ struct LobbyView: View {
                 showLeaveConfirmation = true
             } label: {
                 Label("Leave", systemImage: "rectangle.portrait.and.arrow.right")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .padding(.horizontal, 14)
                     .frame(height: 44)
                     .background(Theme.mint, in: Capsule())
@@ -182,12 +189,27 @@ struct LobbyView: View {
             Spacer()
 
             Text("Lobby")
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(size: 18, weight: .bold)
 
             Spacer()
 
-            // Balances the Leave button so the title stays centered.
-            Color.clear.frame(width: 96, height: 44)
+            // Invite friends by notification while the lobby is open
+            // (also balances the Leave button so the title stays centered).
+            if let group, !group.hasStarted, !group.isFull {
+                Button {
+                    showInvite = true
+                } label: {
+                    Label("Invite", systemImage: "person.badge.plus")
+                        .scaledFont(size: 15, weight: .semibold)
+                        .padding(.horizontal, 14)
+                        .frame(height: 44)
+                        .background(Theme.mint, in: Capsule())
+                        .overlay(Capsule().stroke(Theme.cardBorder, lineWidth: 1))
+                }
+                .accessibilityLabel("Invite friends")
+            } else {
+                Color.clear.frame(width: 96, height: 44)
+            }
         }
     }
 
@@ -195,7 +217,7 @@ struct LobbyView: View {
     private func titleBlock(for group: GroupModel) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(group.name)
-                .font(.system(size: 26, weight: .bold))
+                .scaledFont(size: 26, weight: .bold)
 
             // One row if the chips fit, otherwise two rows, so none get cut off.
             ViewThatFits(in: .horizontal) {
@@ -242,19 +264,19 @@ struct LobbyView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("PLAYERS")
-                    .font(.system(size: 13, weight: .bold))
+                    .scaledFont(size: 13, weight: .bold)
                     .tracking(0.6)
                 Spacer()
                 if !group.hasStarted {
                     Label("Live", systemImage: "dot.radiowaves.left.and.right")
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(size: 12, weight: .semibold)
                         .foregroundStyle(Theme.muted)
                 }
             }
 
             if isHost && group.memberCount > 1 {
                 Text("Tap a player to remove them.")
-                    .font(.system(size: 12))
+                    .scaledFont(size: 12)
                     .foregroundStyle(Theme.muted)
             }
 
@@ -298,15 +320,15 @@ struct LobbyView: View {
         if let quiz {
             HStack(spacing: 14) {
                 Image(systemName: "doc.text.fill")
-                    .font(.system(size: 20))
+                    .scaledFont(size: 20)
                     .frame(width: 46, height: 46)
                     .background(Theme.sky, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(quiz.title)
-                        .font(.system(size: 17, weight: .bold))
+                        .scaledFont(size: 17, weight: .bold)
                     Text("\(quiz.questionCount) questions · \(quiz.secondsPerQuestion) sec each")
-                        .font(.system(size: 13))
+                        .scaledFont(size: 13)
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer(minLength: 0)
@@ -315,7 +337,7 @@ struct LobbyView: View {
             .accessibilityElement(children: .combine)
         } else {
             Text("This group's quiz isn't available anymore.")
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .foregroundStyle(Theme.muted)
         }
     }
@@ -354,9 +376,9 @@ struct LobbyView: View {
         VStack(spacing: 16) {
             MascotImage(size: 96)
             Text("You're not in this group")
-                .font(.system(size: 22, weight: .bold))
+                .scaledFont(size: 22, weight: .bold)
             Text("The host closed it or removed you. If you were removed, you can join again with the code while the lobby is open.")
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
             Button("Back to Group Quiz") { dismiss() }
@@ -420,13 +442,13 @@ struct PlayAgainSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Everyone stays in the group. Friends can join with the same code, and anyone can leave before you start.")
-                        .font(.system(size: 14))
+                        .scaledFont(size: 14)
                         .foregroundStyle(Theme.muted)
 
                     LiveModeToggle(isOn: $isLive)
 
                     Text("Quiz for the next round")
-                        .font(.system(size: 18, weight: .bold))
+                        .scaledFont(size: 18, weight: .bold)
                         .padding(.top, 4)
 
                     VStack(spacing: 10) {
@@ -485,7 +507,7 @@ struct InfoChip: View {
 
     var body: some View {
         Label(text, systemImage: systemImage)
-            .font(.system(size: 13, weight: .semibold))
+            .scaledFont(size: 13, weight: .semibold)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 10)
@@ -511,7 +533,7 @@ struct PlayerSlot: View {
                 .overlay(alignment: .topTrailing) {
                     if isHost {
                         Image(systemName: "crown.fill")
-                            .font(.system(size: 11, weight: .bold))
+                            .scaledFont(size: 11, weight: .bold)
                             .foregroundStyle(Theme.indigo)
                             .frame(width: 22, height: 22)
                             .background(Theme.yellow, in: Circle())
@@ -520,7 +542,7 @@ struct PlayerSlot: View {
                     }
                 }
             Text(name)
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(size: 13, weight: .semibold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -539,11 +561,11 @@ struct WaitingSlot: View {
                 .frame(width: 56, height: 56)
                 .overlay(
                     Image(systemName: "plus")
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledFont(size: 16, weight: .semibold)
                         .foregroundStyle(Theme.muted)
                 )
             Text("Waiting…")
-                .font(.system(size: 13))
+                .scaledFont(size: 13)
                 .foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity)

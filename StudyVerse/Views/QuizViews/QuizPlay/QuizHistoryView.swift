@@ -67,7 +67,7 @@ struct QuizHistoryView: View {
 
                             if shown.isEmpty {
                                 Text(filter == .group ? "No group quizzes yet." : "No channel quizzes yet.")
-                                    .font(.system(size: 15))
+                                    .scaledFont(size: 15)
                                     .foregroundStyle(Theme.muted)
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, 24)
@@ -120,7 +120,7 @@ struct QuizHistoryView: View {
                 FactTile(value: "\(best)%", label: "Best")
             }
             Label("\(totalXP) XP earned", systemImage: "sparkles")
-                .font(.system(size: 14, weight: .semibold))
+                .scaledFont(size: 14, weight: .semibold)
                 .padding(.horizontal, 14)
                 .frame(height: 34)
                 .background(Theme.sky, in: Capsule())
@@ -144,19 +144,19 @@ struct HistoryRow: View {
                     .stroke(Theme.indigo, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(result.percentage)%")
-                    .font(.system(size: 12, weight: .bold))
+                    .scaledFont(size: 12, weight: .bold)
                     .monospacedDigit()
             }
             .frame(width: 50, height: 50)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(result.quizTitle)
-                    .font(.system(size: 16, weight: .bold))
+                    .scaledFont(size: 16, weight: .bold)
                     .lineLimit(1)
                 Text(attempt.subtitle)
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(size: 13, weight: .semibold)
                 Text(result.completedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
-                    .font(.system(size: 12))
+                    .scaledFont(size: 12)
                     .foregroundStyle(Theme.muted)
             }
 
@@ -164,15 +164,15 @@ struct HistoryRow: View {
 
             VStack(alignment: .trailing, spacing: 3) {
                 Text("\(result.points) pts")
-                    .font(.system(size: 15, weight: .bold))
+                    .scaledFont(size: 15, weight: .bold)
                     .monospacedDigit()
                 Text("\(result.correctCount)/\(result.totalQuestions) correct")
-                    .font(.system(size: 12))
+                    .scaledFont(size: 12)
                     .foregroundStyle(Theme.muted)
             }
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(size: 13, weight: .semibold)
                 .foregroundStyle(Theme.muted)
         }
         .card(padding: 14)
@@ -187,15 +187,15 @@ struct EmptyHistoryCard: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 24, weight: .semibold))
+                .scaledFont(size: 24, weight: .semibold)
                 .frame(width: 60, height: 60)
                 .background(Theme.mint, in: Circle())
 
             Text("No quizzes yet")
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(size: 18, weight: .bold)
 
             Text("Quizzes you finish in groups and channels will show up here.")
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
         }

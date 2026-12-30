@@ -107,12 +107,12 @@ struct QuizDetailsView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
                 Text(quiz.title)
-                    .font(.system(size: 24, weight: .bold))
+                    .scaledFont(size: 24, weight: .bold)
                 Spacer(minLength: 8)
                 StatusPill(status: status)
             }
             Text("\(channelName) · \(tutorName)")
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .foregroundStyle(Theme.muted)
         }
     }
@@ -121,15 +121,15 @@ struct QuizDetailsView: View {
     private func yourResultCard(_ result: QuizResultModel) -> some View {
         HStack(spacing: 14) {
             Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: 20, weight: .semibold))
+                .scaledFont(size: 20, weight: .semibold)
                 .frame(width: 46, height: 46)
                 .background(Theme.sky, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("You've submitted this quiz")
-                    .font(.system(size: 15, weight: .bold))
+                    .scaledFont(size: 15, weight: .bold)
                 Text("\(result.percentage)% · \(result.correctCount)/\(result.totalQuestions) correct · \(result.points) pts")
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .foregroundStyle(Theme.muted)
                     .monospacedDigit()
             }
@@ -147,9 +147,9 @@ struct QuizDetailsView: View {
 
             HStack(spacing: 10) {
                 Image(systemName: status == .closed ? "lock.fill" : "clock.fill")
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(size: 16, weight: .semibold)
                 Text(quiz.scheduleText(at: now))
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .monospacedDigit()
                 Spacer(minLength: 0)
             }
@@ -189,11 +189,11 @@ struct QuizDetailsView: View {
     private var instructionsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("INSTRUCTIONS", systemImage: "list.bullet.rectangle")
-                .font(.system(size: 13, weight: .bold))
+                .scaledFont(size: 13, weight: .bold)
                 .tracking(0.6)
 
             Text(quiz.instructions)
-                .font(Theme.serif(16))
+                .scaledFont(size: 16, design: .serif)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -239,7 +239,7 @@ struct StatusPill: View {
 
     var body: some View {
         Text(title)
-            .font(.system(size: 12, weight: .bold))
+            .scaledFont(size: 12, weight: .bold)
             .foregroundStyle(foreground)
             .padding(.horizontal, 10)
             .frame(height: 26)
@@ -281,12 +281,12 @@ struct DateCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 13))
+                .scaledFont(size: 13)
                 .foregroundStyle(Theme.muted)
             Text(DateCard.dayText(date))
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(size: 18, weight: .bold)
             Text(DateCard.timeText(date))
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .foregroundStyle(Theme.muted)
         }
         .card(padding: 14)
@@ -312,11 +312,11 @@ struct FactTile: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 20, weight: .bold))
+                .scaledFont(size: 20, weight: .bold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(label)
-                .font(.system(size: 12))
+                .scaledFont(size: 12)
                 .foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity)

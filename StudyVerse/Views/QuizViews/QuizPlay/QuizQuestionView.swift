@@ -71,7 +71,7 @@ struct QuizQuestionView: View {
                         }
 
                         Text("Question \(viewModel.questionNumber) of \(viewModel.totalQuestions)")
-                            .font(.system(size: 14, weight: .semibold))
+                            .scaledFont(size: 14, weight: .semibold)
                             .foregroundStyle(Theme.muted)
 
                         if let question = viewModel.question {
@@ -112,7 +112,9 @@ struct QuizQuestionView: View {
             player.earn(
                 xp: result.xpEarned,
                 coins: result.coinsEarned,
-                reason: "Quiz: \(result.quizTitle)"
+                reason: "Quiz: \(result.quizTitle)",
+                minutes: max(1, Int((result.totalTime / 60).rounded())),
+                isPerfect: result.isPerfect
             )
 
             // Save it to the student's quiz history.
@@ -129,10 +131,12 @@ struct QuizQuestionView: View {
             }
         }
         .confirmationDialog("Leave the quiz?", isPresented: $showExitConfirmation, titleVisibility: .visible) {
-            Button("Leave quiz", role: .destructive) { dismiss() }
+            // Channel quizzes have one attempt: leaving submits the answers so far,
+            // so the attempt is saved for the tutor and the student sees their results.
+            Button("Submit and leave", role: .destructive) { viewModel.submitEarly() }
             Button("Keep going", role: .cancel) {}
         } message: {
-            Text("Your answers so far won't be saved.")
+            Text("Your answers so far will be submitted. Questions you haven't answered count as skipped, and you can't take this quiz again.")
         }
         .alert("This quiz has closed", isPresented: $viewModel.quizClosed) {
             Button("See results") { viewModel.showResults() }
@@ -157,7 +161,7 @@ struct QuizQuestionView: View {
                     showExitConfirmation = true
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
+                        .scaledFont(size: 15, weight: .bold)
                         .frame(width: 44, height: 44)
                         .background(Theme.mint, in: Circle())
                         .overlay(Circle().stroke(Theme.cardBorder, lineWidth: 1))
@@ -190,13 +194,13 @@ struct QuizQuestionView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let source = question.sourceMaterial, !source.isEmpty {
                 Text("From: \(source)")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(size: 12, weight: .semibold)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             Text(question.text)
-                .font(.system(size: 21, weight: .bold))
+                .scaledFont(size: 21, weight: .bold)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .card(padding: 18)
@@ -223,7 +227,7 @@ struct QuizQuestionView: View {
         HStack(alignment: .bottom, spacing: 10) {
             hintBuddy
             Text(viewModel.bubbleText)
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -304,7 +308,7 @@ struct TimerPill: View {
             Text(timer.timeText)
                 .monospacedDigit()
         }
-        .font(.system(size: 15, weight: .bold))
+        .scaledFont(size: 15, weight: .bold)
         .foregroundStyle(foreground)
         .padding(.horizontal, 12)
         .frame(height: 34)
@@ -325,17 +329,17 @@ struct AssignmentBanner: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(initials)
-                .font(.system(size: 13, weight: .bold))
+                .scaledFont(size: 13, weight: .bold)
                 .foregroundStyle(.white)
                 .frame(width: 38, height: 38)
                 .background(Theme.indigo, in: Circle())
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Assigned by \(info.tutorName) · \(info.channelName)")
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(size: 14, weight: .semibold)
                 if let due = info.dueDate {
                     Text("Due \(due.formatted(.dateTime.month(.abbreviated).day().hour().minute()))")
-                        .font(.system(size: 12))
+                        .scaledFont(size: 12)
                         .foregroundStyle(Theme.muted)
                 }
             }
@@ -369,12 +373,12 @@ struct AnswerRow: View {
         Button(action: onTap) {
             HStack(spacing: 14) {
                 Text(letter)
-                    .font(.system(size: 13, weight: .bold))
+                    .scaledFont(size: 13, weight: .bold)
                     .foregroundStyle(Theme.indigo)
                     .frame(width: 30, height: 30)
                     .background(AppTheme.surface, in: Circle())
                 Text(text)
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(size: 16, weight: .semibold)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }

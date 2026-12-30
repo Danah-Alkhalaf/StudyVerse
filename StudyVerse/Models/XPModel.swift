@@ -15,7 +15,8 @@ import Foundation
 enum XPSource: String, Codable, CaseIterable {
     case quizCompleted
     case quizPerfectScore
-    case multiplayerWin
+    case multiplayerWin        // 1st place in a group quiz (on top of the quiz's own XP)
+    case groupPodium           // 2nd or 3rd place in a group quiz
     case studyPlanTaskDone
     case materialStudied
     case flashcardsReviewed
@@ -27,6 +28,7 @@ enum XPSource: String, Codable, CaseIterable {
         case .quizCompleted:      return 50
         case .quizPerfectScore:   return 100
         case .multiplayerWin:     return 75
+        case .groupPodium:        return 20
         case .studyPlanTaskDone:  return 30
         case .materialStudied:    return 20
         case .flashcardsReviewed: return 15

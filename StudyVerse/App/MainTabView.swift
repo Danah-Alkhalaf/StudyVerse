@@ -44,6 +44,7 @@ struct MainTabView: View {
         // All tabs stay alive, so switching keeps scroll position and data (no flash of zeros).
         ZStack {
             tab(.home) { StudentHomeView(viewModel: homeViewModel, onOpenPlan: { selection = .plan },
+                                            onOpenChats: { selection = .chats },
                                             onLoggedOut: onLoggedOut, onPasswordChanged: onPasswordChanged) }
             tab(.courses) { CoursesTabView(user: user, onLoggedOut: onLoggedOut,
                                            onPasswordChanged: onPasswordChanged) }

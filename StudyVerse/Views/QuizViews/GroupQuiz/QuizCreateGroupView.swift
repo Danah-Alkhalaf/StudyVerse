@@ -83,10 +83,10 @@ struct QuizCreateGroupView: View {
     private var nameSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Group name")
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(size: 18, weight: .bold)
 
             TextField("e.g. SQL Study Squad", text: $viewModel.groupName)
-                .font(.system(size: 17))
+                .scaledFont(size: 17)
                 .focused($nameFocused)
                 .submitLabel(.done)
                 .textInputAutocapitalization(.words)
@@ -101,7 +101,7 @@ struct QuizCreateGroupView: View {
 
             if viewModel.showNameError {
                 Label("Give your group a name", systemImage: "exclamationmark.circle.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(size: 13, weight: .semibold)
                     .foregroundStyle(CreateGroupColors.error)
             }
         }
@@ -113,10 +113,10 @@ struct QuizCreateGroupView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Choose a quiz")
-                    .font(.system(size: 18, weight: .bold))
+                    .scaledFont(size: 18, weight: .bold)
                 Spacer()
                 Text("From your library")
-                    .font(.system(size: 14))
+                    .scaledFont(size: 14)
                     .foregroundStyle(Theme.muted)
             }
 
@@ -142,13 +142,13 @@ struct QuizCreateGroupView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Invite code")
-                    .font(.system(size: 18, weight: .bold))
+                    .scaledFont(size: 18, weight: .bold)
                 Spacer()
                 Button {
                     viewModel.newCode(groups: store)
                 } label: {
                     Label("New code", systemImage: "arrow.clockwise")
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(size: 15, weight: .semibold)
                 }
                 .disabled(!isCodeReady)
                 .accessibilityHint("Makes a different random code")
@@ -170,13 +170,13 @@ struct QuizCreateGroupView: View {
                 } label: {
                     Label(viewModel.didCopy ? "Copied!" : "Copy",
                           systemImage: viewModel.didCopy ? "checkmark" : "doc.on.doc.fill")
-                        .font(.system(size: 17, weight: .bold))
+                        .scaledFont(size: 17, weight: .bold)
                 }
                 .sensoryFeedback(.success, trigger: viewModel.didCopy) { _, copied in copied }
 
                 ShareLink(item: viewModel.shareMessage) {
                     Label("Share", systemImage: "square.and.arrow.up")
-                        .font(.system(size: 17, weight: .bold))
+                        .scaledFont(size: 17, weight: .bold)
                 }
             }
             .buttonStyle(.plain)
@@ -187,7 +187,7 @@ struct QuizCreateGroupView: View {
             .padding(.top, 2)
 
             Text("Friends enter this code on the Join Group screen.")
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
         }
@@ -251,7 +251,7 @@ struct InviteCodeTile: View {
 
     var body: some View {
         Text(character ?? " ")
-            .font(.system(size: 26, weight: .bold))
+            .scaledFont(size: 26, weight: .bold)
             .foregroundStyle(Theme.indigo)
             .frame(maxWidth: .infinity)
             .frame(height: 58)
@@ -276,9 +276,9 @@ struct QuizChoiceRow: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(quiz.title)
-                        .font(.system(size: 17, weight: .bold))
+                        .scaledFont(size: 17, weight: .bold)
                     Text(detail)
-                        .font(.system(size: 14))
+                        .scaledFont(size: 14)
                         .foregroundStyle(Theme.muted)
                         .lineLimit(1)
                 }
@@ -290,7 +290,7 @@ struct QuizChoiceRow: View {
                         Circle()
                             .fill(Theme.indigo)
                         Image(systemName: "checkmark")
-                            .font(.system(size: 13, weight: .bold))
+                            .scaledFont(size: 13, weight: .bold)
                             .foregroundStyle(.white)
                     } else {
                         Circle()
@@ -327,15 +327,15 @@ struct NoSavedQuizzesCard: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "books.vertical")
-                .font(.system(size: 24, weight: .semibold))
+                .scaledFont(size: 24, weight: .semibold)
                 .frame(width: 60, height: 60)
                 .background(Theme.mint, in: Circle())
 
             Text("No saved quizzes")
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(size: 18, weight: .bold)
 
             Text("Upload a PDF to one of your courses in the Courses tab. The quiz made from it will show up here, ready for a group.")
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
         }

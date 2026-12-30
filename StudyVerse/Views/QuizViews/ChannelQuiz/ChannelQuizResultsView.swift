@@ -74,7 +74,7 @@ struct ChannelQuizResultsView: View {
                                 .padding(.top, 40)
                         } else if let loadError {
                             Label(loadError, systemImage: "exclamationmark.circle")
-                                .font(.system(size: 14, weight: .semibold))
+                                .scaledFont(size: 14, weight: .semibold)
                                 .foregroundStyle(Theme.error)
                         } else if attempts.isEmpty {
                             emptyState
@@ -110,12 +110,12 @@ struct ChannelQuizResultsView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
                 Text(quiz.title)
-                    .font(.system(size: 24, weight: .bold))
+                    .scaledFont(size: 24, weight: .bold)
                 Spacer(minLength: 8)
                 StatusPill(status: quiz.status())
             }
             Text("\(channel.name) · \(quiz.scheduleText())")
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .foregroundStyle(Theme.muted)
         }
     }
@@ -124,13 +124,13 @@ struct ChannelQuizResultsView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "tray")
-                .font(.system(size: 24, weight: .semibold))
+                .scaledFont(size: 24, weight: .semibold)
                 .frame(width: 60, height: 60)
                 .background(Theme.mint, in: Circle())
             Text("No submissions yet")
-                .font(.system(size: 18, weight: .bold))
+                .scaledFont(size: 18, weight: .bold)
             Text("Results show up here as soon as students finish the quiz.")
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
         }
@@ -161,7 +161,7 @@ struct ChannelQuizResultsView: View {
     private var rankingCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("RANKING")
-                .font(.system(size: 13, weight: .bold))
+                .scaledFont(size: 13, weight: .bold)
                 .tracking(0.6)
 
             VStack(spacing: 8) {
@@ -180,12 +180,12 @@ struct ChannelQuizResultsView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             Text("QUESTIONS")
-                .font(.system(size: 13, weight: .bold))
+                .scaledFont(size: 13, weight: .bold)
                 .tracking(0.6)
 
             if let hardest = analytics.hardestQuestion, hardest.correctRate < 1 {
                 Label("Hardest: \(hardest.question.text)", systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(size: 14, weight: .semibold)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.yellow, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -203,14 +203,14 @@ struct ChannelQuizResultsView: View {
     private var notSubmittedCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("NOT SUBMITTED (\(notSubmitted.count))")
-                .font(.system(size: 13, weight: .bold))
+                .scaledFont(size: 13, weight: .bold)
                 .tracking(0.6)
 
             ForEach(notSubmitted) { member in
                 HStack(spacing: 10) {
                     QuizAvatarView(initials: member.initials, size: 32)
                     Text(member.fullName)
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(size: 15, weight: .semibold)
                     Spacer()
                 }
             }
@@ -246,11 +246,11 @@ struct QuestionStatsRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 Text("\(number). \(stats.question.text)")
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(size: 14, weight: .semibold)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Text(stats.difficulty.rawValue)
-                    .font(.system(size: 11, weight: .bold))
+                    .scaledFont(size: 11, weight: .bold)
                     .padding(.horizontal, 8)
                     .frame(height: 22)
                     .background(difficultyColor, in: Capsule())
@@ -268,7 +268,7 @@ struct QuestionStatsRow: View {
 
             Text("\(stats.correctPercentage)% correct · \(stats.correct) of \(stats.seen)"
                  + (stats.hintsUsed > 0 ? " · \(stats.hintsUsed) used a hint" : ""))
-                .font(.system(size: 12))
+                .scaledFont(size: 12)
                 .foregroundStyle(Theme.muted)
         }
         .padding(12)

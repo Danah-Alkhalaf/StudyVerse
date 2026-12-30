@@ -24,10 +24,18 @@ struct LiveQuizView: View {
     @EnvironmentObject private var store: GroupStore
     @EnvironmentObject private var player: PlayerStore
     @Environment(\.quizHistory) private var history
+    @Environment(\.exitQuizFlow) private var exitQuizFlow
+    @Environment(\.dismiss) private var dismiss
 
     /// The host's "next question" countdown during the reveal.
     @State private var advanceTask: Task<Void, Never>?
     @State private var showResult: QuizResultModel?
+    /// "Leave the quiz?" confirmation.
+    @State private var showLeaveConfirmation = false
+    /// True once this player tapped Leave (so their own leaving isn't read as "the host left").
+    @State private var isLeaving = false
+    /// The host left mid-game, so the group was removed: the quiz is over for everyone.
+    @State private var hostEnded = false
 
     /// How long the right answer and the scores stay on screen.
     static let revealSeconds: UInt64 = 5
@@ -64,11 +72,11 @@ struct LiveQuizView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
                             Text("Question \(viewModel.questionNumber) of \(viewModel.totalQuestions)")
-                                .font(.system(size: 14, weight: .semibold))
+                                .scaledFont(size: 14, weight: .semibold)
                                 .foregroundStyle(Theme.muted)
                             Spacer()
                             Label("\(answeredCount) of \(memberCount) answered", systemImage: "person.2.fill")
-                                .font(.system(size: 13, weight: .semibold))
+                                .scaledFont(size: 13, weight: .semibold)
                                 .foregroundStyle(Theme.muted)
                                 .contentTransition(.numericText())
                         }
@@ -105,7 +113,14 @@ struct LiveQuizView: View {
         }
         // Follow the host: new question, reveal, end of the game.
         .onChange(of: group) { _, newGroup in
-            if let newGroup { viewModel.sync(with: newGroup) }
+            if let newGroup {
+                viewModel.sync(with: newGroup)
+            } else if !isLeaving, showResult == nil {
+                // The group was deleted: the host left, so the quiz ends for the players.
+                viewModel.stop()
+                advanceTask?.cancel()
+                hostEnded = true
+            }
         }
         // Host: everyone answered early → show the answer now.
         .onChange(of: answeredCount) { _, count in
@@ -122,6 +137,19 @@ struct LiveQuizView: View {
             save(result)
             showResult = result
         }
+        .confirmationDialog("Leave the quiz?", isPresented: $showLeaveConfirmation, titleVisibility: .visible) {
+            Button(isHost ? "End quiz for everyone" : "Leave quiz", role: .destructive) { leave() }
+            Button("Keep playing", role: .cancel) {}
+        } message: {
+            Text(isHost
+                 ? "You're the host. If you leave, the quiz ends for everyone and the group is removed."
+                 : "You'll leave the group. Your answers in this game won't be saved.")
+        }
+        .alert("The quiz has ended", isPresented: $hostEnded) {
+            Button("OK") { exit() }
+        } message: {
+            Text("The host left the group, so this live quiz is over.")
+        }
         .navigationDestination(item: $showResult) { result in
             QuizResultsView(quiz: viewModel.quiz, result: result, kind: .group, groupID: groupID)
         }
@@ -130,6 +158,17 @@ struct LiveQuizView: View {
     // MARK: - Progress, live chip, timer, avatar
     private var topBar: some View {
         HStack(spacing: 12) {
+            Button {
+                showLeaveConfirmation = true
+            } label: {
+                Image(systemName: "xmark")
+                    .scaledFont(size: 15, weight: .bold)
+                    .frame(width: 44, height: 44)
+                    .background(Theme.mint, in: Circle())
+                    .overlay(Circle().stroke(Theme.cardBorder, lineWidth: 1))
+            }
+            .accessibilityLabel("Leave quiz")
+
             HStack(spacing: 4) {
                 ForEach(0..<viewModel.totalQuestions, id: \.self) { index in
                     Capsule()
@@ -141,7 +180,7 @@ struct LiveQuizView: View {
             .accessibilityLabel("Question \(viewModel.questionNumber) of \(viewModel.totalQuestions)")
 
             Label("Live", systemImage: "dot.radiowaves.left.and.right")
-                .font(.system(size: 12, weight: .bold))
+                .scaledFont(size: 12, weight: .bold)
                 .padding(.horizontal, 10)
                 .frame(height: 28)
                 .background(Theme.yellow, in: Capsule())
@@ -160,13 +199,13 @@ struct LiveQuizView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let source = question.sourceMaterial, !source.isEmpty {
                 Text("From: \(source)")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(size: 12, weight: .semibold)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             Text(question.text)
-                .font(.system(size: 21, weight: .bold))
+                .scaledFont(size: 21, weight: .bold)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .card(padding: 18)
@@ -207,18 +246,18 @@ struct LiveQuizView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: isCorrect ? "checkmark.circle.fill" : (answered ? "xmark.circle.fill" : "clock.fill"))
-                    .font(.system(size: 22, weight: .semibold))
+                    .scaledFont(size: 22, weight: .semibold)
                     .foregroundStyle(isCorrect ? LiveColors.correct : LiveColors.wrong)
                 Text(isCorrect ? "Correct!" : (answered ? "Not this time" : "No answer"))
-                    .font(.system(size: 19, weight: .bold))
+                    .scaledFont(size: 19, weight: .bold)
                 Spacer()
                 Text("+\(viewModel.lastPoints)")
-                    .font(.system(size: 17, weight: .bold))
+                    .scaledFont(size: 17, weight: .bold)
                     .monospacedDigit()
             }
 
             Text("SCORES SO FAR")
-                .font(.system(size: 12, weight: .bold))
+                .scaledFont(size: 12, weight: .bold)
                 .tracking(0.6)
                 .foregroundStyle(Theme.muted)
 
@@ -226,16 +265,16 @@ struct LiveQuizView: View {
                 ForEach(Array(ranked.prefix(6).enumerated()), id: \.element.id) { place, entry in
                     HStack(spacing: 10) {
                         Text("\(place + 1)")
-                            .font(.system(size: 13, weight: .bold))
+                            .scaledFont(size: 13, weight: .bold)
                             .frame(width: 26, height: 26)
                             .background(place == 0 ? Theme.yellow : Theme.mint, in: Circle())
                             .foregroundStyle(Color(hex: 0x494381))
                         Text(entry.playerID == store.userID ? "You" : entry.playerName)
-                            .font(.system(size: 15, weight: .semibold))
+                            .scaledFont(size: 15, weight: .semibold)
                             .lineLimit(1)
                         Spacer()
                         Text("\(entry.points)")
-                            .font(.system(size: 15, weight: .bold))
+                            .scaledFont(size: 15, weight: .bold)
                             .monospacedDigit()
                     }
                     .padding(.horizontal, 10)
@@ -316,6 +355,24 @@ struct LiveQuizView: View {
         viewModel.lockAnswer()
     }
 
+    /// Leave button: a player leaves the group; the host's leaving removes the group,
+    /// which ends the quiz on every other phone (see the onChange of `group`).
+    private func leave() {
+        isLeaving = true
+        viewModel.stop()
+        advanceTask?.cancel()
+        advanceTask = nil
+        Task {
+            await store.leave(groupID: groupID)
+            exit()
+        }
+    }
+
+    /// Back out of the whole group quiz (to where it was opened from).
+    private func exit() {
+        if let exitQuizFlow { exitQuizFlow() } else { dismiss() }
+    }
+
     /// Host: after a few seconds of showing the answer, move to the next question.
     private func scheduleNextQuestion() {
         advanceTask?.cancel()
@@ -328,7 +385,8 @@ struct LiveQuizView: View {
 
     /// Same as own-pace quizzes: real XP/coins, quiz history, and the group's ranking.
     private func save(_ result: QuizResultModel) {
-        player.earn(xp: result.xpEarned, coins: result.coinsEarned, reason: "Quiz: \(result.quizTitle)")
+        player.earn(xp: result.xpEarned, coins: result.coinsEarned, reason: "Quiz: \(result.quizTitle)",
+                    minutes: max(1, Int((result.totalTime / 60).rounded())), isPerfect: result.isPerfect)
         history?.add(QuizAttempt(quiz: viewModel.quiz, result: result, mode: .group, channelName: nil))
         Task { await store.submit(result, groupID: groupID, playerName: player.name) }
     }
@@ -355,17 +413,17 @@ struct LiveAnswerRow: View {
         Button(action: onTap) {
             HStack(spacing: 14) {
                 Text(letter)
-                    .font(.system(size: 13, weight: .bold))
+                    .scaledFont(size: 13, weight: .bold)
                     .foregroundStyle(Theme.indigo)
                     .frame(width: 30, height: 30)
                     .background(AppTheme.surface, in: Circle())
                 Text(text)
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(size: 16, weight: .semibold)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if let icon {
                     Image(systemName: icon)
-                        .font(.system(size: 18, weight: .semibold))
+                        .scaledFont(size: 18, weight: .semibold)
                 }
             }
             .foregroundStyle(foreground)
@@ -441,12 +499,12 @@ struct LiveModeToggle: View {
         Toggle(isOn: $isOn) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Live mode")
-                    .font(.system(size: 18, weight: .bold))
+                    .scaledFont(size: 18, weight: .bold)
                     .foregroundStyle(Theme.indigo)
                 Text(isOn
                      ? "Everyone answers the same question at the same time, then sees the answer and the scores together."
                      : "Off: everyone plays at their own pace after you start.")
-                    .font(.system(size: 14))
+                    .scaledFont(size: 14)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
