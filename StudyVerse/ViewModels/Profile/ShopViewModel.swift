@@ -110,7 +110,8 @@ final class ShopViewModel {
 
     var items: [ShopItem] { tab == .avatar ? avatarItems : petItems }
 
-    func isOwned(_ item: ShopItem) -> Bool { ownedItems.contains(item.id) }
+    /// Tutors get every avatar and pet item for free.
+    func isOwned(_ item: ShopItem) -> Bool { user?.role == .tutor || ownedItems.contains(item.id) }
 
     func canAfford(_ item: ShopItem) -> Bool { (coins ?? 0) >= item.price }
 
