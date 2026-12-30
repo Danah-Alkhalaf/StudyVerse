@@ -36,6 +36,7 @@ struct JoinGroupView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 24)
                 }
+                .scrollDismissesKeyboard(.interactively)
 
                 bottomButton
                     .padding(.horizontal, 20)

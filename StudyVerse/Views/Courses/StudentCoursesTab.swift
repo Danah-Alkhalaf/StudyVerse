@@ -186,7 +186,7 @@ struct StudentCoursesTab: View {
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
                 .padding(.top, 8)
-                .padding(.bottom, 24)
+                .padding(.bottom, 88)                    // so the last course scrolls clear of the pet button
             }
         }
     }

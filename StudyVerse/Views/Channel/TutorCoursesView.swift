@@ -127,7 +127,7 @@ struct TutorCoursesView: View {
                     }
                     .padding(.horizontal, AppTheme.screenPadding)
                     .padding(.vertical, 8)
-                    .padding(.bottom, 80)           // room for the floating tab bar
+                    .padding(.bottom, 88)           // so the last channel scrolls clear of the pet button
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
