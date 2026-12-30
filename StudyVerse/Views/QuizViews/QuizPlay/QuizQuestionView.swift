@@ -112,7 +112,9 @@ struct QuizQuestionView: View {
             player.earn(
                 xp: result.xpEarned,
                 coins: result.coinsEarned,
-                reason: "Quiz: \(result.quizTitle)"
+                reason: "Quiz: \(result.quizTitle)",
+                minutes: max(1, Int((result.totalTime / 60).rounded())),
+                isPerfect: result.isPerfect
             )
 
             // Save it to the student's quiz history.

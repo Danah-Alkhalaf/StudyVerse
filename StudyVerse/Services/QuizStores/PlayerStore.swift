@@ -97,7 +97,8 @@ final class PlayerStore: ObservableObject {
     /// When connected, the reward is saved through XPService (which also updates
     /// the streak and the leaderboard, and shows the Level Up screen).
     @discardableResult
-    func earn(xp: Int, coins: Int, reason: String = "Quiz reward") -> Int {
+    func earn(xp: Int, coins: Int, reason: String = "Quiz reward",
+              minutes: Int = 0, isPerfect: Bool = false) -> Int {
         let earnedXP = max(0, xp)
         let earnedCoins = max(0, coins)
 
@@ -111,10 +112,11 @@ final class PlayerStore: ObservableObject {
         if isConnected {
             Task {
                 _ = try? await XPService.shared.award(
-                    .quizCompleted,
+                    isPerfect ? .quizPerfectScore : .quizCompleted,
                     xp: earnedXP,
                     coins: earnedCoins,
-                    note: reason
+                    note: reason,
+                    minutes: minutes
                 )
             }
         }

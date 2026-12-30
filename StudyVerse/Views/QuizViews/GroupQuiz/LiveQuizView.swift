@@ -328,7 +328,8 @@ struct LiveQuizView: View {
 
     /// Same as own-pace quizzes: real XP/coins, quiz history, and the group's ranking.
     private func save(_ result: QuizResultModel) {
-        player.earn(xp: result.xpEarned, coins: result.coinsEarned, reason: "Quiz: \(result.quizTitle)")
+        player.earn(xp: result.xpEarned, coins: result.coinsEarned, reason: "Quiz: \(result.quizTitle)",
+                    minutes: max(1, Int((result.totalTime / 60).rounded())), isPerfect: result.isPerfect)
         history?.add(QuizAttempt(quiz: viewModel.quiz, result: result, mode: .group, channelName: nil))
         Task { await store.submit(result, groupID: groupID, playerName: player.name) }
     }
