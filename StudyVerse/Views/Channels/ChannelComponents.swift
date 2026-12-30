@@ -249,10 +249,61 @@ struct ChannelChip: View {
 
 // MARK: - Rows
 
+// MARK: - Course heading above a group of channels
+
+/// "📚  Data Structures / IT8108 · 2 channels": a small card-like heading,
+/// so a course stands out from the channel cards under it.
+struct CourseSectionHeader: View {
+    let name: String
+    var code: String = ""
+    let channelCount: Int
+
+    private var details: String {
+        let count = "\(channelCount) channel\(channelCount == 1 ? "" : "s")"
+        let cleanCode = code.trimmingCharacters(in: .whitespaces)
+        // Skip the code when it's the same as the name (e.g. a course called "IT 6023").
+        let sameAsName = cleanCode.replacingOccurrences(of: " ", with: "").lowercased()
+            == name.replacingOccurrences(of: " ", with: "").lowercased()
+        return cleanCode.isEmpty || sameAsName ? count : "\(cleanCode.uppercased()) · \(count)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "books.vertical.fill")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name.isEmpty ? "Course" : name)
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .lineLimit(2)
+                Text(details)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// Channel card: initials circle, name, "Course · 48 students", chevron and chips.
+/// Under a course heading pass showsCourse: false, so the course name isn't repeated.
 struct ChannelRow: View {
     let channel: ChannelModel
     var showsTutor = false
+    var showsCourse = true
+
+    private var subtitle: String {
+        let students = "\(channel.memberCount) student\(channel.memberCount == 1 ? "" : "s")"
+        return showsCourse ? "\(channel.courseName) · \(students)" : students
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -263,7 +314,7 @@ struct ChannelRow: View {
                     Text(channel.name)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(AppTheme.textPrimary)
-                    Text("\(channel.courseName) · \(channel.memberCount) student\(channel.memberCount == 1 ? "" : "s")")
+                    Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                 }
@@ -275,7 +326,11 @@ struct ChannelRow: View {
             }
 
             HStack(spacing: 6) {
-                ChannelChip(text: "Code \(channel.joinCode)")
+                if channel.isArchived {
+                    ChannelChip(text: "Archived")
+                } else {
+                    ChannelChip(text: "Code \(channel.joinCode)")
+                }
                 if showsTutor { ChannelChip(text: channel.tutorName) }
             }
         }

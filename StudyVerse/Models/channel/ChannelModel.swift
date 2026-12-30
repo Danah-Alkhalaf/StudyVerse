@@ -31,8 +31,12 @@ struct ChannelModel: Identifiable, Codable, Equatable {
     var joinCode: String
     var memberIds: [String]         // students only (the tutor is not in here)
     @ServerTimestamp var createdAt: Date?
+    /// Archived channels are hidden from students and can't be joined.
+    /// Optional so channels saved before this field existed still load.
+    var archived: Bool? = nil
 
     var memberCount: Int { memberIds.count }
+    var isArchived: Bool { archived == true }
 
     static func new(name: String, description: String, course: CourseModel,
                     tutor: UserModel, joinCode: String) -> ChannelModel {

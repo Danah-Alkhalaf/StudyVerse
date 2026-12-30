@@ -238,15 +238,21 @@ final class LessonMaterialViewModel {
                 materialId: materialId, in: channelVM.channelId,
                 with: MaterialPatch(sharing: sharing, visibleFrom: visibleFrom))
 
-            var message = sharing.isEmpty ? "Students can't see it now." : "Students in \(channel.name) can open it."
-            if notifyStudents, !sharing.isEmpty {
+            // Visible later: students can't open it yet, so they aren't told about it yet either.
+            let opensLater = visibleFrom > Date().addingTimeInterval(60)
+            var message = sharing.isEmpty ? "Students can't see it now."
+                : opensLater ? "Students in \(channel.name) can open it from \(visibleFrom.formatted(date: .abbreviated, time: .shortened))."
+                : "Students in \(channel.name) can open it."
+            if notifyStudents, !sharing.isEmpty, opensLater {
+                message += " Students weren't notified because it isn't open yet."
+            } else if notifyStudents, !sharing.isEmpty {
                 let parts = [sharing.notes ? "notes" : nil, sharing.summary ? "summary" : nil,
                              sharing.flashcards ? "flashcards" : nil, sharing.originalText ? "PDF text" : nil]
                     .compactMap { $0 }.joined(separator: ", ")
                 let note = AppNotification(kind: .taskReminder,
                                            title: "New material in \(channel.name)",
                                            body: "\(tutor.fullName) shared \(material.title) (\(parts)).",
-                                           createdAt: visibleFrom)
+                                           channelId: channelVM.channelId)
                 do {
                     try await ChannelService.shared.notify(studentIds: studentIds, notification: note)
                 } catch {
@@ -295,6 +301,10 @@ final class LessonMaterialViewModel {
                              endDate: end)
         do {
             try await ChannelService.shared.assign(quiz, fromMaterial: materialId, to: channelVM.channelId)
+            if notifyStudents, self.quiz != nil {
+                // Re-assigned: remove the old reminder so students don't get two.
+                await ChannelService.shared.removeQuizReminders(quizId: quiz.id.uuidString, studentIds: studentIds)
+            }
 
             var message = "Opens \(start.formatted(date: .abbreviated, time: .shortened))."
             if notifyStudents {
@@ -308,7 +318,8 @@ final class LessonMaterialViewModel {
                 let note = AppNotification(kind: .quizReminder,
                                            title: "New quiz from \(tutor.fullName)",
                                            body: "\(quiz.title) in \(channel.name) opens \(start.formatted(date: .abbreviated, time: .shortened)).",
-                                           quiz: reminder)
+                                           quiz: reminder,
+                                           channelId: channelVM.channelId)
                 do {
                     try await ChannelService.shared.notify(studentIds: studentIds, notification: note)
                 } catch {

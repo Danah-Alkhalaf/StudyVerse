@@ -74,8 +74,10 @@ final class ChannelViewModel {
         channelListener?.remove(); channelListener = nil
     }
 
+    /// The course's channels, archived ones last.
     func channels(in course: CourseModel) -> [ChannelModel] {
-        channels.filter { $0.courseId == course.id }
+        let items = channels.filter { $0.courseId == course.id }
+        return items.filter { !$0.isArchived } + items.filter(\.isArchived)
     }
 
     // MARK: - Create channel

@@ -214,13 +214,13 @@ private struct StudentCommunicationChannelsView: View {
                     LazyVStack(alignment: .leading, spacing: 20) {
                         ForEach(viewModel.courseGroups) { group in
                             VStack(alignment: .leading, spacing: 10) {
-                                SectionTitle(text: group.title)
+                                CourseSectionHeader(name: group.name, code: group.code, channelCount: group.channels.count)
 
                                 ForEach(group.channels) { channel in
                                     NavigationLink {
                                         StudentChannelDashboardView(channel: channel, student: student)
                                     } label: {
-                                        ChannelRow(channel: channel, showsTutor: true)
+                                        ChannelRow(channel: channel, showsTutor: true, showsCourse: false)
                                     }
                                     .buttonStyle(.plain)
                                 }

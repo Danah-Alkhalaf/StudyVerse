@@ -24,6 +24,11 @@ struct ChannelDashboardView: View {
     @State private var materialToDelete: MaterialModel?
     @State private var tab = 0
     @State private var materialSearch = ""
+    // Edit / archive / delete the channel (tutor)
+    @State private var showsEdit = false
+    @State private var confirmsArchive = false
+    @State private var confirmsDelete = false
+    @Environment(\.dismiss) private var dismiss
 
     init(channel: ChannelModel, tutor: UserModel) {
         _viewModel = State(initialValue: ChannelDetailViewModel(channel: channel, user: tutor))
@@ -43,10 +48,13 @@ struct ChannelDashboardView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ChannelBackBar()
+            ChannelBackBar {
+                channelMenu
+            }
 
             ScrollView {
                 VStack(spacing: AppTheme.spacing) {
+                    if channel.isArchived { archivedBanner }
                     ChannelHero(channel: channel, studentCount: studentCount)
                     ChannelTabBar(tabs: ["Overview", "Materials", "Members"], selection: $tab)
 
@@ -85,6 +93,30 @@ struct ChannelDashboardView: View {
                     .id(id)
             }
         }
+        .sheet(isPresented: $showsEdit) {
+            EditChannelSheet(viewModel: viewModel)
+        }
+        .confirmationDialog(channel.isArchived ? "Restore this channel?" : "Archive this channel?",
+                            isPresented: $confirmsArchive, titleVisibility: .visible) {
+            Button(channel.isArchived ? "Restore" : "Archive") {
+                Task { await viewModel.setArchived(!channel.isArchived) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(channel.isArchived
+                 ? "Students will see it again and can join with code \(channel.joinCode)."
+                 : "Students won't see it and the join code stops working. Nothing is deleted, and you can restore it later.")
+        }
+        .alert("Delete \(channel.name)?", isPresented: $confirmsDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                Task {
+                    if await viewModel.deleteChannel() { dismiss() }
+                }
+            }
+        } message: {
+            Text("This removes its materials, quizzes, results and members for good. It can't be undone.")
+        }
         .confirmationDialog("Delete this material?",
                             isPresented: Binding(get: { materialToDelete != nil },
                                                  set: { if !$0 { materialToDelete = nil } }),
@@ -97,6 +129,50 @@ struct ChannelDashboardView: View {
         } message: {
             Text("Students will no longer see it.")
         }
+    }
+
+    // MARK: Channel menu (tutor)
+
+    @ViewBuilder
+    private var channelMenu: some View {
+        if viewModel.isTutor {
+            Menu {
+                Button("Edit channel", systemImage: "pencil") { showsEdit = true }
+                Button(channel.isArchived ? "Restore channel" : "Archive channel",
+                       systemImage: channel.isArchived ? "tray.and.arrow.up" : "archivebox") {
+                    confirmsArchive = true
+                }
+                Button("Delete channel", systemImage: "trash", role: .destructive) { confirmsDelete = true }
+            } label: {
+                Group {
+                    if viewModel.isSavingChannel {
+                        ProgressView().tint(AppTheme.primary)
+                    } else {
+                        Image(systemName: "ellipsis")
+                            .font(.headline)
+                            .foregroundStyle(AppTheme.primary)
+                    }
+                }
+                .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
+                .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .disabled(viewModel.isSavingChannel)
+            .accessibilityLabel("Channel options")
+        }
+    }
+
+    private var archivedBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "archivebox.fill")
+            Text("Archived: students can't see this channel and the join code is off.")
+                .font(.footnote.weight(.semibold))
+            Spacer(minLength: 0)
+            Button("Restore") { confirmsArchive = true }
+                .font(.footnote.weight(.bold))
+        }
+        .foregroundStyle(AppTheme.primary)
+        .padding(12)
+        .background(AppTheme.cardInner, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: Overview
@@ -166,5 +242,56 @@ struct ChannelDashboardView: View {
         } else {
             selectedMaterial = material
         }
+    }
+}
+
+// MARK: - Edit channel
+
+/// Rename the channel or change its description.
+private struct EditChannelSheet: View {
+    let viewModel: ChannelDetailViewModel
+    @State private var name: String
+    @State private var description: String
+    @Environment(\.dismiss) private var dismiss
+
+    init(viewModel: ChannelDetailViewModel) {
+        self.viewModel = viewModel
+        _name = State(initialValue: viewModel.channel.name)
+        _description = State(initialValue: viewModel.channel.description)
+    }
+
+    private var nameError: String? {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Enter a channel name" : nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppTheme.spacing) {
+                    InputField(label: "Channel name", placeholder: "e.g. Section A – Sunday",
+                               text: $name, error: nameError, capitalization: .words)
+                    InputField(label: "Description (optional)", placeholder: "What is this channel for?",
+                               text: $description, capitalization: .sentences)
+
+                    PrimaryButton(title: "Save Changes", isLoading: viewModel.isSavingChannel) {
+                        Task {
+                            if await viewModel.updateChannel(name: name, description: description) { dismiss() }
+                        }
+                    }
+                    .disabled(nameError != nil)
+                    .padding(.top, 8)
+                }
+                .padding(AppTheme.screenPadding)
+            }
+            .studyverseBackground()
+            .navigationTitle("Edit Channel")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
