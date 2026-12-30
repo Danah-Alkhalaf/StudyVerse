@@ -81,6 +81,9 @@ struct AppNotification: Identifiable, Codable, Equatable {
     var createdAt: Date = Date()
     var isRead: Bool = false
     var quiz: QuizReminder? = nil          // only for quizReminder
+    /// The channel it came from (material and quiz notices), so the notice
+    /// can be found and removed when the quiz or the channel is removed.
+    var channelId: String? = nil
 
     var timeAgo: String {
         let formatter = RelativeDateTimeFormatter()

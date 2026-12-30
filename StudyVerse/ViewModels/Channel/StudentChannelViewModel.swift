@@ -49,7 +49,7 @@ final class StudentChannelViewModel {
     func startListening() {
         guard listener == nil, let uid = student.id else { isLoading = false; return }
         listener = ChannelService.shared.listenToChannels(ofStudent: uid) { [weak self] channels in
-            self?.channels = channels
+            self?.channels = channels.filter { !$0.isArchived }    // archived channels are hidden from students
             self?.isLoading = false
         } onError: { [weak self] error in
             self?.isLoading = false

@@ -104,7 +104,7 @@ struct StudentCoursesView: View {
 
     private func courseSection(_ group: CourseGroup) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: group.title)
+            CourseSectionHeader(name: group.name, code: group.code, channelCount: group.channels.count)
 
             // Student's own generated material: filled in during the AI sprint.
             HStack(spacing: 12) {
@@ -127,7 +127,7 @@ struct StudentCoursesView: View {
                 NavigationLink {
                     StudentChannelDashboardView(channel: channel, student: student)
                 } label: {
-                    ChannelRow(channel: channel, showsTutor: true)
+                    ChannelRow(channel: channel, showsTutor: true, showsCourse: false)
                 }
                 .buttonStyle(.plain)
             }

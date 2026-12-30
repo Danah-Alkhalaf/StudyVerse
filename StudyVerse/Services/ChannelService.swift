@@ -106,6 +106,87 @@ final class ChannelService {
         throw ChannelError.couldNotGenerateCode
     }
 
+    // MARK: - Tutor: edit, archive, delete a channel
+
+    /// Renames the channel and changes its description. The join-code record
+    /// keeps a copy of the name (students see it before joining), so it changes too.
+    func updateChannel(_ channel: ChannelModel, name: String, description: String) async throws {
+        guard let channelId = channel.id else { throw ChannelError.missingField("a channel") }
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { throw ChannelError.missingField("a channel name") }
+        let cleanDescription = description.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let batch = db.batch()
+        batch.updateData(["name": cleanName, "description": cleanDescription],
+                         forDocument: channels.document(channelId))
+        if !channel.isArchived {
+            batch.setData(["channelName": cleanName], forDocument: joinCodes.document(channel.joinCode), merge: true)
+        }
+        try await batch.commit()
+    }
+
+    /// Archived: hidden from students and the join code stops working.
+    /// Unarchived: visible again and the same join code works again.
+    func setArchived(_ archived: Bool, channel: ChannelModel) async throws {
+        guard let channelId = channel.id else { throw ChannelError.missingField("a channel") }
+        let batch = db.batch()
+        batch.updateData(["archived": archived], forDocument: channels.document(channelId))
+        let codeRef = joinCodes.document(channel.joinCode)
+        if archived {
+            batch.deleteDocument(codeRef)
+        } else {
+            let record = JoinCodeRecord(channelId: channelId, channelName: channel.name,
+                                        courseName: channel.courseName, tutorId: channel.tutorId,
+                                        tutorName: channel.tutorName)
+            try batch.setData(from: record, forDocument: codeRef)
+        }
+        try await batch.commit()
+    }
+
+    /// Deletes the channel for good: its members list, materials, quizzes (with
+    /// students' attempts), the join code, and the notices students got from it.
+    /// Firestore doesn't delete sub-collections by itself, so each is cleared here.
+    func deleteChannel(_ channel: ChannelModel) async throws {
+        guard let channelId = channel.id else { throw ChannelError.missingField("a channel") }
+        let channelRef = channels.document(channelId)
+
+        // Quizzes, and the attempts saved under each one
+        let quizzes = try await channelRef.collection("quizzes").getDocuments()
+        for quiz in quizzes.documents {
+            if let attempts = try? await quiz.reference.collection("attempts").getDocuments() {
+                try await deleteAll(attempts.documents.map(\.reference))
+            }
+        }
+        try await deleteAll(quizzes.documents.map(\.reference))
+
+        // Materials and members
+        try await deleteAll(try await materials(of: channelId).getDocuments().documents.map(\.reference))
+        try await deleteAll(try await members(of: channelId).getDocuments().documents.map(\.reference))
+
+        // Notices students got from this channel (best effort)
+        for uid in channel.memberIds {
+            let notices = db.collection("users").document(uid).collection("notifications")
+            if let found = try? await notices.whereField("channelId", isEqualTo: channelId).getDocuments() {
+                try? await deleteAll(found.documents.map(\.reference))
+            }
+        }
+
+        // The join code and the channel itself
+        let batch = db.batch()
+        batch.deleteDocument(joinCodes.document(channel.joinCode))
+        batch.deleteDocument(channelRef)
+        try await batch.commit()
+    }
+
+    /// Deletes documents in batches (Firestore allows 500 writes per batch).
+    private func deleteAll(_ references: [DocumentReference]) async throws {
+        for start in stride(from: 0, to: references.count, by: 450) {
+            let batch = db.batch()
+            references[start..<min(start + 450, references.count)].forEach { batch.deleteDocument($0) }
+            try await batch.commit()
+        }
+    }
+
     // MARK: - Real-time lists
 
     func listenToCourses(ofTutor tutorId: String,

@@ -255,7 +255,7 @@ final class CompanionService {
     • Courses: the student's own courses. Add Course, then upload a PDF in a course to get notes, a summary, flashcards and a practice quiz. A pill switch also opens Group Quiz, where students create or join a group with a code and play a quiz together.
     • Chats: a Chats | Channels switch. Chats: direct and group messages (new message button at the top). Channels: the tutors' channels the student joined; the + button joins a channel with the code from the tutor.
     • Inside a channel: Overview and Materials. A material opens with tabs Notes, Summary, Cards (flashcards: tap to flip, Got it / Study again, Shuffle, Restart) and Quiz. The Quiz tab shows when the quiz opens and closes, the number of questions, the time per question and the coin cost of a hint; Start appears once it is open. Each channel quiz can be taken once and gives coins and XP.
-    • Plan: create a study plan with a goal and a date; it makes daily quests that give XP. Finishing all quests in a day gives +50 bonus XP and keeps the streak. Skipping planned days can lower the pet's power and the streak.
+    • Plan: create a study plan with a goal and a date; it makes daily quests that give XP. Finishing all quests in a day gives +50 bonus XP and keeps the streak.
     • Coins buy avatar and pet items in the Shop (from the profile). The pet can be renamed and dressed in the pet editor.
     """
 
