@@ -29,6 +29,35 @@ extension ChannelService {
 
     // MARK: - Materials
 
+    /// Materials in the tutor's OTHER channels of the same course, so a lesson can be
+    /// reused instead of uploading the PDF again. Only materials with PDF text are listed;
+    /// the same material copied into several channels is shown once.
+    func courseMaterials(courseId: String, tutorId: String,
+                         excluding channelId: String) async throws -> [ReusableMaterial] {
+        // One equality filter (no composite index needed); the course is checked here.
+        let channels = try await store.collection("channels")
+            .whereField("tutorId", isEqualTo: tutorId)
+            .getDocuments()
+            .documents
+            .compactMap { try? $0.data(as: ChannelModel.self) }
+            .filter { $0.courseId == courseId && $0.id != channelId }
+
+        var found: [ReusableMaterial] = []
+        var seen = Set<String>()
+        for channel in channels {
+            guard let otherId = channel.id else { continue }
+            let materials = try await store.collection("channels").document(otherId)
+                .collection("materials").getDocuments()
+                .documents.compactMap { try? $0.data(as: MaterialModel.self) }
+            for material in materials where !(material.extractedText ?? "").isEmpty {
+                let key = "\(material.title.lowercased())|\(material.fileName)|\(material.extractedText?.count ?? 0)"
+                guard seen.insert(key).inserted else { continue }
+                found.append(ReusableMaterial(material: material, channelId: otherId, channelName: channel.name))
+            }
+        }
+        return found.sorted { ($0.material.createdAt ?? .distantPast) > ($1.material.createdAt ?? .distantPast) }
+    }
+
     /// Saves a new material and returns its id (needed to attach the generated content).
     func addMaterialReturningId(_ material: MaterialModel, to channelId: String) async throws -> String {
         let ref = store.collection("channels").document(channelId).collection("materials").document()
@@ -139,4 +168,16 @@ extension ChannelService {
             try await batch.commit()
         }
     }
+}
+
+/// A material from another channel of the same course, offered on "New Lesson Material".
+struct ReusableMaterial: Identifiable, Equatable {
+    let material: MaterialModel
+    let channelId: String
+    let channelName: String
+
+    var id: String { "\(channelId)/\(material.id ?? material.title)" }
+
+    /// "Notes · Summary · Flashcards · Quiz", or what still needs generating.
+    var readyParts: [ContentKind] { ContentKind.allCases.filter { material.has($0) } }
 }
