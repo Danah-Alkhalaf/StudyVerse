@@ -177,7 +177,9 @@ final class StudentHomeViewModel: ObservableObject {
             .whereField("isRead", isEqualTo: false)
             .addSnapshotListener { [weak self] snapshot, _ in
                 Task { @MainActor [weak self] in
-                    self?.unreadCount = snapshot?.documents.count ?? 0
+                    self?.unreadCount = snapshot?.documents.filter {
+                        AppNotification.isDue(($0.data()["createdAt"] as? Timestamp)?.dateValue() ?? .distantPast)
+                    }.count ?? 0
                     await NotificationService.shared.refreshReminders()
                 }
             })
