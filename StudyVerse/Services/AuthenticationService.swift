@@ -19,12 +19,24 @@ import Foundation
 import FirebaseAuth
 import FirebaseFirestore
 
+// MARK: - Tutor review
+
+/// What a tutor who isn't approved yet sees after logging in.
+struct TutorReview: Hashable {
+    var hasSubmitted: Bool      // tutorVerifications/{uid} exists
+    var isRejected: Bool
+    var infoRequested: Bool
+    var adminNote: String?      // the admin's reason or question
+}
+
 // MARK: - Friendly errors (messages from the project spec / the prototype)
 
 enum AuthError: LocalizedError, Equatable {
     case incorrectCredentials
     case pendingApproval
     case accountRejected
+    case accountSuspended
+    case tutorNeedsReview
     case emailAlreadyRegistered
     case passwordTooShort
     case invalidUsername
@@ -45,6 +57,8 @@ enum AuthError: LocalizedError, Equatable {
         case .incorrectCredentials:   return "Incorrect username or password. Try again."
         case .pendingApproval:        return "Your tutor account is waiting for admin approval."
         case .accountRejected:        return "Your tutor account was not approved. Please contact support."
+        case .accountSuspended:       return "Your account has been deactivated. Please contact support."
+        case .tutorNeedsReview:       return "Your tutor account is waiting for admin approval."
         case .emailAlreadyRegistered: return "This email is already registered. Log in instead."
         case .passwordTooShort:       return "Password must be at least 8 characters."
         case .invalidUsername:        return "3 to 20 characters. Letters, numbers and underscores only."
@@ -224,13 +238,36 @@ final class AuthenticationService {
 
             let user = try await fetchCurrentUser()
             guard user.status.canLogIn else {
+                // Tutors who aren't approved yet stay logged in, so they can finish
+                // the verification form, see the admin's reply and resubmit.
+                if user.role == .tutor, user.status == .pending || user.status == .rejected {
+                    throw AuthError.tutorNeedsReview
+                }
                 try? auth.signOut()
-                throw user.status == .rejected ? AuthError.accountRejected : AuthError.pendingApproval
+                switch user.status {
+                case .suspended: throw AuthError.accountSuspended
+                case .rejected:  throw AuthError.accountRejected
+                default:         throw AuthError.pendingApproval
+                }
             }
             return user
         } catch {
             throw AuthError.from(error)
         }
+    }
+
+    /// For a tutor who isn't approved yet: did they send the verification form,
+    /// and what did the admin say? (users/{uid}.adminNote / infoRequested are
+    /// written by Amnah's TutorApprovalView.)
+    func tutorReview() async throws -> TutorReview {
+        guard let uid = auth.currentUser?.uid else { throw AuthError.notLoggedIn }
+        let userData = try await db.collection("users").document(uid).getDocument().data() ?? [:]
+        let form = try await db.collection("tutorVerifications").document(uid).getDocument()
+        let note = (userData["adminNote"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return TutorReview(hasSubmitted: form.exists,
+                           isRejected: (userData["status"] as? String) == AccountStatus.rejected.rawValue,
+                           infoRequested: userData["infoRequested"] as? Bool ?? false,
+                           adminNote: (note?.isEmpty ?? true) ? nil : note)
     }
 
     /// Looks up the email saved for a username. Unknown usernames get the
