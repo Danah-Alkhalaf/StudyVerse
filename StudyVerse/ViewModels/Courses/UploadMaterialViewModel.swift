@@ -5,6 +5,7 @@
 //  Owner: Malak
 //
 //  Upload Material: pick a PDF, choose what to create, generate.
+//  The first Gemini request also checks for inappropriate content; if it fails, nothing is saved.
 //  The PDF is read on the phone and then deleted; only its text and the
 //  generated material are saved.
 //
@@ -114,6 +115,9 @@ final class UploadMaterialViewModel {
             return id
         } catch let error as PDFTextExtractor.Failure {
             fileError = error.localizedDescription
+            return nil
+        } catch let error as StudyMaterialError {
+            fileError = error.localizedDescription      // stays until another PDF is picked
             return nil
         } catch let error as AIServiceError {
             generationFailed = true

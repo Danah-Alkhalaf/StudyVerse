@@ -16,6 +16,7 @@ struct GroupInfoView: View {
     @State private var selectedMember: SelectedMember?
     @State private var pendingAction: MemberAction?
     @State private var removeTarget: String?
+    @State private var confirmRemove = false
     @State private var openedChat: ChatModel?
     @State private var showChat = false
     @State private var infoUserId: String?
@@ -48,6 +49,7 @@ struct GroupInfoView: View {
                 header
                 actionButtons
                 studySessionSection
+                if viewModel.canChangeTutorsOnly { tutorsOnlySection }
                 membersSection
                 bottomActions
             }
@@ -59,7 +61,7 @@ struct GroupInfoView: View {
         .studyPopup(isPresented: $confirmLeave,
                     icon: "rectangle.portrait.and.arrow.right",
                     title: "Leave \(viewModel.title)?",
-                    message: "You won't get messages from this group anymore.",
+                    message: leaveMessage,
                     actionTitle: "Leave Group") { Task { await leave() } }
         .studyPopup(isPresented: $confirmDelete,
                     icon: "trash",
@@ -89,7 +91,7 @@ struct GroupInfoView: View {
                 ContactInfoView(userId: infoUserId)
             }
         }
-        .studyPopup(isPresented: removeBinding,
+        .studyPopup(isPresented: $confirmRemove,
                     icon: "person.badge.minus",
                     title: "Remove \(viewModel.handle(for: removeTarget ?? ""))?",
                     message: "They won't see this group or its messages anymore.",
@@ -263,6 +265,9 @@ struct GroupInfoView: View {
             let topic = session.topic.isEmpty ? "" : "\(session.topic) · "
             return "Live: \(topic)started \(session.startedAt.formatted(date: .omitted, time: .shortened))"
         }
+        if viewModel.opensWhenSessionStarts {
+            return "Turn on to start revising together. Everyone gets notified, and students can post again."
+        }
         return viewModel.canManageSession
             ? "Turn on to start revising together. Everyone gets notified."
             : "Group admins and tutors can start a session."
@@ -274,6 +279,38 @@ struct GroupInfoView: View {
             get: { viewModel.session != nil },
             set: { isOn in
                 if isOn { showStartSession = true } else { confirmEndSession = true }
+            }
+        )
+    }
+
+    // MARK: - Only tutors can post (tutors only)
+
+    private var tutorsOnlySection: some View {
+        Toggle(isOn: tutorsOnlyBinding) {
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Only tutors can post", systemImage: "lock")
+                    .font(.svRowTitle)
+                Text(viewModel.session == nil ? "Students can read but not reply."
+                                              : "Off during a study session, so students can ask questions.")
+                    .font(.svMeta)
+                    .foregroundStyle(Color.svSecondary)
+            }
+        }
+        .tint(Color.svPurple)
+        .disabled(viewModel.session != nil)
+        .padding(14)
+        .background(Color.svTeal, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var tutorsOnlyBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.chat.isTutorsOnly },
+            set: { isOn in
+                Task {
+                    if !(await viewModel.setTutorsOnly(isOn)) {
+                        errorMessage = "Couldn't change who can post. Check your connection and try again."
+                    }
+                }
             }
         )
     }
@@ -382,6 +419,17 @@ struct GroupInfoView: View {
 
     // MARK: - Actions
 
+    private var leaveMessage: String {
+        var message = "You won't get messages from this group anymore."
+        if let next = viewModel.nextAdminId {
+            message += " \(viewModel.handle(for: next)) will become the group admin."
+        }
+        if viewModel.isLastTutorInTutorsOnlyGroup {
+            message += " Students will be able to post."
+        }
+        return message
+    }
+
     private func leave() async {
         isWorking = true
         defer { isWorking = false }
@@ -430,6 +478,7 @@ struct GroupInfoView: View {
             showInfo = true
         case .remove(let id):
             removeTarget = id
+            confirmRemove = true
         }
     }
 
@@ -440,13 +489,6 @@ struct GroupInfoView: View {
             errorMessage = "Couldn't remove this member. Check your connection and try again."
         }
         removeTarget = nil
-    }
-
-    private var removeBinding: Binding<Bool> {
-        Binding(
-            get: { removeTarget != nil },
-            set: { if !$0 { removeTarget = nil } }
-        )
     }
 
     private var errorBinding: Binding<Bool> {

@@ -150,9 +150,7 @@ enum ChatAttachments {
     /// Downloads an uploaded photo (Cloudinary link) once, then keeps it in memory.
     static func downloadImage(for attachment: ChatAttachment, key: String) async -> UIImage? {
         if let image = image(for: attachment, key: key) { return image }
-        guard let link = attachment.url, let url = URL(string: link),
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              let image = UIImage(data: data) else { return nil }
+        guard let data = await download(attachment.url), let image = UIImage(data: data) else { return nil }
         imageCache.setObject(image, forKey: key as NSString)
         return image
     }
@@ -160,8 +158,19 @@ enum ChatAttachments {
     /// The file's bytes: inline, or downloaded from its link.
     static func fileData(for attachment: ChatAttachment) async -> Data? {
         if let data = attachment.fileData { return data }
-        guard let link = attachment.url, let url = URL(string: link),
-              let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        return await download(attachment.url)
+    }
+
+    /// Only a successful answer counts. Cloudinary answers 401 for PDFs until "Allow delivery
+    /// of PDF and ZIP files" is on, and that error page must not be saved as the PDF.
+    private static func download(_ link: String?) async -> Data? {
+        guard let link, let url = URL(string: link),
+              let (data, response) = try? await URLSession.shared.data(from: url) else { return nil }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            print("❌ Attachment download failed: server answered \(status)")
+            return nil
+        }
         return data
     }
 }

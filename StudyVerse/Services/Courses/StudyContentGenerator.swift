@@ -45,6 +45,14 @@ enum ContentGeneration {
     static var usesAI: Bool { GeminiConfig.apiKey != nil }
 }
 
+/// Thrown when Gemini finds the PDF unsuitable, so no lesson is created.
+enum StudyMaterialError: LocalizedError {
+    case inappropriate
+    var errorDescription: String? {
+        "This PDF can't be used because it has inappropriate content. Choose a different study PDF."
+    }
+}
+
 // MARK: - Gemini (Dana's AIService)
 
 struct GeminiContentGenerator: StudyContentGenerator {
@@ -55,31 +63,40 @@ struct GeminiContentGenerator: StudyContentGenerator {
     /// allows a few requests a minute), retrying when Gemini is busy. Parts
     /// that still fail are listed in `failures`; it only throws when nothing
     /// could be made at all.
+    ///
+    /// The first request also checks that the PDF is appropriate. If it fails for another
+    /// reason (e.g. Gemini is busy), the next part does the check, so a lesson is never
+    /// made from an unchecked PDF.
     func generate(from text: String, title: String, kinds: Set<ContentKind>,
                   onStep: @escaping (ContentKind) -> Void) async throws -> GeneratedContent {
         let ai = AIService.shared
         var content = GeneratedContent(isSample: false)
         var firstError: Error?
+        var isChecked = false
 
         for kind in ContentKind.allCases where kinds.contains(kind) {
             onStep(kind)
+            let check = !isChecked
             do {
                 switch kind {
                 case .notes:
-                    content.notes = try await withRetry { try await ai.generateNotes(from: text, title: title) }
+                    content.notes = try await withRetry { try await ai.generateNotes(from: text, title: title, checkContent: check) }
                 case .summary:
-                    content.summary = try await withRetry { try await ai.generateSummary(from: text, title: title) }
+                    content.summary = try await withRetry { try await ai.generateSummary(from: text, title: title, checkContent: check) }
                 case .flashcards:
                     content.flashcards = try await withRetry {
-                        try await ai.generateFlashcards(from: text, title: title, count: flashcardCount)
+                        try await ai.generateFlashcards(from: text, title: title, count: flashcardCount, checkContent: check)
                     }
                 case .quiz:
                     let questions = try await withRetry {
-                        try await ai.generateQuiz(from: text, title: title, questionCount: questionCount)
+                        try await ai.generateQuiz(from: text, title: title, questionCount: questionCount, checkContent: check)
                     }
                     guard let quiz = Self.practiceQuiz(from: questions) else { throw AIServiceError.invalidResponse }
                     content.quiz = quiz
                 }
+                isChecked = true
+            } catch let error as StudyMaterialError {
+                throw error                     // inappropriate: stop, create nothing
             } catch {
                 print("❌ Couldn't generate \(kind.title):", error.localizedDescription)
                 firstError = firstError ?? error

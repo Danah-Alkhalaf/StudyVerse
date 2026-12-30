@@ -68,11 +68,12 @@ struct PillSwitch<Option: Hashable>: View {
 struct CourseBackHeader: View {
     let title: String
     var subtitle: String? = nil
+    var trailing: AnyView? = nil          // e.g. the ••• menu in Course detail
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 6) {
-            ScreenHeader(title: title, showsBack: true, onBack: { dismiss() })
+            ScreenHeader(title: title, showsBack: true, onBack: { dismiss() }) { trailing }
             if let subtitle {
                 Text(subtitle)
                     .font(.footnote)
