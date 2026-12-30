@@ -13,6 +13,14 @@ import FirebaseFirestore
 
 enum AppNotificationKind: String, Codable {
     case quizReminder, taskReminder, streakAlert, weeklySummary
+    case chat                       // a new message (written by the chat feature, shown to tutors)
+    case unknown                    // any other kind: the notification still shows instead of disappearing
+
+    /// Never fails: an unrecognised kind string becomes `.unknown` ("message" counts as chat).
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = raw == "message" ? .chat : (AppNotificationKind(rawValue: raw) ?? .unknown)
+    }
 
     var systemImage: String {
         switch self {
@@ -20,6 +28,20 @@ enum AppNotificationKind: String, Codable {
         case .taskReminder: return "checklist"
         case .streakAlert:  return "flame"
         case .weeklySummary: return "chart.bar"
+        case .chat:         return "bubble.left"
+        case .unknown:      return "bell"
+        }
+    }
+
+    /// Small label on tutor notification cards.
+    var chipText: String {
+        switch self {
+        case .quizReminder:  return "Quiz"
+        case .taskReminder:  return "Task"
+        case .streakAlert:   return "Streak"
+        case .weeklySummary: return "Summary"
+        case .chat:          return "Chat"
+        case .unknown:       return "Notification"
         }
     }
 }
@@ -59,6 +81,11 @@ struct AppNotification: Identifiable, Codable, Equatable {
     var createdAt: Date = Date()
     var isRead: Bool = false
     var quiz: QuizReminder? = nil          // only for quizReminder
+    var channelId: String? = nil           // tapping opens this channel (new material)
+
+    /// A tutor can date a notification for when the material opens: it stays hidden until then.
+    /// (5 minutes of slack, because phone clocks differ a little.)
+    static func isDue(_ createdAt: Date) -> Bool { createdAt <= Date().addingTimeInterval(300) }
 
     var timeAgo: String {
         let formatter = RelativeDateTimeFormatter()
