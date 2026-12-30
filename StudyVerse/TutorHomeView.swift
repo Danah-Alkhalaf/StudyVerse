@@ -44,7 +44,7 @@ struct TutorHomeView: View {
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
                 .padding(.top, 25)                       // + safe area ≈ 84pt
-                .padding(.bottom, 24)
+                .padding(.bottom, 88)                    // so the last item scrolls clear of the pet button
                 .frame(maxWidth: 700)                    // readable width on iPad
                 .frame(maxWidth: .infinity)
             }

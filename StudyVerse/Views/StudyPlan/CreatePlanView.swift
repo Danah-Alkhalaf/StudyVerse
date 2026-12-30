@@ -52,7 +52,7 @@ struct CreatePlanView: View {
                     actions
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
-                .padding(.bottom, 24)
+                .padding(.bottom, 88)                    // so the last item scrolls clear of the pet button
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)

@@ -111,6 +111,8 @@ struct NotificationsView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .scrollIndicators(.hidden)
+        .contentMargins(.bottom, 88, for: .scrollContent)     // so the last item scrolls clear of the pet button
         .refreshable { viewModel.retry() }
     }
 

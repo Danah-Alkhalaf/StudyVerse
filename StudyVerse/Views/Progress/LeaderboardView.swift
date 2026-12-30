@@ -105,7 +105,8 @@ struct LeaderboardView: View {
         .padding(14)
         .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(AppTheme.accent, lineWidth: 1.5) }
-        .padding(.horizontal, AppTheme.screenPadding)
+        .padding(.leading, AppTheme.screenPadding)
+        .padding(.trailing, 92)          // the pet button sits beside this row, not on top of it
         .padding(.bottom, 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Your rank is \(rank), \(viewModel.myXP) XP")

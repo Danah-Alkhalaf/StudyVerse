@@ -56,44 +56,48 @@ struct AddQuizToPlanSheet: View {
                 .accessibilityLabel("Close")
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(quiz.title).font(.headline)
-                Text("\(quiz.tutorName) · \(quiz.dueDate.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))) · "
-                     + "\(quiz.dueDate.formatted(date: .omitted, time: .shortened)) · \(quiz.minutes) min")
-                    .font(.footnote)
-            }
-            .foregroundStyle(AppTheme.textPrimary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .cardStyle(padding: 14)
-            .accessibilityElement(children: .combine)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(quiz.title).font(.headline)
+                        Text("\(quiz.tutorName) · \(quiz.dueDate.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))) · "
+                             + "\(quiz.dueDate.formatted(date: .omitted, time: .shortened)) · \(quiz.minutes) min")
+                            .font(.footnote)
+                    }
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cardStyle(padding: 14)
+                    .accessibilityElement(children: .combine)
 
-            DatePicker(selection: $day, in: dayRange, displayedComponents: .date) {
-                Text("Do the quiz on").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
-            }
-            .tint(AppTheme.primary)
-            .frame(minHeight: AppTheme.minTapSize)
+                    DatePicker(selection: $day, in: dayRange, displayedComponents: .date) {
+                        Text("Do the quiz on").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .tint(AppTheme.primary)
+                    .frame(minHeight: AppTheme.minTapSize)
 
-            Toggle(isOn: $addRevision) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Add a revision session the day before").font(.subheadline.weight(.semibold))
-                    Text("20 min of flashcards").font(.caption).foregroundStyle(AppTheme.textSecondary)
+                    Toggle(isOn: $addRevision) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Add a revision session the day before").font(.subheadline.weight(.semibold))
+                            Text("20 min of flashcards").font(.caption).foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .tint(AppTheme.primary)
+                    .disabled(!canAddRevision)
+                    .opacity(canAddRevision ? 1 : 0.5)
+
+                    Toggle(isOn: $remindMe) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Remind me 1 hour before").font(.subheadline.weight(.semibold))
+                            Text(reminderTimeText).font(.caption).foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .tint(AppTheme.primary)
                 }
-                .foregroundStyle(AppTheme.textPrimary)
             }
-            .tint(AppTheme.primary)
-            .disabled(!canAddRevision)
-            .opacity(canAddRevision ? 1 : 0.5)
-
-            Toggle(isOn: $remindMe) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Remind me 1 hour before").font(.subheadline.weight(.semibold))
-                    Text(reminderTimeText).font(.caption).foregroundStyle(AppTheme.textSecondary)
-                }
-                .foregroundStyle(AppTheme.textPrimary)
-            }
-            .tint(AppTheme.primary)
-
-            Spacer(minLength: 0)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)      // only scrolls when it doesn't fit (small phone, large text)
 
             HStack(spacing: 12) {
                 Button("Cancel") { dismiss() }.buttonStyle(SecondaryButtonStyle())
