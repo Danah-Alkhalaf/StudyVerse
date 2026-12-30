@@ -48,6 +48,11 @@ struct StudyTask: Identifiable, Codable, Equatable {
     var isDone: Bool = false
     var courseName: String? = nil
     var order: Int = 0              // keeps quests in the same order within a day
+
+    
+    /// Added by the student (a session or a tutor's quiz), not made by the plan.
+    /// The plan's own quests use orders 0 to 5; added ones use 40, 50 and 99.
+    var isExtra: Bool { order >= 40 }
 }
 
 // MARK: - Leaderboard
