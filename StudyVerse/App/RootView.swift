@@ -66,6 +66,15 @@ struct RootView: View {
                 }
             }
         }
+        // The admin deactivated (or deleted) this account while it was open.
+        .alert("You've been logged out", isPresented: Binding(
+            get: { session.forcedLogOutMessage != nil },
+            set: { if !$0 { session.forcedLogOutMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(session.forcedLogOutMessage ?? "")
+        }
         .task {
             guard !didRestore else { return }
             didRestore = true

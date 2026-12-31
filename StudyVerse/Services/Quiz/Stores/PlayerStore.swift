@@ -41,7 +41,7 @@ final class PlayerStore: ObservableObject {
 
     var initials: String {
         if name == "You" { return "ME" }
-        return name.split(separator: " ")
+        return PersonName.withoutTitle(name).split(separator: " ")
             .prefix(2)
             .compactMap { $0.first }
             .map { String($0) }

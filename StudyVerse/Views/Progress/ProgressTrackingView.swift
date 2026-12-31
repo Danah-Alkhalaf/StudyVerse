@@ -97,11 +97,13 @@ struct ProgressTrackingView: View {
                     .foregroundStyle(AppTheme.accent.opacity(0.6))
                     .cornerRadius(8)
                     .annotation(position: .top) {
-                        Text(day.minutes == 0 ? "0h" : String(format: "%gh", day.hours))
+                        Text(day.minutes == 0 ? "0h" : day.minutes < 60 ? "\(day.minutes)m" : String(format: "%.1fh", day.hours))
                             .font(.caption2).foregroundStyle(AppTheme.textSecondary)
                     }
             }
             .chartYAxis(.hidden)
+            // Scale to the busiest day (at least 1 hour), so empty days stay short.
+            .chartYScale(domain: 0...max(viewModel.week.map(\.hours).max() ?? 0, 1))
             // one bar per date (by letter, Saturday and Sunday were merged into one bar)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day)) { _ in
@@ -135,7 +137,7 @@ struct ProgressTrackingView: View {
                 Image(systemName: "flame.fill").foregroundStyle(AppTheme.streak)
                 Text("\(viewModel.currentStreak)-day streak").font(.title3.bold())
                 Spacer()
-                Text("Longest: \(viewModel.progress.streak.longest) days")
+                Text("Longest: \(viewModel.progress.streak.longest) \(viewModel.progress.streak.longest == 1 ? "day" : "days")")
                     .font(.footnote).foregroundStyle(AppTheme.textSecondary)
             }
             HStack {

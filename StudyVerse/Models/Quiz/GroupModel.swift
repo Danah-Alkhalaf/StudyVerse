@@ -124,7 +124,7 @@ struct GroupModel: Identifiable, Codable, Hashable {
 
     /// First letters of the first two words, e.g. "Bio Night Cram" → "BN".
     var initials: String {
-        name.split(separator: " ")
+        PersonName.withoutTitle(name).split(separator: " ")
             .prefix(2)
             .compactMap { $0.first }
             .map { String($0) }

@@ -62,7 +62,7 @@ final class CompanionViewModel {
     }
 
     var firstName: String {
-        user.fullName.split(separator: " ").first.map(String.init) ?? user.fullName
+        PersonName.firstName(user.fullName)          // "Dr. Khalid Mansoor" -> "Khalid"
     }
 
     // MARK: - What the pet answers from

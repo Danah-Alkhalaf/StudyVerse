@@ -70,7 +70,7 @@ struct CourseDetailView: View {
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
                 .padding(.top, 4)
-                .padding(.bottom, 24)
+                .padding(.bottom, 88)                    // so the last lesson scrolls clear of the pet button
             }
         }
         .studyverseBackground()

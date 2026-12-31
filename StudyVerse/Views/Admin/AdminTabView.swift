@@ -321,7 +321,7 @@ struct AdminSignOutButton: View {
     @Environment(AdminOverlayCenter.self) private var overlays
 
     var body: some View {
-        Button("Log out") {
+        Button {
             overlays.confirm(
                 title: "Log out?",
                 message: "You will need to log in again to use the admin tools.",
@@ -329,9 +329,32 @@ struct AdminSignOutButton: View {
             ) {
                 onSignOut()
             }
+        } label: {
+            // Outlined button, like Log out on the student and tutor Profile,
+            // so it reads as a button and not as text on the card.
+            Label("Log out", systemImage: "rectangle.portrait.and.arrow.right")
+                .font(AdminFont.status)
+                .foregroundStyle(AdminTheme.primary)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(AdminTheme.white.opacity(0.6),
+                            in: RoundedRectangle(cornerRadius: AdminTheme.smallCardRadius + 4, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: AdminTheme.smallCardRadius + 4, style: .continuous)
+                        .strokeBorder(AdminTheme.primary, lineWidth: 1.5)
+                }
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.admin)
+        .buttonStyle(AdminPressableStyle())
         .padding(.vertical, 6)
+    }
+}
+
+/// Dims a little while pressed, so custom-drawn buttons still feel like buttons.
+private struct AdminPressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 

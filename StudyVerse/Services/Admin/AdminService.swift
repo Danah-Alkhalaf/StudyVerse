@@ -376,7 +376,7 @@ final class AdminService {
         ])
     }
 
-    /// Saves the reply on the ticket (there is no in-app inbox for the user yet).
+    /// Saves the reply on the ticket, then sends it to the user's Notifications.
     /// `markPending` also moves an open ticket to "pending" in the same write.
     func reply(_ message: String, toTicket ticketId: String, markPending: Bool) async throws {
         try requirePermission(.manageTickets)
@@ -386,6 +386,24 @@ final class AdminService {
         ]
         if markPending { fields["status"] = Self.firestoreValue(.pending) }
         try await update(reports.document(ticketId), fields)
+
+        // Tell the user, so the reply shows in their Notifications (best effort, like warnings).
+        if let ticket = try? await reports.document(ticketId).getDocument(),
+           let uid = ticket.data()?["uid"] as? String, !uid.isEmpty {
+            do {
+                try await Firestore.firestore().collection("users").document(uid)
+                    .collection("notifications").document()
+                    .setData([
+                        "kind": "support",
+                        "title": "Reply from StudyVerse support",
+                        "body": message,
+                        "createdAt": Timestamp(date: .now),
+                        "isRead": false
+                    ])
+            } catch {
+                print("Support reply notification not sent:", error.localizedDescription)
+            }
+        }
     }
 
     // MARK: - Write helpers

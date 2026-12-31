@@ -67,7 +67,8 @@ final class TutorLeaderboardViewModel: ObservableObject {
             // "All students", then one option per channel ("IT8108 · Section A")
             let channels = try await TutorStudents.channels(ofTutor: Auth.auth().currentUser?.uid ?? "")
             let classes = Dictionary(channels.map { channel in
-                (channel.courseCode.isEmpty ? channel.name : "\(channel.courseCode) · \(channel.name)",
+                // Course first, so "Section A" of two courses stays two separate classes.
+                ("\(channel.courseCode.isEmpty ? channel.courseName : channel.courseCode) · \(channel.name)",
                  Set(channel.memberIds))
             }, uniquingKeysWith: { $0.union($1) })
             let everyone = Set(channels.flatMap(\.memberIds))

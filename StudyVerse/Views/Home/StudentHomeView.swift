@@ -154,26 +154,11 @@ struct StudentHomeView: View {
             .lifted()
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .topLeading) { sparkLines }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(viewModel.username), level \(viewModel.progress.xp.level)")
         .accessibilityValue("\(viewModel.progress.xp.totalXP) of \(viewModel.progress.xp.xpForNextLevel) XP")
         .accessibilityHint("Opens your profile")
         .accessibilityAddTraits(.isButton)
-    }
-
-    /// The three little lines above the welcome card.
-    private var sparkLines: some View {
-        HStack(alignment: .bottom, spacing: 4) {
-            ForEach([-30.0, 0, 30], id: \.self) { angle in
-                Capsule()
-                    .fill(AppTheme.textPrimary)
-                    .frame(width: 2.5, height: 10)
-                    .rotationEffect(.degrees(angle))
-            }
-        }
-        .offset(x: 4, y: -12)
-        .accessibilityHidden(true)
     }
 
     // MARK: Streak + coins

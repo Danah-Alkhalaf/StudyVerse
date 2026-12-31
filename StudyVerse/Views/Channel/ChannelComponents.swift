@@ -475,7 +475,8 @@ struct MaterialRow: View {
                         Text(subtitle)
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
-                        HStack(spacing: 6) {
+                        // Wraps onto a second line instead of cutting chips off ("Su…", "Not…").
+                        ChipFlowLayout(spacing: 6) {
                             if material.sharedChips.isEmpty {
                                 ChannelChip(text: onDelete == nil ? material.kind.label : "Not assigned")
                             } else {
