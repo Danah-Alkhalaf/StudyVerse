@@ -22,9 +22,18 @@ struct ScreenHeader<Trailing: View>: View {
 
     var body: some View {
         ZStack {
+            // Long titles (e.g. "Week 1: Relational Model and Keys") wrap to a
+            // second line, shrink a little if needed, and never run under the
+            // back/trailing buttons: both sides keep a button's width free so
+            // the title stays centred.
             Text(title)
                 .font(.title3.bold())
                 .foregroundStyle(AppTheme.textPrimary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, AppTheme.minTapSize + 8)
                 .accessibilityAddTraits(.isHeader)
 
             HStack {
