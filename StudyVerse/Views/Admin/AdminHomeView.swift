@@ -23,7 +23,7 @@ struct AdminHomeView: View {
 
                 LazyVGrid(columns: columns, spacing: 10) {
                     AdminStatCard(value: totalUsers.formatted(), label: "Total users")
-                    AdminStatCard(value: activeThisWeek.formatted(), label: "New this week")
+                    AdminStatCard(value: activeThisWeek.formatted(), label: "Active this week")
                     AdminStatCard(value: openTickets.formatted(), label: "Open tickets")
                     AdminStatCard(value: pendingTutors.formatted(), label: "Pending tutors")
                 }
