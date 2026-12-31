@@ -124,6 +124,75 @@ final class LessonMaterialViewModel {
         return true
     }
 
+    // MARK: - 1b Reuse a material from another channel of this course
+
+    /// Materials from the tutor's other channels in this course (filled by `loadReusable`).
+    private(set) var reusable: [ReusableMaterial] = []
+    private(set) var isLoadingReusable = false
+
+    func loadReusable() async {
+        guard channelVM.isTutor, !hasUploaded, !isLoadingReusable else { return }
+        isLoadingReusable = true
+        defer { isLoadingReusable = false }
+        do {
+            reusable = try await ChannelService.shared.courseMaterials(
+                courseId: channel.courseId, tutorId: tutor.id ?? channel.tutorId,
+                excluding: channelVM.channelId)
+        } catch {
+            reusable = []   // the tutor can still upload a new PDF
+        }
+    }
+
+    /// Copies a material (its PDF text and everything generated) into this channel.
+    /// Like an upload, it stays hidden from students until the tutor assigns it here,
+    /// and its quiz is scheduled separately for this channel. Missing parts are generated.
+    @discardableResult
+    func reuse(_ item: ReusableMaterial) async -> Bool {
+        guard channelVM.isTutor, !isUploading else { return false }
+        isUploading = true
+
+        let source = item.material
+        var copy = MaterialModel(
+            title: source.title,
+            fileName: source.fileName,
+            fileURL: "",
+            extractedText: source.extractedText,
+            kind: source.kind,
+            sizeBytes: source.sizeBytes,
+            cloudinaryPublicId: "",
+            cloudinaryResourceType: "",
+            uploadedBy: tutor.id ?? "",
+            uploadedByName: tutor.fullName,
+            pageCount: source.pageCount,
+            sharing: MaterialSharing())              // nothing shared until assigned here
+        copy.notes = source.notes
+        copy.summary = source.summary
+        copy.flashcards = source.flashcards
+        copy.quizQuestions = source.quizQuestions
+
+        do {
+            materialId = try await ChannelService.shared.addMaterialReturningId(copy, to: channelVM.channelId)
+            sourceText = source.extractedText
+            pendingTitle = source.title
+            isUploading = false
+        } catch {
+            isUploading = false
+            banner = .error("Couldn't copy the material", error.localizedDescription)
+            return false
+        }
+
+        let missing = ContentKind.allCases.filter { !source.has($0) }
+        if missing.isEmpty {
+            banner = .success("Material added", "Review it, then assign it to \(channel.name).")
+        } else {
+            await withTaskGroup(of: Void.self) { group in
+                for kind in missing { group.addTask { await self.generate(kind) } }
+            }
+            banner = .success("Material added", "Missing parts were generated. Review it, then assign it to \(channel.name).")
+        }
+        return true
+    }
+
     /// Clears this screen so the tutor can upload another PDF.
     /// The material just made stays saved in the channel.
     func startNewMaterial() {
@@ -238,15 +307,21 @@ final class LessonMaterialViewModel {
                 materialId: materialId, in: channelVM.channelId,
                 with: MaterialPatch(sharing: sharing, visibleFrom: visibleFrom))
 
-            var message = sharing.isEmpty ? "Students can't see it now." : "Students in \(channel.name) can open it."
-            if notifyStudents, !sharing.isEmpty {
+            // Visible later: students can't open it yet, so they aren't told about it yet either.
+            let opensLater = visibleFrom > Date().addingTimeInterval(60)
+            var message = sharing.isEmpty ? "Students can't see it now."
+                : opensLater ? "Students in \(channel.name) can open it from \(visibleFrom.formatted(date: .abbreviated, time: .shortened))."
+                : "Students in \(channel.name) can open it."
+            if notifyStudents, !sharing.isEmpty, opensLater {
+                message += " Students weren't notified because it isn't open yet."
+            } else if notifyStudents, !sharing.isEmpty {
                 let parts = [sharing.notes ? "notes" : nil, sharing.summary ? "summary" : nil,
                              sharing.flashcards ? "flashcards" : nil, sharing.originalText ? "PDF text" : nil]
                     .compactMap { $0 }.joined(separator: ", ")
                 let note = AppNotification(kind: .taskReminder,
                                            title: "New material in \(channel.name)",
                                            body: "\(tutor.fullName) shared \(material.title) (\(parts)).",
-                                           createdAt: visibleFrom)
+                                           channelId: channelVM.channelId)
                 do {
                     try await ChannelService.shared.notify(studentIds: studentIds, notification: note)
                 } catch {
@@ -295,8 +370,19 @@ final class LessonMaterialViewModel {
                              endDate: end)
         do {
             try await ChannelService.shared.assign(quiz, fromMaterial: materialId, to: channelVM.channelId)
+            if notifyStudents, self.quiz != nil {
+                // Re-assigned: remove the old reminder so students don't get two.
+                await ChannelService.shared.removeQuizReminders(quizId: quiz.id.uuidString, studentIds: studentIds)
+            }
 
-            var message = "Opens \(start.formatted(date: .abbreviated, time: .shortened))."
+            // "Start now" saves the current time as the start.
+            let opensNow = start <= Date().addingTimeInterval(60)
+            let whenText = opensNow
+                ? "is open now until \(end.formatted(date: .abbreviated, time: .shortened))"
+                : "opens \(start.formatted(date: .abbreviated, time: .shortened))"
+            var message = opensNow
+                ? "Open now until \(end.formatted(date: .abbreviated, time: .shortened))."
+                : "Opens \(start.formatted(date: .abbreviated, time: .shortened))."
             if notifyStudents {
                 let reminder = QuizReminder(quizId: quiz.id.uuidString,
                                             title: quiz.title,
@@ -307,8 +393,9 @@ final class LessonMaterialViewModel {
                                             message: quiz.instructions)
                 let note = AppNotification(kind: .quizReminder,
                                            title: "New quiz from \(tutor.fullName)",
-                                           body: "\(quiz.title) in \(channel.name) opens \(start.formatted(date: .abbreviated, time: .shortened)).",
-                                           quiz: reminder)
+                                           body: "\(quiz.title) in \(channel.name) \(whenText).",
+                                           quiz: reminder,
+                                           channelId: channelVM.channelId)
                 do {
                     try await ChannelService.shared.notify(studentIds: studentIds, notification: note)
                 } catch {

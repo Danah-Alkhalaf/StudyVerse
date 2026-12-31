@@ -5,7 +5,7 @@
 //  Branch: feature/notifications
 //  Owner: Fatima Hajeeh
 //
-//  Toggles for teacher reminders, Studyverse reminders and quiet hours.
+//  Toggles for teacher reminders, StudyVerse reminders and quiet hours.
 //  Every change is saved and the lock-screen reminders are rescheduled.
 //
 
@@ -54,7 +54,7 @@ struct NotificationSettingsView: View {
                             .opacity(viewModel.settings.quizReminders ? 1 : 0.5)
                     }
 
-                    section("From Studyverse") {
+                    section("From StudyVerse") {
                         toggleRow("Task reminders", "If you haven't completed a task", $viewModel.settings.taskReminders)
                         Divider()
                         toggleRow("Streak alerts", "Warn me before I lose my streak", $viewModel.settings.streakAlerts)
@@ -77,7 +77,7 @@ struct NotificationSettingsView: View {
                     }
                 }
                 .padding(.horizontal, AppTheme.screenPadding)
-                .padding(.bottom, 24)
+                .padding(.bottom, 88)                    // so the last item scrolls clear of the pet button
             }
             .scrollIndicators(.hidden)
         }

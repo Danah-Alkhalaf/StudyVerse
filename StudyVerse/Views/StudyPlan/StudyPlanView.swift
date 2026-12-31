@@ -6,6 +6,7 @@
 //  Owner: Fatima Hajeeh
 //
 //  States: loading, error, empty ("No plan yet"), active (goal, week strip, quests).
+//  Up to 3 plans: chips at the top switch between them. Tapping a quest opens it (QuestSheet).
 //  The "+" opens the Add Study Session sheet, "Edit Goal" opens the edit form,
 //  and deleting asks for confirmation first.
 //
@@ -18,6 +19,7 @@ struct StudyPlanView: View {
     @State private var showEdit = false
     @State private var showAddSession = false
     @State private var showDeleteAlert = false
+    @State private var openedQuest: StudyTask?
 
     init(viewModel: StudyPlanViewModel? = nil) {
         _viewModel = StateObject(wrappedValue: viewModel ?? StudyPlanViewModel())
@@ -42,6 +44,7 @@ struct StudyPlanView: View {
                 CreatePlanView(mode: .edit, viewModel: viewModel, onDelete: requestDelete)
             }
             .sheet(isPresented: $showAddSession) { AddSessionSheet(viewModel: viewModel) }
+            .sheet(item: $openedQuest) { QuestSheet(task: $0, viewModel: viewModel) }
             .alert("Delete this plan?", isPresented: $showDeleteAlert) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete Plan", role: .destructive) { Task { await viewModel.deletePlan() } }
@@ -51,6 +54,9 @@ struct StudyPlanView: View {
         }
         .feedbackBanner($viewModel.feedback)
         .task { await viewModel.load() }
+        .onReceive(NotificationCenter.default.publisher(for: .studyPlanChanged)) { _ in
+            Task { await viewModel.load(showSpinner: false) }
+        }
     }
 
     /// Wait for the edit screen to finish closing, then ask.
@@ -89,7 +95,7 @@ struct StudyPlanView: View {
             VStack(alignment: .leading, spacing: 20) {
                 EmptyStateCard(systemImage: "calendar.badge.checkmark",
                                title: "No plan yet",
-                               message: "Create a plan and Studyverse will spread your summaries, flashcards and mistake reviews across the days before your goal.") {
+                               message: "Create a plan and StudyVerse will spread your summaries, flashcards and mistake reviews across the days before your goal.") {
                     Button("Create Study Plan") { showCreate = true }
                         .buttonStyle(PrimaryButtonStyle())
                 }
@@ -120,7 +126,7 @@ struct StudyPlanView: View {
                 .cardStyle(padding: 14)
             }
             .padding(.horizontal, AppTheme.screenPadding)
-            .padding(.bottom, 24)
+            .padding(.bottom, 88)                        // so the last item scrolls clear of the pet button
         }
         .scrollIndicators(.hidden)
     }
@@ -130,16 +136,50 @@ struct StudyPlanView: View {
     private func activeContent(_ plan: StudyPlan) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                planPicker(plan)
                 goalCard(plan)
+                weekHeader
                 weekStrip
                 quests
                 tipCard
             }
             .padding(.horizontal, AppTheme.screenPadding)
-            .padding(.bottom, 24)
+            .padding(.bottom, 88)                        // so the last item scrolls clear of the pet button
         }
         .scrollIndicators(.hidden)
         .refreshable { await viewModel.load() }
+    }
+
+    /// One chip per plan, and "New plan" while there is room.
+    private func planPicker(_ current: StudyPlan) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(viewModel.plans, id: \.key) { plan in
+                    let isSelected = plan.key == current.key
+                    planChip(plan.goalName, isSelected: isSelected) { viewModel.select(plan) }
+                        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                }
+                if viewModel.canAddPlan {
+                    planChip("+ New plan", isSelected: false) { showCreate = true }
+                        .accessibilityLabel("New plan")
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()           // chips slide to the screen edge instead of being cut off
+    }
+
+    private func planChip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(isSelected ? Color.white : AppTheme.primary)
+                .padding(.horizontal, 16)
+                .frame(minHeight: AppTheme.minTapSize)
+                .background(isSelected ? AppTheme.primary : AppTheme.card, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func goalCard(_ plan: StudyPlan) -> some View {
@@ -168,6 +208,33 @@ struct StudyPlanView: View {
         .foregroundStyle(AppTheme.textPrimary)
         .cardStyle()
         .accessibilityElement(children: .contain)
+    }
+
+    /// "29 Dec – 4 Jan" with previous / next week.
+    private var weekHeader: some View {
+        HStack {
+            weekButton("chevron.backward", label: "Previous week", by: -1)
+            Spacer()
+            if let first = viewModel.weekDates.first, let last = viewModel.weekDates.last {
+                Text("\(first.formatted(.dateTime.day().month(.abbreviated))) – \(last.formatted(.dateTime.day().month(.abbreviated)))")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+            }
+            Spacer()
+            weekButton("chevron.forward", label: "Next week", by: 1)
+        }
+    }
+
+    private func weekButton(_ icon: String, label: String, by weeks: Int) -> some View {
+        Button { viewModel.moveWeek(by: weeks) } label: {
+            Image(systemName: icon)
+                .font(.footnote.bold())
+                .foregroundStyle(AppTheme.primary)
+                .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var weekStrip: some View {
@@ -221,7 +288,7 @@ struct StudyPlanView: View {
                 VStack(spacing: 0) {
                     let list = viewModel.selectedTasks
                     ForEach(Array(list.enumerated()), id: \.offset) { index, task in
-                        QuestRow(task: task) { Task { await viewModel.complete(task) } }
+                        QuestRow(task: task, onOpen: { openedQuest = task }) { Task { await viewModel.complete(task) } }
                         if index < list.count - 1 { Divider().overlay(AppTheme.surface.opacity(0.7)) }
                     }
                 }
@@ -234,9 +301,9 @@ struct StudyPlanView: View {
         HStack(alignment: .top, spacing: 12) {
             IconBadge(systemImage: "bolt", tint: AppTheme.coin)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Finish all quests: +50 bonus XP and keep your streak")
+                Text("Finish all daily quests: +50 bonus XP")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
-                Text("Skipping planned days can lower your pet's power and streak.")
+                Text("Study every day to keep your streak. Missing a day resets it.")
                     .font(.footnote).foregroundStyle(AppTheme.textSecondary)
             }
             Spacer(minLength: 0)
@@ -250,7 +317,8 @@ struct StudyPlanView: View {
 
 struct QuestRow: View {
     let task: StudyTask
-    let action: () -> Void
+    var onOpen: () -> Void = {}         // tap the text: do the quest
+    let action: () -> Void              // tap the box: tick it
 
     var body: some View {
         HStack(spacing: 4) {
@@ -274,16 +342,23 @@ struct QuestRow: View {
             .accessibilityValue(task.isDone ? "Completed" : "Not completed")
             .accessibilityHint(task.isDone ? "" : "Double tap to mark as done")
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).font(.subheadline.weight(.semibold))
-                Text("\(task.kind.title) · \(task.minutes) min").font(.caption).foregroundStyle(AppTheme.textSecondary)
+            Button(action: onOpen) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(task.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                        Text("\(task.kind.title) · \(task.minutes) min").font(.caption).foregroundStyle(AppTheme.textSecondary)
+                    }
+                    .foregroundStyle(AppTheme.textPrimary)
+                    Spacer(minLength: 0)
+                    Text("+\(task.xpReward) XP").font(.subheadline.bold()).foregroundStyle(AppTheme.accent)
+                    Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(AppTheme.primary)
+                }
+                .contentShape(Rectangle())
             }
-            .foregroundStyle(AppTheme.textPrimary)
-            .accessibilityHidden(true)
-
-            Spacer()
-            Text("+\(task.xpReward) XP").font(.subheadline.bold()).foregroundStyle(AppTheme.accent)
-                .accessibilityHidden(true)
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Open \(task.title)")
+            .accessibilityAddTraits(.isButton)
         }
         .padding(.vertical, 2)
     }

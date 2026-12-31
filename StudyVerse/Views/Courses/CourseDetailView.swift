@@ -7,6 +7,7 @@
 //  One course: lesson count, progress, Upload Material, and its lessons.
 //  Each lesson card shows its status (New / % done / Done) and the material
 //  that was generated; tapping a chip opens that part of the lesson.
+//  The ••• menus rename or delete the course and its lessons.
 //
 
 import SwiftUI
@@ -16,6 +17,11 @@ struct CourseDetailView: View {
     let courseId: String
     @Binding var path: NavigationPath
 
+    @State private var renameTarget: RenameTarget?
+    @State private var confirmDeleteCourse = false
+    @State private var lessonToDelete: LessonModel?
+    @State private var confirmDeleteLesson = false
+
     var body: some View {
         let course = store.course(id: courseId)
         let lessons = store.lessons(in: courseId)
@@ -23,7 +29,8 @@ struct CourseDetailView: View {
 
         VStack(spacing: 0) {
             CourseBackHeader(title: course?.name ?? "Course",
-                             subtitle: "\(lessons.count) lesson\(lessons.count == 1 ? "" : "s") · \(percent)% complete")
+                             subtitle: "\(lessons.count) lesson\(lessons.count == 1 ? "" : "s") · \(percent)% complete",
+                             trailing: AnyView(courseMenu(name: course?.name ?? "")))
 
             ScrollView {
                 VStack(alignment: .leading, spacing: AppTheme.spacing) {
@@ -50,9 +57,13 @@ struct CourseDetailView: View {
                     } else {
                         ForEach(lessons) { lesson in
                             if let id = lesson.id {
-                                LessonCard(lesson: lesson) { kind in
-                                    path.append(CoursesRoute.lesson(id, kind))
-                                }
+                                LessonCard(lesson: lesson,
+                                           onOpen: { kind in path.append(CoursesRoute.lesson(id, kind)) },
+                                           onRename: { renameTarget = .lesson(id: id, name: lesson.title) },
+                                           onDelete: {
+                                               lessonToDelete = lesson
+                                               confirmDeleteLesson = true
+                                           })
                             }
                         }
                     }
@@ -63,6 +74,54 @@ struct CourseDetailView: View {
             }
         }
         .studyverseBackground()
+        .sheet(item: $renameTarget) { target in
+            RenameSheet(target: target) { newName in
+                switch target {
+                case .course(let id, _): try await store.renameCourse(id: id, to: newName)
+                case .lesson(let id, _): try await store.renameLesson(id: id, to: newName)
+                }
+            }
+        }
+        .studyPopup(isPresented: $confirmDeleteCourse,
+                    icon: "trash",
+                    title: "Delete \(course?.name ?? "this course")?",
+                    message: deleteCourseMessage(lessonCount: lessons.count),
+                    actionTitle: "Delete") {
+            if !path.isEmpty { path.removeLast() }      // back to the courses list
+            Task { await store.deleteCourse(id: courseId) }
+        }
+        .studyPopup(isPresented: $confirmDeleteLesson,
+                    icon: "trash",
+                    title: "Delete \(lessonToDelete?.title ?? "this lesson")?",
+                    message: "Its notes, summary, flashcards and quiz will be deleted. This cannot be undone.",
+                    actionTitle: "Delete") {
+            guard let id = lessonToDelete?.id else { return }
+            Task { await store.deleteLesson(id: id) }
+        }
+    }
+
+    private func deleteCourseMessage(lessonCount: Int) -> String {
+        guard lessonCount > 0 else { return "This cannot be undone." }
+        let what = lessonCount == 1 ? "its lesson" : "its \(lessonCount) lessons"
+        return "This also deletes \(what), with all the notes, flashcards and quizzes. This cannot be undone."
+    }
+
+    private func courseMenu(name: String) -> some View {
+        Menu {
+            Button { renameTarget = .course(id: courseId, name: name) } label: {
+                Label("Rename course", systemImage: "pencil")
+            }
+            Button(role: .destructive) { confirmDeleteCourse = true } label: {
+                Label("Delete course", systemImage: "trash")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.headline)
+                .foregroundStyle(AppTheme.primary)
+                .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
+                .background(AppTheme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .accessibilityLabel("Course options")
     }
 }
 
@@ -70,6 +129,8 @@ struct CourseDetailView: View {
 struct LessonCard: View {
     let lesson: LessonModel
     var onOpen: (ContentKind) -> Void
+    var onRename: () -> Void
+    var onDelete: () -> Void
 
     private var dateText: String {
         guard let date = lesson.createdAt else { return "Uploaded just now" }
@@ -84,37 +145,47 @@ struct LessonCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button {
-                if let first = lesson.availableKinds.first { onOpen(first) }
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "doc.text")
-                        .font(.title3)
-                        .foregroundStyle(AppTheme.primary)
-                        .frame(width: 52, height: 52)
-                        .background(AppTheme.cardInner, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .accessibilityHidden(true)
+            HStack(spacing: 4) {
+                Button {
+                    if let first = lesson.availableKinds.first { onOpen(first) }
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "doc.text")
+                            .font(.title3)
+                            .foregroundStyle(AppTheme.primary)
+                            .frame(width: 52, height: 52)
+                            .background(AppTheme.cardInner, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .accessibilityHidden(true)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(lesson.title)
-                            .font(.headline)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .multilineTextAlignment(.leading)
-                        Text("\(dateText) · \(lesson.pageCount) page\(lesson.pageCount == 1 ? "" : "s")")
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.textSecondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(lesson.title)
+                                .font(.headline)
+                                .foregroundStyle(AppTheme.textPrimary)
+                                .multilineTextAlignment(.leading)
+                            Text("\(dateText) · \(lesson.pageCount) page\(lesson.pageCount == 1 ? "" : "s")")
+                                .font(.subheadline)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(AppTheme.primary)
-                        .accessibilityHidden(true)
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(status.text)
+
+                Menu {
+                    Button(action: onRename) { Label("Rename lesson", systemImage: "pencil") }
+                    Button(role: .destructive, action: onDelete) { Label("Delete lesson", systemImage: "trash") }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.headline)
+                        .foregroundStyle(AppTheme.primary)
+                        .frame(width: AppTheme.minTapSize, height: AppTheme.minTapSize)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Options for \(lesson.title)")
             }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityValue(status.text)
 
             ChipFlowLayout {
                 CourseInfoChip(text: status.text, style: status.style)

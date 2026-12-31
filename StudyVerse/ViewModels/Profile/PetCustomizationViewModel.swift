@@ -74,7 +74,10 @@ final class PetCustomizationViewModel {
         return all.filter { !isLocked($0) } + all.filter(isLocked)
     }
 
-    func isLocked(_ option: PetOption) -> Bool { !option.isOwned(by: ownedItems) }
+    func isLocked(_ option: PetOption) -> Bool {
+        guard user?.role != .tutor else { return false }   // tutors get every item
+        return !option.isOwned(by: ownedItems)
+    }
 
     func isSelected(_ option: PetOption) -> Bool { draft.id(for: option.kind) == option.id }
 

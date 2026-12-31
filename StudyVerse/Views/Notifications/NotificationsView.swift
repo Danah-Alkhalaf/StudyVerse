@@ -5,13 +5,14 @@
 //  Branch: feature/notifications
 //  Owner: Fatima Hajeeh
 //
-//  List of notifications (unread dot, swipe to delete, mark all as read),
+//  List of notifications (unread dot, swipe to delete),
 //  the "No notifications yet" empty state, loading + error states, and a card
 //  that explains how to turn notifications back on if iOS permission is denied.
 //
 
 import SwiftUI
 import Combine
+import FirebaseFirestore
 
 struct NotificationsView: View {
     @StateObject private var viewModel: NotificationListViewModel
@@ -19,8 +20,12 @@ struct NotificationsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showSettings = false
     @State private var selected: AppNotification?
+    @State private var openedChannel: OpenedChannel?
+    /// Opens the Chats tab (a chat notification was tapped).
+    var onOpenChat: (() -> Void)?
 
-    init(viewModel: NotificationListViewModel? = nil) {
+    init(viewModel: NotificationListViewModel? = nil, onOpenChat: (() -> Void)? = nil) {
+        self.onOpenChat = onOpenChat
         _viewModel = StateObject(wrappedValue: viewModel ?? NotificationListViewModel())
     }
 
@@ -47,6 +52,12 @@ struct NotificationsView: View {
         .navigationDestination(isPresented: detailBinding) {
             if let selected, let quiz = selected.quiz { ReminderDetailView(notification: selected, quiz: quiz) }
         }
+        .navigationDestination(isPresented: Binding(get: { openedChannel != nil },
+                                                    set: { if !$0 { openedChannel = nil } })) {
+            if let openedChannel {
+                StudentChannelDashboardView(channel: openedChannel.channel, student: openedChannel.student)
+            }
+        }
         .feedbackBanner($viewModel.feedback)
         .task {
             viewModel.startListening()
@@ -71,7 +82,7 @@ struct NotificationsView: View {
         case .loaded:
             if viewModel.items.isEmpty {
                 EmptyStateCard(systemImage: "bell", title: "No notifications yet",
-                               message: "Reminders from your teacher and Studyverse will appear here.")
+                               message: "Reminders from your teacher and StudyVerse will appear here.")
                     .padding(.horizontal, AppTheme.screenPadding)
                     .padding(.top, 8)
                 Spacer()
@@ -83,19 +94,6 @@ struct NotificationsView: View {
 
     private var list: some View {
         List {
-            if viewModel.unreadCount > 0 {
-                HStack {
-                    Spacer()
-                    Button("Mark all as read") { Task { await viewModel.markAllRead() } }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppTheme.primary)
-                        .frame(minHeight: AppTheme.minTapSize)
-                }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 0, leading: AppTheme.screenPadding, bottom: 0, trailing: AppTheme.screenPadding))
-            }
-
             ForEach(viewModel.items) { item in
                 NotificationRow(item: item)
                     .listRowInsets(EdgeInsets(top: 6, leading: AppTheme.screenPadding, bottom: 6, trailing: AppTheme.screenPadding))
@@ -113,13 +111,43 @@ struct NotificationsView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .scrollIndicators(.hidden)
+        .contentMargins(.bottom, 88, for: .scrollContent)     // so the last item scrolls clear of the pet button
         .refreshable { viewModel.retry() }
     }
 
     private func open(_ item: AppNotification) {
         Task { await viewModel.markRead(item) }
-        if item.quiz != nil { selected = item }
+        if item.quiz != nil {
+            selected = item
+        } else if item.kind == .chat, let onOpenChat {
+            dismiss()              // close this screen first, so it is not left open on the Home tab
+            onOpenChat()
+        } else if let channelId = item.channelId {
+            Task { await openChannel(channelId) }
+        }
     }
+
+    /// "New material" notifications: opens the channel it was shared in.
+    private func openChannel(_ channelId: String) async {
+        do {
+            let student = try await AuthenticationService.shared.fetchCurrentUser()
+            let snapshot = try await Firestore.firestore().collection("channels").document(channelId).getDocument()
+            let channel = try snapshot.data(as: ChannelModel.self)
+            guard let uid = student.id, channel.memberIds.contains(uid) else {
+                viewModel.feedback = .error("Channel not available", "You're not in this channel anymore.")
+                return
+            }
+            openedChannel = OpenedChannel(channel: channel, student: student)
+        } catch {
+            viewModel.feedback = .error("Couldn't open the channel", "Check your connection and try again.")
+        }
+    }
+}
+
+private struct OpenedChannel {
+    let channel: ChannelModel
+    let student: UserModel
 }
 
 // MARK: - Row

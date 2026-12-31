@@ -41,33 +41,37 @@ struct AddSessionSheet: View {
                 .accessibilityLabel("Close")
             }
 
-            section("Type") {
-                HStack(spacing: 8) {
-                    ForEach(kinds) { item in
-                        OptionChip(title: item.title, isSelected: kind == item) { kind = item }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    section("Type") {
+                        HStack(spacing: 8) {
+                            ForEach(kinds) { item in
+                                OptionChip(title: item.title, isSelected: kind == item) { kind = item }
+                            }
+                        }
+                    }
+
+                    section("Day") {
+                        HStack(spacing: 0) {
+                            ForEach(0..<7, id: \.self) { index in
+                                OptionCircle(title: letters[index], accessibilityName: dayNames[index],
+                                             isSelected: weekdayIndex == index) { weekdayIndex = index }
+                                if index < 6 { Spacer(minLength: 0) }
+                            }
+                        }
+                    }
+
+                    section("Duration") {
+                        HStack(spacing: 10) {
+                            ForEach([10, 20, 30], id: \.self) { value in
+                                OptionChip(title: "\(value) min", isSelected: minutes == value) { minutes = value }
+                            }
+                        }
                     }
                 }
             }
-
-            section("Day") {
-                HStack(spacing: 0) {
-                    ForEach(0..<7, id: \.self) { index in
-                        OptionCircle(title: letters[index], accessibilityName: dayNames[index],
-                                     isSelected: weekdayIndex == index) { weekdayIndex = index }
-                        if index < 6 { Spacer(minLength: 0) }
-                    }
-                }
-            }
-
-            section("Duration") {
-                HStack(spacing: 10) {
-                    ForEach([10, 20, 30], id: \.self) { value in
-                        OptionChip(title: "\(value) min", isSelected: minutes == value) { minutes = value }
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)      // only scrolls when it doesn't fit (small phone, large text)
 
             HStack(spacing: 12) {
                 Button("Cancel") { dismiss() }.buttonStyle(SecondaryButtonStyle())

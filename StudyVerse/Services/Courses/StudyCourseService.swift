@@ -121,6 +121,46 @@ final class StudyCourseService {
         try await lessons(uid).document(id).updateData(try Firestore.Encoder().encode(patch))
     }
 
+    // MARK: - Rename and delete
+
+    func renameCourse(id: String, name: String, uid: String) async throws {
+        try await courses(uid).document(id).updateData(["name": name])
+    }
+
+    func renameLesson(id: String, title: String, uid: String) async throws {
+        try await lessons(uid).document(id).updateData(["title": title])
+    }
+
+    /// Deletes a lesson and the PDF text saved under it.
+    func deleteLesson(id: String, uid: String) async throws {
+        let ref = lessons(uid).document(id)
+        let batch = db.batch()
+        batch.deleteDocument(ref.collection("source").document("text"))
+        batch.deleteDocument(ref)
+        try await batch.commit()
+    }
+
+    /// Deletes a course and all its lessons. The course goes last, so if something
+    /// fails halfway it's still in the list and can be deleted again.
+    func deleteCourse(id: String, uid: String) async throws {
+        while true {
+            let page = try await lessons(uid)
+                .whereField("courseId", isEqualTo: id)
+                .limit(to: 200)                         // 2 deletes each, and a batch holds 500
+                .getDocuments(source: .server)
+            if page.isEmpty { break }
+            let batch = db.batch()
+            for lesson in page.documents {
+                batch.deleteDocument(lesson.reference.collection("source").document("text"))
+                batch.deleteDocument(lesson.reference)
+            }
+            try await batch.commit()
+        }
+        try await courses(uid).document(id).delete()
+    }
+
+    // MARK: - Progress
+
     func updateProgress(_ progress: LessonProgress, lessonId: String, uid: String) async throws {
         let encoded = try Firestore.Encoder().encode(progress)
         try await lessons(uid).document(lessonId).updateData(["progress": encoded])

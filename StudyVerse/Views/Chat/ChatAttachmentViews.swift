@@ -118,7 +118,7 @@ struct MessageAttachmentView: View {
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
-                        Text("PDF · \(attachment.sizeText)")
+                        Text(downloadFailed ? "Couldn't open. Tap to try again." : "PDF · \(attachment.sizeText)")
                             .font(.caption)
                             .opacity(0.8)
                     }
@@ -154,9 +154,13 @@ struct MessageAttachmentView: View {
         }
         Task {
             isDownloading = true
+            downloadFailed = false
             defer { isDownloading = false }
             guard let data = await ChatAttachments.fileData(for: attachment),
-                  (try? data.write(to: url)) != nil else { return }
+                  (try? data.write(to: url)) != nil else {
+                downloadFailed = true
+                return
+            }
             previewURL = url
         }
     }

@@ -19,7 +19,7 @@ enum AuthRoute: Hashable {
     case forgotPassword
     case checkEmail(String)
     case tutorVerification
-    case waitingApproval
+    case waitingApproval(TutorReview? = nil)
 }
 
 struct WelcomeView: View {
@@ -73,7 +73,11 @@ struct WelcomeView: View {
                     LoginView(passwordJustUpdated: passwordJustUpdated,
                               onLoggedIn: onLoggedIn,
                               onForgotPassword: { path.append(.forgotPassword) },
-                              onSignUp: { path = [.signUp] })
+                              onSignUp: { path = [.signUp] },
+                              onTutorReview: { review in
+                                  // Not sent yet -> the form. Sent -> status + admin's reply.
+                                  path = review.hasSubmitted ? [.waitingApproval(review)] : [.tutorVerification]
+                              })
                 case .signUp:
                     SignUpView(onStudentSignedUp: onLoggedIn,
                                onTutorSignedUp: { _ in path = [.tutorVerification] },
@@ -83,15 +87,26 @@ struct WelcomeView: View {
                 case .checkEmail(let email):
                     CheckEmailView(email: email, onBackToLogIn: { path = [.login()] })
                 case .tutorVerification:
-                    TutorVerificationView(onSubmitted: { path.append(.waitingApproval) })
-                case .waitingApproval:
+                    TutorVerificationView(
+                        onSubmitted: { path.append(.waitingApproval()) },
+                        onBack: {
+                            // Not approved yet, so log out; logging in again reopens this form.
+                            try? AuthenticationService.shared.logOut()
+                            path = [.login()]
+                        })
+                case .waitingApproval(let review):
                     WaitingApprovalView(
+                        review: review,
                         onBackToLogIn: {
                             // Pending tutors can't use the app yet, so log them out.
                             try? AuthenticationService.shared.logOut()
                             path = [.login()]
                         },
-                        onEditDetails: { path.removeLast() }   // form still has their details
+                        onEditDetails: {
+                            // After sign up the form is still behind this screen (details kept);
+                            // after log in it isn't, so open it fresh.
+                            if path.count > 1 { path.removeLast() } else { path = [.tutorVerification] }
+                        }
                     )
                 }
             }
@@ -104,21 +119,14 @@ struct WelcomeView: View {
 
 // MARK: - App logo
 
-/// The official StudyVerse logo (studyverse-logo.png): about 180pt,
-/// rounded corners and a soft shadow.
-/// UIImage(named:) finds the file both in Assets.xcassets and as a loose
-/// file in the app bundle, so it works either way the project adds it.
+/// The StudyVerse logo: the mascot (Assets.xcassets → StudyverseMascotLogo)
+/// on a tile in the current theme's colours (StudyverseLogoMark).
 struct AppLogo: View {
     var size: CGFloat = 180
 
     var body: some View {
-        Image(uiImage: UIImage(named: "studyverse-logo") ?? UIImage())
-            .resizable()
-            .scaledToFill()
-            .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
-            .shadow(color: AppTheme.primary.opacity(0.18), radius: 20, y: 10)
-            .accessibilityHidden(true)   // "StudyVerse" title right below says it
+        // Same logo as the Home screens, on a tile in the theme's colours.
+        StudyverseLogoMark(size: size)
     }
 }
 

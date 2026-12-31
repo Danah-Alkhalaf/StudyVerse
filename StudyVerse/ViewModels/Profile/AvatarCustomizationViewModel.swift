@@ -135,7 +135,8 @@ final class AvatarCustomizationViewModel {
     }
 
     func isLocked(_ option: AvatarOption) -> Bool {
-        !option.isOwned(by: ownedItems)
+        guard user?.role != .tutor else { return false }   // tutors get every item
+        return !option.isOwned(by: ownedItems)
     }
 
     func select(_ option: AvatarOption) {

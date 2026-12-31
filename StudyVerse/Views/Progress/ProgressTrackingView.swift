@@ -43,11 +43,12 @@ struct ProgressTrackingView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         levelCard
                         studyHoursCard
+                        QuizInsightsCard()
                         streakCard
                         recentActivity
                     }
                     .padding(.horizontal, AppTheme.screenPadding)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 88)   // room for the pet button
                 }
                 .scrollIndicators(.hidden)
             }
@@ -68,7 +69,7 @@ struct ProgressTrackingView: View {
                 Text("\(xp.totalXP.formatted()) / \(xp.xpForNextLevel.formatted()) XP")
                     .font(.headline).foregroundStyle(AppTheme.textPrimary)
             }
-            XPBar(progress: xp.levelProgress)
+            XPBar(progress: min(Double(xp.totalXP) / Double(max(xp.xpForNextLevel, 1)), 1))   // same as Home
             Text("\(viewModel.xpToNextLevel.formatted()) XP to reach Level \(xp.level + 1)")
                 .font(.footnote).foregroundStyle(AppTheme.textSecondary)
         }

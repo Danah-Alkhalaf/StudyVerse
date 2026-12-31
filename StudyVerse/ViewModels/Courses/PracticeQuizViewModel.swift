@@ -10,6 +10,7 @@
 //
 //  XP: the reward is scaled by the score, and each hint takes
 //  PracticeQuiz.hintCost (10) XP off it. It never goes below 0.
+//  A retry only gives the improvement (see QuizRewardService).
 //
 
 import Foundation
@@ -153,6 +154,12 @@ final class PracticeQuizViewModel {
     }
 
     var hintsUsed: Int { hintsShown.reduce(0, +) }
+
+    /// Time spent on this attempt, in whole minutes (at least 1).
+    var studyMinutes: Int {
+        let seconds = max(quiz.minutes, 1) * 60 - remainingSeconds
+        return max(1, Int((Double(seconds) / 60).rounded()))
+    }
 
     var xpEarned: Int {
         guard questionCount > 0 else { return 0 }

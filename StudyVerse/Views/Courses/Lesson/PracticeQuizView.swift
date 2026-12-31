@@ -59,21 +59,25 @@ struct PracticeQuizView: View {
         guard let viewModel else { return }
         let answered = viewModel.answeredCount
         let score = viewModel.scorePercent
-        let attempt = viewModel.makeAttempt()
+        var attempt = viewModel.makeAttempt()
+        attempt.xpEarned = 0                               // filled in below, once the XP is really added
         store.updateProgress(of: lessonId) { progress in
             progress.quizAnswered = max(progress.quizAnswered, answered)
             progress.bestScore = max(progress.bestScore ?? 0, score)
             progress.lastAttempt = attempt                 // kept for "Review last attempt"
         }
 
-        let xp = viewModel.xpEarned
-        guard xp > 0 else { xpMessage = "+0 XP"; return }
-        xpMessage = "+\(xp) XP"
+        // A retry only gives the improvement over the best attempt (QuizRewardService).
+        let finishedAt = attempt.finishedAt
         Task {
             do {
-                try await XPService.shared.award(.quizCompleted, xp: xp, note: "Practice quiz: \(viewModel.lessonTitle)")
+                let reward = try await QuizRewardService.shared.reward(viewModel, note: "Practice quiz: \(viewModel.lessonTitle)")
+                store.updateProgress(of: lessonId) { progress in
+                    if progress.lastAttempt?.finishedAt == finishedAt { progress.lastAttempt?.xpEarned = reward.xp }
+                }
+                if self.viewModel === viewModel { xpMessage = reward.message }
             } catch {
-                xpMessage = "Couldn't add your XP"
+                if self.viewModel === viewModel { xpMessage = "Couldn't add your XP" }
             }
         }
     }
@@ -85,7 +89,10 @@ struct QuizPlayContent: View {
     let viewModel: PracticeQuizViewModel
     var onClose: () -> Void
 
-    /// The mascot explains hints and the timer once, the first time this
+    /// The student's own pet from My Pet (shared by the tabs). nil in previews → the app's mascot.
+    @Environment(CompanionViewModel.self) private var companion: CompanionViewModel?
+
+    /// The pet explains hints and the timer once, the first time this
     /// student starts a practice quiz (remembered on this device).
     @State private var showsFirstTimeTip = !UserDefaults.standard.bool(forKey: QuizPlayContent.tipKey)
     private static var tipKey: String { "practiceQuizTipSeen.\(CurrentUser.id)" }
@@ -126,6 +133,7 @@ struct QuizPlayContent: View {
             .padding(.horizontal, AppTheme.screenPadding)
             .padding(.bottom, 12)
         }
+        .task { await companion?.refreshPet() }     // picks up a pet just changed in My Pet
     }
 
     // MARK: Top
@@ -312,9 +320,20 @@ struct QuizPlayContent: View {
         }
     }
 
+    /// The pet the student picked, with its colour, hat and neck item.
+    @ViewBuilder
+    private var quizPet: some View {
+        if let companion {
+            PetView(pet: companion.pet, size: 64)
+                .accessibilityHidden(true)          // decoration, like the mascot was
+        } else {
+            MascotImage(size: 52)
+        }
+    }
+
     private func mascotRow<Content: View>(plain: Bool = false, @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .bottom, spacing: 10) {
-            MascotImage(size: 52)
+            quizPet
             content()
                 .foregroundStyle(plain ? AppTheme.textPrimary : Color.white)
                 .padding(12)

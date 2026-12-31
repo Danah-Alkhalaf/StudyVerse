@@ -40,6 +40,7 @@ final class ProgressViewModel: ObservableObject {
     @Published private(set) var progress: ProgressModel = .new(for: "")
     @Published private(set) var week: [DayStudy] = []
     @Published private(set) var activity: [ActivityItem] = []
+    @Published private(set) var weekXP = 0          // all XP earned since the week began
     @Published var weeklyGoalHours: Double = 8
 
     private let db = Firestore.firestore()
@@ -49,6 +50,7 @@ final class ProgressViewModel: ObservableObject {
         preview = previewData
         if previewData {
             progress = .preview
+            weekXP = 160
             let start = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
             let mins = [60, 90, 30, 90, 60, 60, 0]
             week = mins.enumerated().map { DayStudy(date: Calendar.current.date(byAdding: .day, value: $0.offset, to: start)!, minutes: $0.element) }
@@ -65,7 +67,6 @@ final class ProgressViewModel: ObservableObject {
 
     var weekMinutes: Int { week.reduce(0) { $0 + $1.minutes } }
     var weekHoursText: String { "\(weekMinutes / 60)h \(weekMinutes % 60)m" }
-    var weekXP: Int { activity.reduce(0) { $0 + $1.xp } }
     var xpToNextLevel: Int { max(progress.xp.xpForNextLevel - progress.xp.totalXP, 0) }
 
     /// The streak only still counts if the student was active today or yesterday.
@@ -104,14 +105,18 @@ final class ProgressViewModel: ObservableObject {
             let start = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
             let logs = try await user.collection("studyLog")
                 .whereField("date", isGreaterThanOrEqualTo: Timestamp(date: start)).getDocuments()
-            let minutesByDay = Dictionary(uniqueKeysWithValues: logs.documents.compactMap { doc -> (Date, Int)? in
+            let minutesByDay = Dictionary(logs.documents.compactMap { doc -> (Date, Int)? in
                 guard let ts = doc["date"] as? Timestamp else { return nil }
                 return (Calendar.current.startOfDay(for: ts.dateValue()), doc["minutes"] as? Int ?? 0)
-            })
+            }, uniquingKeysWith: +)
             week = (0..<7).map { offset in
                 let day = Calendar.current.date(byAdding: .day, value: offset, to: Calendar.current.startOfDay(for: start))!
                 return DayStudy(date: day, minutes: minutesByDay[day] ?? 0)
             }
+
+            let thisWeek = try await user.collection("xpTransactions")
+                .whereField("createdAt", isGreaterThanOrEqualTo: Timestamp(date: start)).getDocuments()
+            weekXP = thisWeek.documents.reduce(0) { $0 + ($1["amount"] as? Int ?? 0) }
 
             let tx = try await user.collection("xpTransactions")
                 .order(by: "createdAt", descending: true).limit(to: 3).getDocuments()
@@ -128,7 +133,8 @@ final class ProgressViewModel: ObservableObject {
     private static func icon(for source: XPSource) -> String {
         switch source {
         case .quizCompleted, .quizPerfectScore: return "questionmark.circle"
-        case .multiplayerWin:                   return "person.2"
+        case .multiplayerWin:                   return "trophy"
+        case .groupPodium:                      return "medal"
         case .studyPlanTaskDone:                return "checklist"
         case .materialStudied:                  return "doc.text"
         case .flashcardsReviewed:               return "rectangle.stack"
@@ -140,7 +146,8 @@ final class ProgressViewModel: ObservableObject {
         switch source {
         case .quizCompleted:      return "Quiz completed"
         case .quizPerfectScore:   return "Perfect score"
-        case .multiplayerWin:     return "Group quiz played"
+        case .multiplayerWin:     return "Group quiz win"
+        case .groupPodium:        return "Group quiz podium"
         case .studyPlanTaskDone:  return "Quest completed"
         case .materialStudied:    return "Material studied"
         case .flashcardsReviewed: return "Flashcards reviewed"

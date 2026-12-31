@@ -18,21 +18,25 @@ struct AddQuizToPlanSheet: View {
     let remind: Bool
 
     @Environment(\.dismiss) private var dismiss
-    @State private var weekdayIndex: Int
+    @State private var day: Date
     @State private var addRevision = true
     @State private var remindMe: Bool
-
-    private let letters = ["M", "T", "W", "T", "F", "S", "S"]
-    private let dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
     init(quiz: QuizReminder, planVM: StudyPlanViewModel, remind: Bool) {
         self.quiz = quiz
         _planVM = ObservedObject(wrappedValue: planVM)
         self.remind = remind
         _remindMe = State(initialValue: remind)
-        let target = max(quiz.dueDate, .now)
-        _weekdayIndex = State(initialValue: (Calendar.current.component(.weekday, from: target) + 5) % 7)
+        _day = State(initialValue: max(quiz.dueDate, .now))
     }
+
+    /// Today up to the due date.
+    private var dayRange: ClosedRange<Date> {
+        let today = Calendar.current.startOfDay(for: .now)
+        return today...max(quiz.dueDate, .now)
+    }
+    /// A revision the day before only fits if the quiz isn't today.
+    private var canAddRevision: Bool { !Calendar.current.isDateInToday(day) }
 
     private var reminderTimeText: String {
         let fire = quiz.dueDate.addingTimeInterval(-3_600)
@@ -52,47 +56,48 @@ struct AddQuizToPlanSheet: View {
                 .accessibilityLabel("Close")
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(quiz.title).font(.headline)
-                Text("\(quiz.tutorName) · \(quiz.dueDate.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))) · "
-                     + "\(quiz.dueDate.formatted(date: .omitted, time: .shortened)) · \(quiz.minutes) min")
-                    .font(.footnote)
-            }
-            .foregroundStyle(AppTheme.textPrimary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .cardStyle(padding: 14)
-            .accessibilityElement(children: .combine)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Do the quiz on").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
-                HStack(spacing: 0) {
-                    ForEach(0..<7, id: \.self) { index in
-                        OptionCircle(title: letters[index], accessibilityName: dayNames[index],
-                                     isSelected: weekdayIndex == index) { weekdayIndex = index }
-                        if index < 6 { Spacer(minLength: 0) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(quiz.title).font(.headline)
+                        Text("\(quiz.tutorName) · \(quiz.dueDate.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))) · "
+                             + "\(quiz.dueDate.formatted(date: .omitted, time: .shortened)) · \(quiz.minutes) min")
+                            .font(.footnote)
                     }
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cardStyle(padding: 14)
+                    .accessibilityElement(children: .combine)
+
+                    DatePicker(selection: $day, in: dayRange, displayedComponents: .date) {
+                        Text("Do the quiz on").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .tint(AppTheme.primary)
+                    .frame(minHeight: AppTheme.minTapSize)
+
+                    Toggle(isOn: $addRevision) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Add a revision session the day before").font(.subheadline.weight(.semibold))
+                            Text("20 min of flashcards").font(.caption).foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .tint(AppTheme.primary)
+                    .disabled(!canAddRevision)
+                    .opacity(canAddRevision ? 1 : 0.5)
+
+                    Toggle(isOn: $remindMe) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Remind me 1 hour before").font(.subheadline.weight(.semibold))
+                            Text(reminderTimeText).font(.caption).foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    .tint(AppTheme.primary)
                 }
             }
-
-            Toggle(isOn: $addRevision) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Add a revision session the day before").font(.subheadline.weight(.semibold))
-                    Text("20 min of flashcards").font(.caption).foregroundStyle(AppTheme.textSecondary)
-                }
-                .foregroundStyle(AppTheme.textPrimary)
-            }
-            .tint(AppTheme.primary)
-
-            Toggle(isOn: $remindMe) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Remind me 1 hour before").font(.subheadline.weight(.semibold))
-                    Text(reminderTimeText).font(.caption).foregroundStyle(AppTheme.textSecondary)
-                }
-                .foregroundStyle(AppTheme.textPrimary)
-            }
-            .tint(AppTheme.primary)
-
-            Spacer(minLength: 0)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)      // only scrolls when it doesn't fit (small phone, large text)
 
             HStack(spacing: 12) {
                 Button("Cancel") { dismiss() }.buttonStyle(SecondaryButtonStyle())
@@ -114,7 +119,7 @@ struct AddQuizToPlanSheet: View {
 
     private func add() async {
         let added = await planVM.addQuizToPlan(title: quiz.title, dueDate: quiz.dueDate, minutes: quiz.minutes,
-                                               weekdayIndex: weekdayIndex, addRevision: addRevision)
+                                               on: day, addRevision: addRevision && canAddRevision)
         guard added else { return }
 
         if remindMe {
