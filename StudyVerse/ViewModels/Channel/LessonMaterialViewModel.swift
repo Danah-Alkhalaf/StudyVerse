@@ -238,18 +238,25 @@ final class LessonMaterialViewModel {
         do {
             let ai = AIService.shared
             var patch = MaterialPatch()
+            // Same as students' courses: all parts at once, each retried when
+            // Gemini is busy or slow (low thinking + lighter model set in AIService).
             switch kind {
             case .notes:
-                patch.notes = try await ai.generateNotes(from: text, title: title)
+                patch.notes = try await AIService.withRetry { try await ai.generateNotes(from: text, title: title) }
             case .summary:
-                patch.summary = try await ai.generateSummary(from: text, title: title)
+                patch.summary = try await AIService.withRetry { try await ai.generateSummary(from: text, title: title) }
             case .flashcards:
-                patch.flashcards = try await ai.generateFlashcards(from: text, title: title, count: flashcardCount)
+                let count = flashcardCount
+                patch.flashcards = try await AIService.withRetry {
+                    try await ai.generateFlashcards(from: text, title: title, count: count)
+                }
             case .quiz:
-                patch.quizQuestions = try await ai.generateQuiz(from: text, title: title,
-                                                                questionCount: quizQuestionCount,
-                                                                sourceName: fileName,
-                                                                level: quizLevel)
+                let count = quizQuestionCount
+                let level = quizLevel
+                patch.quizQuestions = try await AIService.withRetry {
+                    try await ai.generateQuiz(from: text, title: title, questionCount: count,
+                                              sourceName: fileName, level: level)
+                }
             }
             try await ChannelService.shared.update(materialId: materialId, in: channelVM.channelId, with: patch)
             // A new quiz also updates the assigned quiz, as long as it hasn't opened yet.
