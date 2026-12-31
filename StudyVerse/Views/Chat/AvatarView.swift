@@ -10,7 +10,7 @@ struct AvatarView: View {
     var avatar: AvatarConfig? = nil     // a person's saved avatar (Maira's UserAvatarView)
 
     private var initials: String {
-        let clean = name.replacingOccurrences(of: "@", with: "")
+        let clean = PersonName.withoutTitle(name).replacingOccurrences(of: "@", with: "")
         let words = clean
             .split(whereSeparator: { " ._-".contains($0) })
             .filter { $0.first?.isLetter == true }

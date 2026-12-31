@@ -188,9 +188,9 @@ extension Date {
 }
 
 extension String {
-    // "Maya Khalil" -> "MK"
+    // "Maya Khalil" -> "MK", "Dr. Khalid Mansoor" -> "KM"
     var adminInitials: String {
-        split(separator: " ")
+        PersonName.withoutTitle(self).split(separator: " ")
             .prefix(2)
             .compactMap { $0.first }
             .map { String($0) }

@@ -351,7 +351,7 @@ struct AssignmentBanner: View {
 
     /// "Ms. Layla" → "ML"
     private var initials: String {
-        info.tutorName
+        PersonName.withoutTitle(info.tutorName)
             .replacingOccurrences(of: ".", with: "")
             .split(separator: " ")
             .prefix(2)

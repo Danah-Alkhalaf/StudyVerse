@@ -68,7 +68,7 @@ struct ChannelMemberModel: Identifiable, Codable, Equatable {
     var handle: String { username.isEmpty ? fullName : "@\(username)" }
 
     var initials: String {
-        let words = fullName.split(separator: " ").prefix(2)
+        let words = PersonName.withoutTitle(fullName).split(separator: " ").prefix(2)
         let letters = words.compactMap { $0.first }.map(String.init).joined().uppercased()
         return letters.isEmpty ? String(username.prefix(2)).uppercased() : letters
     }

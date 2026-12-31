@@ -124,7 +124,7 @@ struct AdminModel: Identifiable, Codable, Equatable {
     }
 
     var initials: String {
-        let parts = fullName.split(separator: " ").prefix(2)
+        let parts = PersonName.withoutTitle(fullName).split(separator: " ").prefix(2)
         let letters = parts.compactMap { $0.first }.map { String($0) }.joined()
         return letters.isEmpty ? "A" : letters.uppercased()
     }

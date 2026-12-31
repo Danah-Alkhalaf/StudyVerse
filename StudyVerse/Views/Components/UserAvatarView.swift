@@ -54,7 +54,7 @@ struct UserAvatarView: View {
     }
 
     private var initials: String {
-        let words = name.replacingOccurrences(of: "@", with: "")
+        let words = PersonName.withoutTitle(name).replacingOccurrences(of: "@", with: "")
             .split(whereSeparator: { " ._-".contains($0) })
             .filter { $0.first?.isLetter == true }
         return words.prefix(2).compactMap(\.first).map(String.init).joined().uppercased()

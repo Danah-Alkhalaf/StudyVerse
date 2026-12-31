@@ -404,7 +404,7 @@ struct LobbyView: View {
 
     /// "Sara Ahmed" → "SA"
     static func initials(for name: String) -> String {
-        name.split(separator: " ")
+        PersonName.withoutTitle(name).split(separator: " ")
             .prefix(2)
             .compactMap { $0.first }
             .map { String($0) }

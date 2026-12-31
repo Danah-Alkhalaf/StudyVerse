@@ -117,7 +117,7 @@ struct InitialsAvatar: View {
     var size: Font = .footnote
 
     private var initials: String {
-        let parts = name.split(separator: " ").prefix(2)
+        let parts = PersonName.withoutTitle(name).split(separator: " ").prefix(2)
         return parts.compactMap { $0.first }.map(String.init).joined().uppercased()
     }
 

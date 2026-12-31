@@ -137,7 +137,7 @@ struct ProgressTrackingView: View {
                 Image(systemName: "flame.fill").foregroundStyle(AppTheme.streak)
                 Text("\(viewModel.currentStreak)-day streak").font(.title3.bold())
                 Spacer()
-                Text("Longest: \(viewModel.progress.streak.longest) days")
+                Text("Longest: \(viewModel.progress.streak.longest) \(viewModel.progress.streak.longest == 1 ? "day" : "days")")
                     .font(.footnote).foregroundStyle(AppTheme.textSecondary)
             }
             HStack {
