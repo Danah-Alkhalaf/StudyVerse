@@ -140,8 +140,11 @@ struct ProfileView: View {
 
     private var rows: some View {
         VStack(spacing: 0) {
-            ProfileRow(route: .progress, title: "Progress", icon: "chart.line.uptrend.xyaxis")
-            RowDivider()
+            // A tutor's own Progress is almost always empty, so it's for students only.
+            if viewModel.user?.role != .tutor {
+                ProfileRow(route: .progress, title: "Progress", icon: "chart.line.uptrend.xyaxis")
+                RowDivider()
+            }
             ProfileRow(route: .pet, title: "My Pet", icon: "pawprint.fill")
             RowDivider()
             ProfileRow(route: .shop, title: "Shop", icon: "bag.fill")
