@@ -91,10 +91,12 @@ final class UploadMaterialViewModel {
         do {
             let text = try await PDFTextExtractor.extractText(from: url)
             let title = (lessonTitle?.isEmpty == false) ? lessonTitle! : picked.title
-            let order = ContentKind.allCases.filter { selectedKinds.contains($0) }
-            let content = try await ContentGeneration.current.generate(from: text, title: title, kinds: selectedKinds) { [weak self] kind in
-                let number = (order.firstIndex(of: kind) ?? 0) + 1
-                self?.stepText = "Creating \(kind.title.lowercased())… (\(number) of \(order.count))"
+            let total = selectedKinds.count
+            var finished = 0
+            stepText = "Creating your material… (0 of \(total) ready)"
+            let content = try await ContentGeneration.current.generate(from: text, title: title, kinds: selectedKinds) { [weak self] _ in
+                finished += 1
+                self?.stepText = "Creating your material… (\(min(finished, total)) of \(total) ready)"
             }
             lastFailures = content.failures
 

@@ -31,7 +31,7 @@ struct GeneratedContent {
 }
 
 protocol StudyContentGenerator {
-    /// `onStep` is called as each part starts (for "Creating notes… 1 of 4").
+    /// `onStep` is called as each part finishes (for "Creating material… 1 of 4 ready").
     func generate(from text: String, title: String, kinds: Set<ContentKind>,
                   onStep: @escaping (ContentKind) -> Void) async throws -> GeneratedContent
 }
@@ -59,48 +59,75 @@ struct GeminiContentGenerator: StudyContentGenerator {
     var questionCount = 10
     var flashcardCount = 15
 
-    /// Makes the chosen parts ONE AFTER ANOTHER (the free Gemini plan only
-    /// allows a few requests a minute), retrying when Gemini is busy. Parts
-    /// that still fail are listed in `failures`; it only throws when nothing
-    /// could be made at all.
+    /// Makes the chosen parts AT THE SAME TIME (like the tutor's channel material),
+    /// each retried when Gemini is busy or slow (AIService.withRetry). Gemini uses
+    /// low thinking and the lighter model for summary and flashcards, so a lesson
+    /// takes about as long as its slowest part. Parts that still fail are listed in
+    /// `failures`; it only throws when nothing could be made at all.
     ///
-    /// The first request also checks that the PDF is appropriate. If it fails for another
-    /// reason (e.g. Gemini is busy), the next part does the check, so a lesson is never
-    /// made from an unchecked PDF.
+    /// Every part also checks that the PDF is appropriate, so a lesson is never made
+    /// from an unchecked PDF, even if some parts fail. `onStep` is called as each
+    /// part finishes.
     func generate(from text: String, title: String, kinds: Set<ContentKind>,
                   onStep: @escaping (ContentKind) -> Void) async throws -> GeneratedContent {
         let ai = AIService.shared
+        let questionCount = questionCount
+        let flashcardCount = flashcardCount
+
+        enum Part {
+            case notes([NoteSection]), summary([SummarySection]), flashcards([Flashcard]), quiz(PracticeQuiz)
+        }
+
         var content = GeneratedContent(isSample: false)
         var firstError: Error?
-        var isChecked = false
 
-        for kind in ContentKind.allCases where kinds.contains(kind) {
-            onStep(kind)
-            let check = !isChecked
-            do {
-                switch kind {
-                case .notes:
-                    content.notes = try await withRetry { try await ai.generateNotes(from: text, title: title, checkContent: check) }
-                case .summary:
-                    content.summary = try await withRetry { try await ai.generateSummary(from: text, title: title, checkContent: check) }
-                case .flashcards:
-                    content.flashcards = try await withRetry {
-                        try await ai.generateFlashcards(from: text, title: title, count: flashcardCount, checkContent: check)
+        try await withThrowingTaskGroup(of: (ContentKind, Result<Part, Error>).self) { group in
+            for kind in ContentKind.allCases where kinds.contains(kind) {
+                group.addTask {
+                    do {
+                        let part: Part
+                        switch kind {
+                        case .notes:
+                            part = .notes(try await AIService.withRetry {
+                                try await ai.generateNotes(from: text, title: title, checkContent: true)
+                            })
+                        case .summary:
+                            part = .summary(try await AIService.withRetry {
+                                try await ai.generateSummary(from: text, title: title, checkContent: true)
+                            })
+                        case .flashcards:
+                            part = .flashcards(try await AIService.withRetry {
+                                try await ai.generateFlashcards(from: text, title: title, count: flashcardCount, checkContent: true)
+                            })
+                        case .quiz:
+                            let questions = try await AIService.withRetry {
+                                try await ai.generateQuiz(from: text, title: title, questionCount: questionCount, checkContent: true)
+                            }
+                            guard let quiz = Self.practiceQuiz(from: questions) else { throw AIServiceError.invalidResponse }
+                            part = .quiz(quiz)
+                        }
+                        return (kind, .success(part))
+                    } catch {
+                        return (kind, .failure(error))
                     }
-                case .quiz:
-                    let questions = try await withRetry {
-                        try await ai.generateQuiz(from: text, title: title, questionCount: questionCount, checkContent: check)
-                    }
-                    guard let quiz = Self.practiceQuiz(from: questions) else { throw AIServiceError.invalidResponse }
-                    content.quiz = quiz
                 }
-                isChecked = true
-            } catch let error as StudyMaterialError {
-                throw error                     // inappropriate: stop, create nothing
-            } catch {
-                print("❌ Couldn't generate \(kind.title):", error.localizedDescription)
-                firstError = firstError ?? error
-                content.failures[kind] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+
+            for try await (kind, result) in group {
+                switch result {
+                case .success(.notes(let notes)):           content.notes = notes
+                case .success(.summary(let summary)):       content.summary = summary
+                case .success(.flashcards(let cards)):      content.flashcards = cards
+                case .success(.quiz(let quiz)):             content.quiz = quiz
+                case .failure(let error as StudyMaterialError):
+                    group.cancelAll()
+                    throw error                         // inappropriate: stop, create nothing
+                case .failure(let error):
+                    print("❌ Couldn't generate \(kind.title):", error.localizedDescription)
+                    firstError = firstError ?? error
+                    content.failures[kind] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                }
+                onStep(kind)
             }
         }
 
@@ -108,29 +135,6 @@ struct GeminiContentGenerator: StudyContentGenerator {
             throw firstError ?? ContentGenerationError.notEnoughText
         }
         return content
-    }
-
-    /// Tries again (after 8 s, then 16 s) when Gemini is busy, overloaded or slow.
-    private func withRetry<T>(_ work: () async throws -> T) async throws -> T {
-        var attempt = 1
-        while true {
-            do {
-                return try await work()
-            } catch let error as AIServiceError {
-                guard attempt < 3, Self.isWorthRetrying(error) else { throw error }
-                try await Task.sleep(for: .seconds(8 * attempt))
-                attempt += 1
-            }
-        }
-    }
-
-    private static func isWorthRetrying(_ error: AIServiceError) -> Bool {
-        switch error {
-        case .rateLimited, .emptyResponse, .invalidResponse: return true
-        case .server(let code, _):                           return code >= 500
-        case .network(let message):                          return message.contains("too long")
-        default:                                             return false
-        }
     }
 
     /// Turns Gemini's questions (quiz team's QuestionModel) into the lesson's

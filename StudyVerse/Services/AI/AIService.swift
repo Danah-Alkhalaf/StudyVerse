@@ -118,7 +118,7 @@ final class AIService {
         ])
 
         let result: SummaryDTO = try await generateJSON(prompt: prompt, material: text, schema: schema,
-            checkContent: checkContent)
+            checkContent: checkContent, fast: true)
         let sections = [
             SummarySection(label: "OVERVIEW", text: result.overview.cleaned),
             SummarySection(label: "KEY TAKEAWAYS", text: result.keyTakeaways.cleaned),
@@ -147,7 +147,7 @@ final class AIService {
         ]))])
 
         let result: FlashcardsDTO = try await generateJSON(prompt: prompt, material: text, schema: schema,
-            checkContent: checkContent)
+            checkContent: checkContent, fast: true)
         var seen = Set<String>()
         let cards = result.cards.compactMap { card -> Flashcard? in
             let question = card.question.cleaned
@@ -251,10 +251,10 @@ final class AIService {
 
     /// Sends one prompt plus the material and decodes Gemini's JSON answer.
     /// With `checkContent`, throws StudyMaterialError.inappropriate for unsuitable material.
+    /// `fast` uses the lighter model (summary, flashcards).
     private func generateJSON<T: Decodable>(prompt: String, material: String, schema: [String: Any],
-                                            checkContent: Bool = false) async throws -> T {
+                                            checkContent: Bool = false, fast: Bool = false) async throws -> T {
         guard let apiKey = GeminiConfig.apiKey else { throw AIServiceError.missingAPIKey }
-        guard let endpoint = GeminiConfig.endpoint else { throw AIServiceError.invalidResponse }
 
         let trimmed = material.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 200 else { throw AIServiceError.notEnoughText }
@@ -277,24 +277,97 @@ final class AIService {
         MATERIAL END
         """
 
+        // Fastest setup first. If the key or model rejects a setup (e.g. no access to
+        // the lighter model, or it doesn't accept the thinking setting), the next one
+        // is tried. A setup that worked is remembered so later parts skip the failures.
+        var lastError: Error = AIServiceError.invalidResponse
+        for setup in generationSetups(fast: fast) {
+            guard let endpoint = GeminiConfig.endpoint(for: setup.model) else { continue }
+            do {
+                let result: T = try await sendWithFormatFallback(fullPrompt, schema: schema, checkContent: checkContent,
+                                                                  thinking: setup.thinking, apiKey: apiKey, endpoint: endpoint)
+                rememberWorking(setup, fast: fast)
+                return result
+            } catch AIServiceError.server(let code, let message) where Self.isSetupProblem(code, message) {
+                print("⚠️ Gemini setup \(setup.model) / thinking \(setup.thinking ?? "default") rejected:", message)
+                rememberRejected(setup)
+                lastError = AIServiceError.server(code, message)
+            }
+        }
+        throw lastError
+    }
+
+    // MARK: - Model and thinking setups
+
+    struct GenerationSetup: Hashable {
+        let model: String
+        let thinking: String?
+    }
+
+    private let setupLock = NSLock()
+    private var rejectedSetups = Set<GenerationSetup>()
+    private var workingSetup: [Bool: GenerationSetup] = [:]
+
+    /// The setups to try, fastest first: the chosen model with low thinking,
+    /// then without the thinking setting, then the main model.
+    private func generationSetups(fast: Bool) -> [GenerationSetup] {
+        let thinking = GeminiConfig.generationThinking
+        var setups: [GenerationSetup] = []
+        if fast {
+            setups += [GenerationSetup(model: GeminiConfig.fastModel, thinking: thinking),
+                       GenerationSetup(model: GeminiConfig.fastModel, thinking: nil)]
+        }
+        setups += [GenerationSetup(model: GeminiConfig.model, thinking: thinking),
+                   GenerationSetup(model: GeminiConfig.model, thinking: nil)]
+
+        setupLock.lock(); defer { setupLock.unlock() }
+        var remaining = setups.filter { !rejectedSetups.contains($0) }
+        if let working = workingSetup[fast], let index = remaining.firstIndex(of: working) {
+            remaining.insert(remaining.remove(at: index), at: 0)
+        }
+        return remaining.isEmpty ? [setups.last!] : remaining
+    }
+
+    private func rememberWorking(_ setup: GenerationSetup, fast: Bool) {
+        setupLock.lock(); workingSetup[fast] = setup; setupLock.unlock()
+    }
+
+    private func rememberRejected(_ setup: GenerationSetup) {
+        setupLock.lock(); rejectedSetups.insert(setup); setupLock.unlock()
+    }
+
+    /// True when Gemini refused the request's model or settings (not the material).
+    private static func isSetupProblem(_ code: Int, _ message: String) -> Bool {
+        guard code == 400 || code == 403 || code == 404 else { return false }
+        let text = message.lowercased()
+        if text.contains("api key") { return false }
+        return code == 404 || text.contains("thinking") || text.contains("model")
+            || text.contains("not found") || text.contains("not supported") || text.contains("permission")
+    }
+
+    private func sendWithFormatFallback<T: Decodable>(_ fullPrompt: String, schema: [String: Any], checkContent: Bool,
+                                                      thinking: String?, apiKey: String, endpoint: URL) async throws -> T {
         // Newer API: generationConfig.responseFormat. If a model/API version
         // rejects that, fall back to plain JSON mode (the prompt also describes the shape).
         do {
             return try await send(fullPrompt, schema: schema, useResponseFormat: true, checkContent: checkContent,
-                                  apiKey: apiKey, endpoint: endpoint)
+                                  thinking: thinking, apiKey: apiKey, endpoint: endpoint)
         } catch AIServiceError.blocked(let reason) where checkContent && reason != "recitation" {
             throw StudyMaterialError.inappropriate          // Gemini's own safety filter refused it
         } catch AIServiceError.server(400, let message) where message.localizedCaseInsensitiveContains("responseFormat")
                                                             || message.localizedCaseInsensitiveContains("Unknown name")
                                                             || message.localizedCaseInsensitiveContains("Invalid JSON payload") {
             return try await send(fullPrompt, schema: schema, useResponseFormat: false, checkContent: checkContent,
-                                  apiKey: apiKey, endpoint: endpoint)
+                                  thinking: thinking, apiKey: apiKey, endpoint: endpoint)
         }
     }
 
     private func send<T: Decodable>(_ prompt: String, schema: [String: Any], useResponseFormat: Bool, checkContent: Bool,
-                                    apiKey: String, endpoint: URL) async throws -> T {
+                                    thinking: String?, apiKey: String, endpoint: URL) async throws -> T {
         var generationConfig: [String: Any] = ["temperature": 0.4]
+        if let thinking {
+            generationConfig["thinkingConfig"] = ["thinkingLevel": thinking]
+        }
         if useResponseFormat {
             generationConfig["responseFormat"] = ["text": ["mimeType": "application/json", "schema": schema]]
         } else {
@@ -330,6 +403,32 @@ final class AIService {
         } catch {
             print("❌ Gemini JSON didn't match \(T.self):", error, "\n", text.prefix(500))
             throw AIServiceError.invalidResponse
+        }
+    }
+
+    // MARK: - Retry (shared by tutors' channel material and students' courses)
+
+    /// Runs `work` up to 3 times when Gemini is busy, times out or sends an
+    /// unreadable answer, waiting a little longer each time.
+    static func withRetry<T>(_ work: () async throws -> T) async throws -> T {
+        var attempt = 1
+        while true {
+            do {
+                return try await work()
+            } catch let error as AIServiceError {
+                guard attempt < 3, isWorthRetrying(error) else { throw error }
+                try await Task.sleep(for: .seconds(5 * attempt))
+                attempt += 1
+            }
+        }
+    }
+
+    static func isWorthRetrying(_ error: AIServiceError) -> Bool {
+        switch error {
+        case .rateLimited, .emptyResponse, .invalidResponse: return true
+        case .server(let code, _):                           return code >= 500
+        case .network(let message):                          return message.contains("too long")
+        default:                                             return false
         }
     }
 
