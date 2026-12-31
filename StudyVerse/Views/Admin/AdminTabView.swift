@@ -201,7 +201,7 @@ struct AdminTabView: View {
             onLoggedOut()
         } catch {
             store.startListening()
-            overlays.toast((error as? LocalizedError)?.errorDescription ?? "Couldn't sign out. Please try again.")
+            overlays.toast((error as? LocalizedError)?.errorDescription ?? "Couldn't log out. Please try again.")
         }
     }
 
@@ -321,11 +321,11 @@ struct AdminSignOutButton: View {
     @Environment(AdminOverlayCenter.self) private var overlays
 
     var body: some View {
-        Button("Sign out") {
+        Button("Log out") {
             overlays.confirm(
-                title: "Sign out?",
+                title: "Log out?",
                 message: "You will need to log in again to use the admin tools.",
-                actionTitle: "Sign out"
+                actionTitle: "Log out"
             ) {
                 onSignOut()
             }
