@@ -19,6 +19,9 @@
 //    reports/{id}.updatedAt       server timestamp
 //    users/{uid}.warningCount     incremented by 1 (Warn user)
 //    users/{uid}.lastWarnedAt     server timestamp
+//    users/{uid}/notifications/{id}  one in-app notification for the warned user (Warn user),
+//                                 same fields as the chat notifications; written after the
+//                                 warning is saved and best-effort, so it can't undo the warning
 //    users/{uid}.status           "suspended" (Deactivate user)
 //    chats/{chatId}/messages/{messageId}   deleted (Delete message)
 //
@@ -84,8 +87,8 @@ extension AdminService {
     }
 
     /// Warn user: simple counter on the user document, saved together with the
-    /// "Warned user" note on the report.
-    func warnUser(uid: String, reportId: String, markInReview: Bool) async throws {
+    /// "Warned user" note on the report. Then the user gets an in-app notification.
+    func warnUser(uid: String, reportId: String, reason: String? = nil, markInReview: Bool) async throws {
         try moderationRequireNotSelf(uid)
         try requirePermission(.moderateContent)
         let batch = moderationDB.batch()
@@ -95,6 +98,30 @@ extension AdminService {
         ], forDocument: moderationDB.collection("users").document(uid))
         addReportAction(to: batch, reportId: reportId, action: ReportAction.warned, markInReview: markInReview)
         try await commitModeration(batch)
+        Task { await sendWarningNotification(to: uid, reason: reason) }   // doesn't hold up "Warning recorded"
+    }
+
+    /// Tells the warned user through their in-app notifications (Notifications screen and bell badge).
+    /// Same fields as ChatService's notifications. Best-effort: if it fails (for example the
+    /// Firestore rules don't allow it), the warning above is still saved.
+    private func sendWarningNotification(to uid: String, reason: String?) async {
+        let reasonText = reason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let body = reasonText.isEmpty
+            ? "An admin reviewed a report about your activity. Please follow the StudyVerse community guidelines."
+            : "An admin reviewed a report about your activity (reason: \(reasonText)). Please follow the StudyVerse community guidelines."
+        do {
+            try await moderationDB.collection("users").document(uid)
+                .collection("notifications").document()
+                .setData([
+                    "kind": "warning",
+                    "title": "You received a warning",
+                    "body": body,
+                    "createdAt": Timestamp(date: .now),
+                    "isRead": false
+                ])
+        } catch {
+            print("Admin warning notification not sent:", error.localizedDescription)
+        }
     }
 
     /// Deactivate user: writes the raw string "suspended" (AccountStatus.suspended),

@@ -197,14 +197,17 @@ struct TutorApprovalView: View {
         }
     }
 
+    // the reason is required (Reject stays disabled until it's typed); the tutor sees it when logging in
     private func confirmReject(_ application: TutorApplication) {
-        overlays.confirm(
-            title: "Reject this application?",
-            message: "The applicant will be notified that the application was rejected.",
-            actionTitle: "Reject"
-        ) {
-            store.rejectApplication(application.id, reason: nil, success: "Application rejected")
-            viewModel.expandedID = nil
+        overlays.sheet(title: "Reject application") {
+            AdminComposeSheet(
+                placeholder: "Reason for rejecting, e.g. The certificate could not be verified.",
+                sendTitle: "Reject",
+                recipient: "\(application.name) · \(application.email)"
+            ) { reason in
+                store.rejectApplication(application.id, reason: reason, success: "Application rejected")
+                viewModel.expandedID = nil
+            }
         }
     }
 

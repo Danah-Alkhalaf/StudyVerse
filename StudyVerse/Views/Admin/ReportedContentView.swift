@@ -399,7 +399,7 @@ struct ReportedContentView: View {
             actionTitle: "Warn user"
         ) {
             viewModel.run("Warning recorded", overlays: overlays) {
-                try await AdminService.shared.warnUser(uid: uid, reportId: item.id,
+                try await AdminService.shared.warnUser(uid: uid, reportId: item.id, reason: item.reason,
                                                        markInReview: item.status == .new)
             }
         }
