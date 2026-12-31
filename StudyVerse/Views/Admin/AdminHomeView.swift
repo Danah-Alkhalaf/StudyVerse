@@ -70,23 +70,14 @@ struct AdminHomeView: View {
 
 // MARK: - Mascot
 
-// The picture is StudyVerseMascot.png in Views/Admin/Resources (same as in Figma).
+// The same theme-coloured logo as the student and tutor Home screens: the mascot
+// on a tile in the current accent colour, which follows Light / Dark mode.
 struct AdminMascot: View {
     var size: CGFloat = AdminTheme.mascotSize
 
     var body: some View {
-        Group {
-            if let image = UIImage(named: "StudyVerseMascot") {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                // if the picture is missing, keep the space so nothing breaks
-                AdminTheme.blue
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: AdminTheme.tagRadius, style: .continuous))
-        .accessibilityLabel("StudyVerse mascot")
+        StudyverseLogoMark(size: size)
+            .accessibilityHidden(false)
+            .accessibilityLabel("StudyVerse")
     }
 }
