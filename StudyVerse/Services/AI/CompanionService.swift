@@ -296,7 +296,7 @@ final class CompanionService {
                 try await Task.sleep(for: .seconds(2))
                 return try await stream(request, attempt: attempt + 1, onText: onText)
             }
-            if status == 429 { throw AIServiceError.rateLimited }
+            if status == 429 { throw AIServiceError.rateLimited() }
             let message = (try? JSONDecoder().decode(CompanionErrorBody.self, from: Data(body.utf8)))?.error.message ?? body
             print("❌ Companion HTTP \(status):", message)
             throw AIServiceError.server(status, message)

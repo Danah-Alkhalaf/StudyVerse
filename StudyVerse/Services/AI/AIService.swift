@@ -25,7 +25,8 @@ import Foundation
 enum AIServiceError: LocalizedError {
     case missingAPIKey
     case notEnoughText
-    case rateLimited
+    /// Gemini's quota or rate limit was reached (HTTP 429). Holds Google's own message.
+    case rateLimited(String = "")
     case blocked(String)
     case server(Int, String)
     case emptyResponse
@@ -38,8 +39,11 @@ enum AIServiceError: LocalizedError {
             return "The Gemini API key is missing. Add GEMINI_API_KEY to Secrets.plist."
         case .notEnoughText:
             return "This PDF doesn't have enough text to generate study material."
-        case .rateLimited:
-            return "Gemini is busy right now. Wait a minute and try again."
+        case .rateLimited(let message):
+            // Google's own reason (e.g. which quota ran out) helps find the cause.
+            return message.isEmpty
+                ? "Gemini is busy right now. Wait a minute and try again."
+                : "Gemini is busy right now (\(Self.short(message))). Wait a minute and try again."
         case .blocked(let reason):
             return "Gemini couldn't use this material (\(reason))."
         case .server(let code, let message):
@@ -51,6 +55,12 @@ enum AIServiceError: LocalizedError {
         case .network(let message):
             return message
         }
+    }
+
+    /// First sentence of Google's message, kept short for the screen.
+    static func short(_ message: String) -> String {
+        let first = message.split(separator: ".").first.map(String.init) ?? message
+        return String(first.prefix(140))
     }
 }
 
@@ -281,17 +291,28 @@ final class AIService {
         // the lighter model, or it doesn't accept the thinking setting), the next one
         // is tried. A setup that worked is remembered so later parts skip the failures.
         var lastError: Error = AIServiceError.invalidResponse
+        var skipModel: String?
         for setup in generationSetups(fast: fast) {
+            if setup.model == skipModel { continue }
             guard let endpoint = GeminiConfig.endpoint(for: setup.model) else { continue }
             do {
                 let result: T = try await sendWithFormatFallback(fullPrompt, schema: schema, checkContent: checkContent,
                                                                   thinking: setup.thinking, apiKey: apiKey, endpoint: endpoint)
-                rememberWorking(setup, fast: fast)
+                // The Flash-Lite fallback for notes/quizzes isn't remembered, so the
+                // main model is tried again first next time.
+                if fast || setup.model == GeminiConfig.model { rememberWorking(setup, fast: fast) }
                 return result
             } catch AIServiceError.server(let code, let message) where Self.isSetupProblem(code, message) {
                 print("⚠️ Gemini setup \(setup.model) / thinking \(setup.thinking ?? "default") rejected:", message)
                 rememberRejected(setup)
                 lastError = AIServiceError.server(code, message)
+            } catch let error as AIServiceError {
+                // Quota/rate limit on this model: each model has its own quota, so
+                // move on to the next setup that uses a different model.
+                guard case .rateLimited = error else { throw error }
+                print("⚠️ Gemini \(setup.model) is rate-limited, trying the next model")
+                lastError = error
+                skipModel = setup.model
             }
         }
         throw lastError
@@ -319,6 +340,10 @@ final class AIService {
         }
         setups += [GenerationSetup(model: GeminiConfig.model, thinking: thinking),
                    GenerationSetup(model: GeminiConfig.model, thinking: nil)]
+        if !fast {
+            // Used only when the main model is rate-limited or unavailable.
+            setups.append(GenerationSetup(model: GeminiConfig.fastModel, thinking: thinking))
+        }
 
         setupLock.lock(); defer { setupLock.unlock() }
         var remaining = setups.filter { !rejectedSetups.contains($0) }
@@ -456,7 +481,11 @@ final class AIService {
             try await Task.sleep(for: .seconds(3))
             return try await perform(request, attempt: attempt + 1)
         }
-        if status == 429 { throw AIServiceError.rateLimited }
+        if status == 429 {
+            let message = (try? JSONDecoder().decode(GeminiErrorBody.self, from: data))?.error.message ?? ""
+            print("❌ Gemini HTTP 429:", message)
+            throw AIServiceError.rateLimited(message)
+        }
 
         let message = (try? JSONDecoder().decode(GeminiErrorBody.self, from: data))?.error.message ?? ""
         print("❌ Gemini HTTP \(status):", message)
